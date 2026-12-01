@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AiSettingsService } from '../ai/ai-settings.service';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { ServerIdentityService } from '../server-identity/server-identity.service';
 import { StoryGuidesService } from '../story-guides/story-guides.service';
@@ -19,6 +20,7 @@ describe('AppInfoService fork versions', () => {
     const module = await Test.createTestingModule({
       providers: [
         AppInfoService,
+        { provide: AiSettingsService, useValue: { featureConfiguration: vi.fn().mockResolvedValue({}) } },
         ...[StoryGuidesService, VisionScanService, ReadingHelpService].map((provide) => ({
           provide,
           useValue: { appInfo: vi.fn().mockResolvedValue(undefined) },
@@ -66,16 +68,13 @@ describe('AppInfoService fork versions', () => {
     const service = await createService(version, latest);
     await service.onApplicationBootstrap();
 
-    const info = await service.getAppInfo();
-    expect(info.version).toBe(version);
-    expect(info.latestVersion).toBe(latest);
-    expect(info.updateAvailable).toBe(expected);
+    await vi.waitFor(() => expect(service.getAppInfo()).resolves.toMatchObject({ version, latestVersion: latest, updateAvailable: expected }));
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('checks a custom version on an app-info request without bootstrap', async () => {
     const service = await createService('v3.8.0-custom.1', 'v3.8.1');
-    expect((await service.getAppInfo()).updateAvailable).toBe(true);
+    await vi.waitFor(() => expect(service.getAppInfo()).resolves.toMatchObject({ updateAvailable: true }));
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
@@ -99,6 +98,7 @@ describe('AppInfoService fork versions', () => {
   it('rejects malformed upstream tags rather than treating them as releases', async () => {
     const service = await createService('v3.8.0-custom.1', 'v3.9.0junk');
     await service.onApplicationBootstrap();
+    await vi.waitFor(() => expect(Logger.prototype.warn).toHaveBeenCalled());
     const info = await service.getAppInfo();
     expect(info.latestVersion).toBeNull();
     expect(info.updateAvailable).toBeNull();
