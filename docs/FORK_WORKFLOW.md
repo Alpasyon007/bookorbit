@@ -13,7 +13,7 @@ This fork tracks upstream (`bookorbit/bookorbit`) stable releases and carries a 
 
 The current stable base is official `v3.11.0` (`17ffd73efc41bfe7d471204799f5e4462a7c1b03`). The upgrade merges that tag into the retained custom patch history with `git merge --no-commit --no-ff v3.11.0`. Candidate release: `v3.11.0-custom.1`. The previous published release is `v3.9.0-custom.2`. The fork retains sidebar, Series Grid, cover-source, series-request and bulk Story Guide patches. See [PATCH_PLAN.md](PATCH_PLAN.md) for their boundaries and migration compatibility.
 
-`upstream/main` can contain unreleased changes. Updating its mirror must not change the base of the patch queue. This checkout's `main` and `origin/main` still point at the previous `99aa7dce` snapshot; advancing them is separate from updating the stable patch branch.
+`upstream/main` can contain unreleased changes. Updating its mirror must not change the base of the patch queue. Inspect the current `main` and `origin/main` refs before advancing them; mirror maintenance is separate from updating the stable patch branch.
 
 One-time setup:
 
@@ -46,7 +46,7 @@ The hyphenated label is accepted by Docker tags and uses SemVer's suffix syntax.
 
 Pushing a tag matching `v*.*.*-custom.*` runs `.github/workflows/custom-image.yml`. The shared validator in `scripts/fork/release-version.mjs` requires the exact custom format before checks and again before publication. The Dockerfile receives the full tag as `APP_VERSION`; images carry fork source, commit and version labels. Branch pushes do not publish an image.
 
-The workflow builds the app for **linux/amd64 only**. Publishing depends on the reusable fork checks passing for the exact tagged commit. Add arm64 only if the deployment host needs it. The read-aloud worker is a separate image: while unmodified, pin `READ_ALOUD_WORKER_IMAGE=ghcr.io/bookorbit/bookorbit-read-aloud-worker:3.9.0` when using that optional service.
+The workflow builds the app for **linux/amd64 only**. Publishing depends on the reusable fork checks passing for the exact tagged commit. Add arm64 only if the deployment host needs it. The read-aloud worker is a separate image and changed upstream after 3.9. Follow the verified 3.11 Compose convention: enable `COMPOSE_PROFILES=read-aloud`, set `READ_ALOUD_WORKER_URL=http://read-aloud-worker:8787` and a shared `READ_ALOUD_WORKER_TOKEN`. Compose defaults `READ_ALOUD_WORKER_IMAGE` to `ghcr.io/bookorbit/bookorbit-read-aloud-worker:latest`; use a verified compatible digest for a reproducible deployment. Do not carry forward the old 3.9 worker pin.
 
 ### Automated publishing gate
 
@@ -106,7 +106,7 @@ pnpm run build:server
 
 Also run the E2E suites relevant to the patch, selected from `scripts/e2e/suite-registry.mjs`. Use a dedicated test database, never the real library database. Some suites reset their database. Preview and smoke-test the built image before using it with real data.
 
-After verification, an example first release is:
+After the exact candidate passes verification, publish it with:
 
 ```bash
 git switch codex/custom-3.11
@@ -114,7 +114,7 @@ git tag -a v3.11.0-custom.1 -m "custom build 3.11.0-custom.1"
 git push origin codex/custom-3.11 v3.11.0-custom.1
 ```
 
-Deploy with `APP_IMAGE=ghcr.io/alpasyon007/bookorbit:3.11.0-custom.1` in the deployment environment, or pin the tested image digest. Do not use upstream image names for fork builds.
+Once the candidate is published, deploy with `APP_IMAGE=ghcr.io/alpasyon007/bookorbit:3.11.0-custom.1` in the deployment environment, or pin the tested image digest. Do not use upstream image names for fork builds.
 
 Production Compose uses PostgreSQL 18 with pgvector. The app entrypoint applies database migrations before startup; there is no separate migration job. Before upgrading a running instance, back up the database and app data and test the upgrade on a restored copy. The v3.6.0 to v3.8.0 upgrade includes migrations 0132 through 0142; **0132 removes podcast tables and data**. Record the previous image digest and database backup together, because image rollback alone does not reverse migrations. Updating this repository does not deploy it or migrate an existing database.
 
@@ -171,7 +171,9 @@ The AGPL additional terms in `ADDITIONAL_TERMS.md` apply to this fork:
 
 The in-app update check and release notes read from `bookorbit/bookorbit` on GitHub (`server/src/modules/app-info/app-info.constants.ts` and `GITHUB_RELEASES_REPO`). That is intentional here: the instance reports when a new upstream stable release exists, and What's New shows upstream release notes up to the running base version.
 
-## Upstream 3.9.0 integration
+## Historical upstream 3.9.0 integration
+
+The following records the November 2026 integration. It is not the deployment or port procedure for the current 3.11 candidate.
 
 The official base is `c1dd6b4f1947ff50843a155e12e70f1e7d15f0c7`. The fork retains its published custom history with a merge rather than replaying already published commits. Release target: `v3.9.0-custom.1` and the same verified image under `latest`. The UK metadata companion remains independently released at `0.1.0`.
 

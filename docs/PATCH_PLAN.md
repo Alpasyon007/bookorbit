@@ -67,9 +67,9 @@ Allow the private address for this trusted service, set the Authorization header
 
 Keep these concerns independently reviewable and port them after the existing fork foundation and custom-version/release-notes adapters. The series request adapter depends on the existing Hardcover provider configuration and request lifecycle. The cover adapter depends on the metadata provider registry, HTTP-provider catalog, cover search and shared source contract. The Series Grid depends on book query windows, view preferences and the virtual grid. The Custom Patches adapter depends on the existing settings navigation, permissions, user preferences and app settings storage. Review each upstream hook for changed signatures and behavior before replaying it.
 
-1. For this integration, merge the verified upstream v3.9.0 tag into the retained custom history as described in FORK_WORKFLOW.md. A future alternative is to start at a verified stable tag and replay retained commits individually with `git cherry-pick -x`, omitting upstream replacements. Preserve applied migration history. The custom patches add no separate migrations; this upstream upgrade applies 0143 through 0161.
+1. For this integration, merge the verified upstream `v3.11.0` tag into the published `v3.9.0-custom.2` history as described in [FORK_WORKFLOW.md](FORK_WORKFLOW.md). Preserve applied migration history through the hash-specific compatibility bridge above. This upgrade applies upstream migrations 0162 through 0170 and Drizzle-generated fork 0171. A future alternative is to start at a verified stable tag and replay retained commits individually with `git cherry-pick -x`, omitting upstream replacements while preserving deployed schema history.
 2. Resolve each hook against the new source, keeping fork helpers separate and changes to upstream files narrow. Recheck permissions, DTOs, response shapes, pagination, saved preferences and both desktop and mobile controls.
-3. Run the focused feature tests and the complete fork checks in [FORK_WORKFLOW.md](FORK_WORKFLOW.md). The mandatory database suites include the native external provider contract. Check fresh install and previous-release upgrade on disposable databases. Use a configured test Hardcover account for a real preview and interrupted retry.
+3. Run the focused feature tests and the complete fork checks in [FORK_WORKFLOW.md](FORK_WORKFLOW.md). The mandatory database suites include the native external provider contract, bulk runs, Story Guides and series units. Check fresh install, the exact published custom.2 image upgrade and the official 3.11 image upgrade on disposable databases, followed by repeated startup. Use a configured test Hardcover account for a real preview and interrupted retry.
 4. Test the companion separately, including registration, cover searches and upstream failures. Confirm Series Grid stays bounded and virtualized on a large library, preserves filters and sorting across windows, and keeps view settings per user.
 5. Update the ledger and bundled release notes to match the merged changes and the new version. Run the exact-tag verification gate before publishing and preserve existing published tags.
 
@@ -82,7 +82,7 @@ Focused checks used during implementation include `pnpm --dir server exec vitest
 - Series requests: 9 server catalog tests and 11 client tests passed, including 60-book paging, partial retry, duplicate handling, destination selection and interruption. The release catalog passed 19 tests. A live authenticated Hardcover series search and two member pages were verified read-only with a temporary catalog-only token.
 - The disposable PostgreSQL book-requests lifecycle E2E suite passed 51 tests. The authorization matrix passed 45 of 47 tests, including exact 691-route inventory parity and the new series permissions. On native Windows, a POSIX `chmod` deletion-failure assertion returned 204 instead of 500, and a default-password-change test exceeded its 5-second timeout. The broader native Windows API suite also encountered POSIX fixture and `chmod` failures. The complete Linux gate remains authoritative; inspect the [Fork Checks runs](https://github.com/Alpasyon007/bookorbit/actions/workflows/fork-checks.yml) for its current result.
 
-## Custom.4 verification
+## Historical 3.8 custom.4 verification
 
 The backend catalog, provider configuration, throttling and complete release-notes suites passed 154 focused server tests, with server typecheck and scoped lint. Focused interface tests, lint and typechecks passed. A read-only authenticated check confirmed the old series filter returned 403, while indexed Discworld search returned matches and the member endpoint returned two 25-book pages. The normal metadata configuration API accepted a temporary catalog-only token. Browser checks covered search, member pages, an audiobook format change, and responsive light and dark themed layouts. No requests or downloads were submitted during this verification.
 
@@ -111,7 +111,9 @@ Hardcover explicitly bans `_ilike` and related filters even though they appear i
 
 Record any upstream replacement here at the next upgrade.
 
-## Upstream 3.9.0 integration
+## Historical upstream 3.9.0 integration
+
+The following records the November 2026 integration. It is not the deployment or port procedure for the current 3.11 candidate.
 
 The official base is `c1dd6b4f1947ff50843a155e12e70f1e7d15f0c7`. The fork retains its published custom history with a merge rather than replaying already published commits. Release target: `v3.9.0-custom.1` and the same verified image under `latest`. The UK metadata companion remains independently released at `0.1.0`.
 
