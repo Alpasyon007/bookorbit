@@ -1,5 +1,5 @@
 {
-  "id": "a9ed1ae4-74c2-4cef-8ee0-9e68145a3560",
+  "id": "f3e54a0b-fd5c-488b-b48f-2deb2f6b4f4f",
   "prevId": "3efa2be7-4a28-4eed-a620-46d574fa2b5b",
   "version": "7",
   "dialect": "postgresql",
@@ -538,7 +538,7 @@
       "checkConstraints": {
         "bulk_runs_kind_chk": {
           "name": "bulk_runs_kind_chk",
-          "value": "\"bulk_runs\".\"kind\" in ('book-refresh-metadata', 'book-re-extract-cover', 'book-embed-audio-cover', 'author-refresh-metadata', 'book-move', 'book-build-story-guides')"
+          "value": "\"bulk_runs\".\"kind\" in ('book-refresh-metadata', 'book-re-extract-cover', 'book-embed-audio-cover', 'author-refresh-metadata', 'book-move')"
         },
         "bulk_runs_status_chk": {
           "name": "bulk_runs_status_chk",
@@ -4871,7 +4871,7 @@
         },
         "book_duplicate_dismissals_kind_chk": {
           "name": "book_duplicate_dismissals_kind_chk",
-          "value": "\"book_duplicate_dismissals\".\"kind\" in ('duplicate', 'other_format')"
+          "value": "\"book_duplicate_dismissals\".\"kind\" in ('duplicate', 'other_format', 'other_edition')"
         }
       },
       "isRLSEnabled": false
@@ -5196,7 +5196,7 @@
         },
         "book_duplicate_groups_kind_chk": {
           "name": "book_duplicate_groups_kind_chk",
-          "value": "\"book_duplicate_groups\".\"kind\" in ('duplicate', 'other_format')"
+          "value": "\"book_duplicate_groups\".\"kind\" in ('duplicate', 'other_format', 'other_edition')"
         }
       },
       "isRLSEnabled": false
@@ -5361,7 +5361,7 @@
         },
         "book_duplicate_pairs_kind_chk": {
           "name": "book_duplicate_pairs_kind_chk",
-          "value": "\"book_duplicate_pairs\".\"kind\" in ('duplicate', 'other_format')"
+          "value": "\"book_duplicate_pairs\".\"kind\" in ('duplicate', 'other_format', 'other_edition')"
         }
       },
       "isRLSEnabled": false
@@ -5690,6 +5690,12 @@
         },
         "total_other_format_pairs": {
           "name": "total_other_format_pairs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_other_edition_pairs": {
+          "name": "total_other_edition_pairs",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -8238,6 +8244,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "original_published_year": {
+          "name": "original_published_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "edition_name": {
+          "name": "edition_name",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "language": {
           "name": "language",
           "type": "varchar(100)",
@@ -8837,6 +8855,21 @@
           "method": "btree",
           "with": {}
         },
+        "bm_original_published_year_idx": {
+          "name": "bm_original_published_year_idx",
+          "columns": [
+            {
+              "expression": "original_published_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "bm_page_count_idx": {
           "name": "bm_page_count_idx",
           "columns": [
@@ -9080,6 +9113,10 @@
         "book_metadata_published_year_range_chk": {
           "name": "book_metadata_published_year_range_chk",
           "value": "\"book_metadata\".\"published_year\" is null or (\"book_metadata\".\"published_year\" >= 1000 and \"book_metadata\".\"published_year\" <= 2200)"
+        },
+        "book_metadata_original_published_year_range_chk": {
+          "name": "book_metadata_original_published_year_range_chk",
+          "value": "\"book_metadata\".\"original_published_year\" is null or (\"book_metadata\".\"original_published_year\" >= 1000 and \"book_metadata\".\"original_published_year\" <= 2200)"
         },
         "book_metadata_page_count_nonnegative_chk": {
           "name": "book_metadata_page_count_nonnegative_chk",

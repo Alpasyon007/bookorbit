@@ -101,6 +101,7 @@ jobs:
             metadata-http-providers,
             bulk-runs,
             story-guides,
+            series-units,
           ]
     env:
       E2E_DATABASE_URL: postgres://bookorbit:bookorbit@localhost:5432/bookorbit_e2e
@@ -201,11 +202,13 @@ jobs:
             -e CLIENT_URL=http://127.0.0.1:3000 \
             "$IMAGE"
           node scripts/fork/smoke-image.mjs
-      - name: Verify previous custom release database upgrade
+      - name: Verify published custom and official upstream database upgrades
         env:
           IMAGE: bookorbit-checked:${{ github.sha }}
           FORK_SMOKE_VERSION: ${{ needs.context.outputs.version }}
-        run: node scripts/fork/upgrade-image.mjs
+        run: |
+          node scripts/fork/upgrade-image.mjs
+          node scripts/fork/upgrade-image.mjs upstream
       - name: Record tested image identity
         id: identity
         env:

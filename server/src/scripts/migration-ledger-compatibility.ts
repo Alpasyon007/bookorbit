@@ -88,6 +88,13 @@ export async function reconcileMigrationLedgerTimestamps(
       ORDER BY id
     `);
 
+    // The published fork 0162 predates upstream editions but has a later timestamp and the same SQL as fork 0171.
+    const storyGuidesHash = '040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924';
+    const editionsHash = '0c618adbfba9f624017406a6b266cd8c4d401aba91dd2db816eb287a72059a14';
+    if (expectedTimestamps.has(storyGuidesHash) && !ledger.rows.some((row) => row.hash === editionsHash)) {
+      expectedTimestamps.set(storyGuidesHash, 1794947035400);
+    }
+
     let repairedRows = 0;
     for (const row of ledger.rows) {
       const expected = expectedTimestamps.get(row.hash);

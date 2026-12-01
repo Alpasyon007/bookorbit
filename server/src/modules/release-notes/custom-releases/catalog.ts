@@ -2,6 +2,27 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.11.0-custom.1',
+    name: 'Custom revision 1: upstream 3.11.0',
+    date: '2026-12-01',
+    highlights: [
+      {
+        icon: 'BookOpen',
+        title: 'Upstream 3.10 and 3.11 features',
+        body: 'Book editions, half-star ratings, read-only libraries, comic notes and request uploads join the retained custom Series Grid, series requests, cover sources and bulk Story Guide builds. The optional UK metadata companion stays at 0.1.0.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.11.0-custom.1',
+    changelogBody: [
+      '### Custom changes',
+      '- Integrate upstream v3.10.0 and v3.11.0 while retaining custom settings and bulk Story Guide builds.',
+      '- Preserve published custom.2 database history while applying upstream editions migration 0162 and migrations through 0170. Generated migration 0171 retains the Story Guide bulk action for fresh and upstream installations.',
+      '- Keep the UK metadata companion independently versioned at 0.1.0.',
+      'Back up the database and app data before deployment. Image rollback does not reverse migrations. This is a modified fork, not an official release.',
+    ].join('\n\n'),
+  },
+  {
     version: 'v3.9.0-custom.2',
     name: 'Custom revision 2: bulk Story Guide builds',
     date: '2026-11-22',

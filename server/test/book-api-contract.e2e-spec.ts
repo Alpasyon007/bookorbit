@@ -133,6 +133,10 @@ describe('Series Grid book API contract (e2e)', { timeout: SCENARIO_TIMEOUT_MS }
           [gamma, groupA],
           [beta, groupB],
         ]);
+        const filteredEdition = await list({ ...query, collapseLinked: true, q: 'Alpha Contract' });
+        expect(filteredEdition.items.map((card) => card.id)).toEqual([alpha]);
+        expect(filteredEdition.total).toBe(1);
+        expect(filteredEdition.bookTotal).toBe(1);
       } finally {
         await ctx.db.delete(bookLinkGroups).where(eq(bookLinkGroups.id, link!.id));
       }
@@ -338,6 +342,33 @@ describe('Series Grid nested ordering (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, 
       expect(siblings.items.filter((card) => card.id === parent || card.id === secondParent).every((card) => card.seriesGroupHasChildren)).toBe(true);
       const parentOnly = await list({ groupBySeries: true, q: 'Charlie nested' });
       expect(parentOnly.items.map((card) => [card.id, card.seriesGroupHasChildren])).toEqual([[parent, false]]);
+
+      const volume = await seed('Unit volume', [4], '8', 2000);
+      const issue = await seed('Unit issue', [4], '1', 2000);
+      await ctx.db.update(bookSeriesMemberships).set({ seriesUnit: 'volume' }).where(eq(bookSeriesMemberships.bookId, volume));
+      await ctx.db.update(bookSeriesMemberships).set({ seriesUnit: 'issue', seriesVolumeIndex: '2' }).where(eq(bookSeriesMemberships.bookId, issue));
+      const legacyUnit = await seed('Unit legacy', [], null, 2000);
+      await ctx.db
+        .update(bookMetadata)
+        .set({ seriesId: series[4]!.id, seriesName: 'Other', seriesIndex: '1', seriesUnit: 'issue', seriesVolumeIndex: '3' })
+        .where(eq(bookMetadata.bookId, legacyUnit));
+      const units = await list({ groupBySeries: true, q: 'Unit', sort: [{ field: 'seriesIndex', dir: 'asc' }] });
+      expect(units.items.map((card) => card.id)).toEqual([volume, issue, legacyUnit]);
+      const innerVolume = await seed('Inner unit volume', [4, 1], '8', 2000);
+      const innerIssue = await seed('Inner unit issue', [4, 1], '1', 2000);
+      await ctx.db
+        .update(bookSeriesMemberships)
+        .set({ seriesUnit: 'volume' })
+        .where(and(eq(bookSeriesMemberships.bookId, innerVolume), eq(bookSeriesMemberships.displayOrder, 1)));
+      await ctx.db
+        .update(bookSeriesMemberships)
+        .set({ seriesUnit: 'issue', seriesVolumeIndex: '2' })
+        .where(and(eq(bookSeriesMemberships.bookId, innerIssue), eq(bookSeriesMemberships.displayOrder, 1)));
+      const innerUnits = await list({ groupBySeries: true, q: 'Inner unit', sort: [{ field: 'seriesIndex', dir: 'asc' }] });
+      expect(innerUnits.items.map((card) => card.id)).toEqual([innerVolume, innerIssue]);
+
+      const lastRead = await list({ groupBySeries: true, sort: [{ field: 'lastReadAt', dir: 'desc' }] });
+      expect(lastRead.total).toBe(12);
     } finally {
       await ctx.db.delete(libraries).where(eq(libraries.id, library.libraryId));
       await ctx.db.delete(authors).where(eq(authors.id, genderedAuthor!.id));

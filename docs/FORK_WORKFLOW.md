@@ -4,14 +4,14 @@ This fork tracks upstream (`bookorbit/bookorbit`) stable releases and carries a 
 
 ## Branch model
 
-| Branch             | Purpose                                                                                                                               |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`             | Reserved for an upstream mirror. Fast-forward only; never add custom commits.                                                         |
-| `codex/custom-3.9` | Current patch queue: `v3.9.0` plus fork maintenance changes.                                                                          |
-| `custom/3.6`       | Previous patch queue, preserved for reference.                                                                                        |
-| feature branch     | One patch, based on the current patch queue. Use `BO-<issue>-<description>` when linked to an issue, otherwise `codex/<description>`. |
+| Branch              | Purpose                                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`              | Reserved for an upstream mirror. Fast-forward only; never add custom commits.                                                         |
+| `codex/custom-3.11` | Current patch queue: `v3.11.0` plus retained fork maintenance changes.                                                                |
+| `custom/3.6`        | Previous patch queue, preserved for reference.                                                                                        |
+| feature branch      | One patch, based on the current patch queue. Use `BO-<issue>-<description>` when linked to an issue, otherwise `codex/<description>`. |
 
-The current stable base is official `v3.9.0` (`c1dd6b4f1947ff50843a155e12e70f1e7d15f0c7`). The upgrade merges that tag into the retained custom patch history with `git merge --no-commit --no-ff v3.9.0`; upstream migration history remains unchanged. The next fork release is `v3.9.0-custom.1`, dated 22 November 2026. The released fork includes the sidebar, Series Grid, cover-source and series-request patches. See [PATCH_PLAN.md](PATCH_PLAN.md) for their boundaries and subsequent fixes.
+The current stable base is official `v3.11.0` (`17ffd73efc41bfe7d471204799f5e4462a7c1b03`). The upgrade merges that tag into the retained custom patch history with `git merge --no-commit --no-ff v3.11.0`. Candidate release: `v3.11.0-custom.1`. The previous published release is `v3.9.0-custom.2`. The fork retains sidebar, Series Grid, cover-source, series-request and bulk Story Guide patches. See [PATCH_PLAN.md](PATCH_PLAN.md) for their boundaries and migration compatibility.
 
 `upstream/main` can contain unreleased changes. Updating its mirror must not change the base of the patch queue. This checkout's `main` and `origin/main` still point at the previous `99aa7dce` snapshot; advancing them is separate from updating the stable patch branch.
 
@@ -56,8 +56,8 @@ The required checks are:
 
 1. Frozen dependency installation using the Node version from `Dockerfile` and pnpm pin from `package.json`.
 2. Fork formatting, workflow validation and failure-path tests; application lint, type checks, unit tests, and client/server production builds.
-3. `book-api-contract`, `authorization-matrix`, `book-requests` and `metadata-http-providers` E2E suites, each using its own disposable PostgreSQL 18/pgvector service. Empty test selections fail.
-4. Build the production image without publishing, then run its real entrypoint against a fresh disposable database. Upgrade a separate synthetic custom.11 database with the same image, verify users, libraries, books, series and preferences survive, and verify a second startup does not reapply migrations. Verify migration/startup, initial setup, login/session, empty library browsing/search, app version, and built client assets.
+3. `book-api-contract`, `authorization-matrix`, `book-requests`, `metadata-http-providers`, `bulk-runs`, `story-guides` and `series-units` E2E suites, each using its own disposable PostgreSQL 18/pgvector service. Empty test selections fail.
+4. Build the production image without publishing, then run its real entrypoint against a fresh disposable database. Upgrade separate databases from the pinned published `v3.9.0-custom.2` image and pinned official `v3.11.0` image. Preserve synthetic users, libraries, books, fractional series memberships, providers, preferences and bulk run data. Assert upstream editions, series units, read-only libraries and half-star schema, exact migration counts, and Story Guide kind support. Restart each upgraded image and verify no migrations repeat. Verify setup, login/session, empty library browsing/search, app version and built client assets.
 5. A final gate requires every job to report `success`. Failed, cancelled, skipped or missing checks block publication.
 
 On a release tag, the smoke-tested image is saved as a one-day artifact. Only after the gate passes can the separate publishing job download that run's archive, verify the loaded Docker image ID and revision/version labels, log in to GHCR and push it. It then pulls the published image and verifies the same image ID. `scripts/fork/publish-image.mjs` checks the existing `latest` through authenticated GHCR requests and promotes it only when appropriate, verifying the alias digest and image ID before recording success. Registry/authentication failures block promotion; only an explicit missing-manifest response permits the first alias. The job summary records the versioned image and alias digests. There is no second build. Verification jobs have only `contents: read`; only publishing receives `packages: write`. Branch and PR runs cannot publish. No manual publish bypass is provided.
@@ -109,12 +109,12 @@ Also run the E2E suites relevant to the patch, selected from `scripts/e2e/suite-
 After verification, an example first release is:
 
 ```bash
-git switch codex/custom-3.9
-git tag -a v3.9.0-custom.1 -m "custom build 3.9.0-custom.1"
-git push origin codex/custom-3.9 v3.9.0-custom.1
+git switch codex/custom-3.11
+git tag -a v3.11.0-custom.1 -m "custom build 3.11.0-custom.1"
+git push origin codex/custom-3.11 v3.11.0-custom.1
 ```
 
-Deploy with `APP_IMAGE=ghcr.io/alpasyon007/bookorbit:3.9.0-custom.1` in the deployment environment, or pin the tested image digest. Do not use upstream image names for fork builds.
+Deploy with `APP_IMAGE=ghcr.io/alpasyon007/bookorbit:3.11.0-custom.1` in the deployment environment, or pin the tested image digest. Do not use upstream image names for fork builds.
 
 Production Compose uses PostgreSQL 18 with pgvector. The app entrypoint applies database migrations before startup; there is no separate migration job. Before upgrading a running instance, back up the database and app data and test the upgrade on a restored copy. The v3.6.0 to v3.8.0 upgrade includes migrations 0132 through 0142; **0132 removes podcast tables and data**. Record the previous image digest and database backup together, because image rollback alone does not reverse migrations. Updating this repository does not deploy it or migrate an existing database.
 
@@ -132,7 +132,7 @@ Only push the mirror after checking the fork's workflow state below. Do not depl
 ### Picking up a fix before the next stable release
 
 ```bash
-git switch codex/custom-3.9
+git switch codex/custom-3.11
 git cherry-pick -x <sha-from-upstream-main>
 ```
 
@@ -143,12 +143,12 @@ git cherry-pick -x <sha-from-upstream-main>
 For this release the published custom history is preserved rather than replayed:
 
 ```bash
-git switch -c codex/custom-3.9 v3.8.0-custom.11
-git merge --no-commit --no-ff v3.9.0
+git switch -c codex/custom-3.11 v3.9.0-custom.2
+git merge --no-commit --no-ff v3.11.0
 # Resolve the reviewed hooks, run all gates, then commit the integration.
 ```
 
-The verified official tag resolves to `c1dd6b4f1947ff50843a155e12e70f1e7d15f0c7`. Future upgrades should review each patch and omit upstream replacements. Retain the old release tags and migration history.
+The verified official tag resolves to `17ffd73efc41bfe7d471204799f5e4462a7c1b03`. Future upgrades should review each patch and omit upstream replacements. Retain the old release tags and migration history.
 
 Only unpublished, unapplied custom migrations may be regenerated. For a migration already deployed, retain its history, reconcile upstream schema/journal conflicts, and design a forward upgrade path. Test both a clean database and a restored database containing the previous custom release before deployment.
 

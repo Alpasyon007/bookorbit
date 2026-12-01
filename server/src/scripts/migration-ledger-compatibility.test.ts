@@ -21,6 +21,38 @@ function createPool(tableName: string | null, ledgerRows: Array<{ id: number; ha
 }
 
 describe('reconcileMigrationLedgerTimestamps', () => {
+  const storyGuidesHash = '040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924';
+  const editionsHash = '0c618adbfba9f624017406a6b266cd8c4d401aba91dd2db816eb287a72059a14';
+  const forkMigrations = [
+    { hash: editionsHash, folderMillis: 1795337203892 },
+    { hash: storyGuidesHash, folderMillis: 1796120000000 },
+  ];
+
+  it('keeps the published fork record but exposes the older upstream editions migration', async () => {
+    const { pool, query } = createPool('drizzle.__drizzle_migrations', [{ id: 163, hash: storyGuidesHash, createdAt: '1795387151139' }]);
+    await reconcileMigrationLedgerTimestamps(pool, forkMigrations);
+    expect(query).toHaveBeenCalledWith('UPDATE drizzle.__drizzle_migrations SET created_at = $1 WHERE id = $2 AND hash = $3 AND created_at <> $1', [
+      1794947035400,
+      163,
+      storyGuidesHash,
+    ]);
+    expect(query.mock.calls.some(([statement]) => statement.startsWith('DELETE'))).toBe(false);
+  });
+
+  it('reconciles duplicate fork hashes normally after upstream editions has applied', async () => {
+    const { pool, query } = createPool('drizzle.__drizzle_migrations', [
+      { id: 163, hash: storyGuidesHash, createdAt: '1794947035400' },
+      { id: 164, hash: editionsHash, createdAt: '1795337203892' },
+      { id: 173, hash: storyGuidesHash, createdAt: '1796120000000' },
+    ]);
+    await expect(reconcileMigrationLedgerTimestamps(pool, forkMigrations)).resolves.toEqual({ repairedRows: 1 });
+    expect(query).toHaveBeenCalledWith('UPDATE drizzle.__drizzle_migrations SET created_at = $1 WHERE id = $2 AND hash = $3 AND created_at <> $1', [
+      1796120000000,
+      163,
+      storyGuidesHash,
+    ]);
+  });
+
   it('does nothing before Drizzle has created its ledger table', async () => {
     const { pool, query, release } = createPool(null);
 

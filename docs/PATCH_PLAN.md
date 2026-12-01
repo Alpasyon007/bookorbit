@@ -1,6 +1,22 @@
 # Personal fork patch plan
 
-The fork integrates official upstream `v3.9.0` (`c1dd6b4f1947ff50843a155e12e70f1e7d15f0c7`) into the published custom patch history with a merge. The working branch `codex/custom-3.9` targets `v3.9.0-custom.1`, dated 22 November 2026. Upstream database migrations 0143 through 0161 apply on upgrade; custom patches add no separate migrations. The optional UK metadata companion remains independent at `0.1.0`. Publication requires the release and upgrade gates in [FORK_WORKFLOW.md](FORK_WORKFLOW.md).
+The fork integrates official upstream `v3.11.0` (`17ffd73efc41bfe7d471204799f5e4462a7c1b03`) into the published `v3.9.0-custom.2` history with a merge. Candidate release: `v3.11.0-custom.1`. Upstream migrations 0162 through 0170 and generated fork migration 0171 apply through the compatibility path below. The optional UK metadata companion remains independent at `0.1.0`. Publication requires the release and upgrade gates in [FORK_WORKFLOW.md](FORK_WORKFLOW.md).
+
+## Upstream 3.11.0 integration
+
+[Upstream 3.10.0](https://github.com/bookorbit/bookorbit/releases/tag/v3.10.0) adds editions, Spanish Story Guides, AI charging fixes, idle worker improvements and iOS audiobook queue support. [Upstream 3.11.0](https://github.com/bookorbit/bookorbit/releases/tag/v3.11.0) adds request fulfillment uploads, series unit and run ordering, gaps and story arc filters, narrator filtering, grid hover improvements, shared smart scope templates, half-star ratings, read-only libraries and OpenCode model support. Retain those upstream features and their permissions.
+
+Neither release replaces the nested filtered Series Grid, selective catalog series requests, metadata cover bridge, custom settings or bulk Story Guide queue. Retain each patch, reconnecting Series Grid sorting to upstream unit/run ordering and keeping upstream selection, request upload and bulk action controls. Sidebar footer preferences remain independent of upstream appearance improvements. The companion requires no protocol change.
+
+### Published migration collision
+
+The published fork `v3.9.0-custom.2` records `0162_bulk_story_guides` at timestamp `1795387151139`. Upstream independently records `0162_add_book_editions` at `1795337203892`. Drizzle selects migrations by timestamp, so keeping the fork row unadjusted silently skips editions and breaks the app.
+
+Keep upstream journal entries, SQL and snapshots 0000 through 0170 unchanged. Generate `0171_bulk_story_guides` from the retained schema with Drizzle Kit. Its SQL is byte-identical to the historical fork 0162, with SHA-256 `040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924`. The original fork SQL and snapshot remain preserved in published Git history; the canonical active chain uses upstream 0162 and generated 0171.
+
+The existing timestamp reconciliation recognizes that exact Story Guide hash. Only while the upstream editions hash is absent from the ledger, it places the retained fork row at upstream 0161's timestamp. This exposes upstream 0162 through 0170 to Drizzle, then 0171 reapplies the widened bulk-kind constraint without changing bulk run rows. After editions has applied, ordinary hash reconciliation handles both identical fork hashes. No ledger rows or user data are deleted. Fresh installations apply 172 migrations; published custom.2 upgrades retain their extra historical row and finish with 173; official 3.11 upgrades finish with 172. Restart must preserve those counts.
+
+Tests pin both compatibility hashes, journal ordering and snapshot ancestry from 0162 onward. Earlier upstream snapshot ancestry is preserved, including the pre-existing 0002 discontinuity. The image gate upgrades the exact published custom.2 digest and official 3.11 digest, retains completed bulk run data, verifies editions and later schema fields, checks the Story Guide constraint, and restarts each image. The gate also checks a fresh install and runs Series Units E2E alongside the retained fork suites. Local Docker execution requires a running Linux daemon; hosted Linux gates remain required before release.
 
 ## Patch boundaries
 

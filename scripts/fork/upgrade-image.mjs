@@ -7,12 +7,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { validateUpgradeIdentity, validateUpgradeState } from "./upgrade-validation.mjs";
 import { smokeImage } from "./smoke-image.mjs";
 
-export async function upgradeImage() {
-  const previous = "ghcr.io/alpasyon007/bookorbit@sha256:51ad3521634ddf024a6731a60e87b358e616495047273752a5fda3c3e9b77521";
+export async function upgradeImage({ upstream = false } = {}) {
+  const previous = upstream
+    ? "ghcr.io/bookorbit/bookorbit@sha256:4ae50b649a3625a799761bbdf9dfb8fff8e6ea83cb83a09df5f2bcd68b4e243e"
+    : "ghcr.io/alpasyon007/bookorbit@sha256:8f7e97281dd6a0ce07213f592139c8f7ee0459571cd524f1855759e5085cd1c4";
   const image = process.env.IMAGE;
   const version = process.env.FORK_SMOKE_VERSION;
   validateUpgradeIdentity(image, version);
-  const database = "postgres://bookorbit:bookorbit@127.0.0.1:5432/bookorbit_upgrade";
+  const databaseName = upstream ? "bookorbit_upstream_upgrade" : "bookorbit_upgrade";
+  const database = `postgres://bookorbit:bookorbit@127.0.0.1:5432/${databaseName}`;
   const name = "bookorbit-fork-upgrade";
   const baseUrl = "http://127.0.0.1:3001";
   let token;
@@ -53,6 +56,7 @@ export async function upgradeImage() {
   async function checkApi() {
     assert.ok((await api("/auth/me")).username === "fork-smoke-admin", "Upgraded session must remain usable");
     assert.ok((await api("/app-info")).version === version, "Upgraded app version must match the checked image");
+    if (upstream) return;
     assert.ok(
       isDeepStrictEqual((await api("/custom-patches/preferences")).settings, preferences),
       "Saved preferences must remain valid through the API",
@@ -115,16 +119,17 @@ export async function upgradeImage() {
     );
   assert.equal(docker(["ps", "--all", "--filter", `name=^/${name}$`, "--format", "{{.ID}}"]), "", "Upgrade container name is already in use");
   try {
-    sql("CREATE DATABASE bookorbit_upgrade;", "postgres://bookorbit:bookorbit@127.0.0.1:5432/bookorbit_smoke");
+    sql(`CREATE DATABASE ${databaseName};`, "postgres://bookorbit:bookorbit@127.0.0.1:5432/bookorbit_smoke");
     docker(["run", "--rm", "--network", "host", "-e", `DATABASE_URL=${database}`, "--entrypoint", "node", previous, "dist/scripts/migrate.js"]);
     sql("INSERT INTO app_settings(key,value) VALUES ('update_check_enabled','false') ON CONFLICT(key) DO UPDATE SET value=excluded.value;");
     start(previous);
     await smokeImage({
       baseUrl,
-      expectedVersion: "v3.8.0-custom.11",
+      expectedVersion: upstream ? "v3.11.0" : "v3.9.0-custom.2",
       setupToken,
       onAuthenticated: async (auth) => {
         token = auth.token;
+        if (upstream) return;
         await api("/custom-patches/preferences", preferences);
         await api("/custom-patches/policy", policy);
       },
@@ -142,17 +147,64 @@ export async function upgradeImage() {
     );
     const before = snapshot();
     const oldCount = Number(sql("SELECT count(*) FROM drizzle.__drizzle_migrations;"));
+    assert.equal(oldCount, upstream ? 171 : 163, "Pinned source must have its complete migration history");
+    if (!upstream) {
+      assert.equal(
+        sql("SELECT created_at FROM drizzle.__drizzle_migrations WHERE hash='040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924';"),
+        "1795387151139",
+        "The published image must reproduce the exact conflicting fork migration",
+      );
+    }
+    const bulkKind = upstream ? "book-refresh-metadata" : "book-build-story-guides";
+    sql(
+      `INSERT INTO bulk_runs(id,kind,requested_by,credential_kind,status,total,processed,succeeded,stats) SELECT 'ed880e16-0ba4-4377-918b-e71b971a913b','${bulkKind}',id,'session','completed',1,1,1,'{"queued":1}' FROM users WHERE username='fork-smoke-admin';`,
+    );
+    const bulkBefore = sql("SELECT row_to_json(bulk_runs) FROM bulk_runs WHERE id='ed880e16-0ba4-4377-918b-e71b971a913b';");
     start(image);
     await ready();
     await checkApi();
     const count = Number(sql("SELECT count(*) FROM drizzle.__drizzle_migrations;"));
+    assert.equal(count, upstream ? 172 : 173, "All upstream migrations and generated fork 0171 must apply");
+    const checkSchema = () => {
+      assert.equal(
+        sql("SELECT count(*) FROM drizzle.__drizzle_migrations WHERE hash='040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924';"),
+        upstream ? "1" : "2",
+        "The historical fork ledger record must survive alongside generated 0171",
+      );
+      assert.equal(
+        sql(
+          "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND ((table_name='book_metadata' AND column_name IN ('original_published_year','edition_name','series_unit','series_volume_index')) OR (table_name='libraries' AND column_name='read_only') OR (table_name='user_book_ratings' AND column_name='rating_exact'));",
+        ),
+        "6",
+        "Upstream editions, series units, read-only libraries and half-star ratings must exist",
+      );
+      assert.equal(
+        sql("SELECT count(*) FROM drizzle.__drizzle_migrations WHERE hash='0c618adbfba9f624017406a6b266cd8c4d401aba91dd2db816eb287a72059a14';"),
+        "1",
+        "Upstream editions migration must not be masked by the fork timestamp",
+      );
+      assert.equal(
+        sql("SELECT row_to_json(bulk_runs) FROM bulk_runs WHERE id='ed880e16-0ba4-4377-918b-e71b971a913b';"),
+        bulkBefore,
+        "Existing Story Guide bulk run data must survive",
+      );
+      assert.match(
+        sql("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='bulk_runs'::regclass AND conname='bulk_runs_kind_chk';"),
+        /book-build-story-guides/,
+        "Every installation must allow the custom Story Guide action",
+      );
+    };
+    checkSchema();
     validateUpgradeState(before, snapshot(), oldCount, count);
     remove();
     start(image);
     await ready();
     await checkApi();
+    checkSchema();
     validateUpgradeState(before, snapshot(), count, Number(sql("SELECT count(*) FROM drizzle.__drizzle_migrations;")), true);
-    console.log("Previous custom.11 image upgrade and idempotent restart passed with synthetic fixtures");
+    console.log(
+      `${upstream ? "Official 3.11.0" : "Published custom.2"} image upgrade, upstream schema and idempotent restart passed with retained bulk run data`,
+    );
   } catch (error) {
     try {
       if (containerCreated) console.error(docker(["logs", "--tail", "100", name]));
@@ -163,4 +215,5 @@ export async function upgradeImage() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await upgradeImage();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+  await upgradeImage({ upstream: process.argv[2] === "upstream" });

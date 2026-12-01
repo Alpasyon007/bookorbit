@@ -27,7 +27,7 @@ import {
 import type { RequestUser } from '../../common/types/request-user';
 import { rankFilesByFormatPriority } from '../../common/utils/primary-file-selection.utils';
 import type { AiJobRow, BookFileTextRow } from '../../db/schema';
-import { AiSettingsService } from '../ai/ai-settings.service';
+import { AiSettingsService, type AiFeatureConfiguration } from '../ai/ai-settings.service';
 import { slotsOf } from '../ai-jobs/ai-feature';
 import type { AiArtifactInfo } from '../ai-jobs/ai-artifact.repository';
 import { mayRun } from '../ai-jobs/ai-job-checks.service';
@@ -39,6 +39,7 @@ import { StoryGuideEstimator } from './story-guide-estimator.service';
 import { StoryGuidesRepository, type StoryGuideBookFile, type StoryGuideListFilter } from './story-guides.repository';
 import { StoryTextService, storyTextRefusal } from './story-text.service';
 import { isStoryTextFormat } from './story-text.types';
+import { STORY_GUIDE_LANGUAGES, UNDETERMINED_LANGUAGE } from './text/story-language';
 
 const DEFINITION = AI_FEATURE_DEFINITIONS[STORY_GUIDE_FEATURE];
 
@@ -58,6 +59,12 @@ export interface StoryGuideStatusView {
 /** Whether the caller sees dollars: app settings managers and superusers. */
 function seesCost(user: RequestUser): boolean {
   return user.isSuperuser || user.permissions.includes(Permission.ManageAppSettings);
+}
+
+/** What a `language` refusal adds: the book's language when it is known, and the languages a guide can be built in. */
+function languageRefusal(text: BookFileTextRow | null): { language?: string; languages: string[] } {
+  const language = text?.language && text.language !== UNDETERMINED_LANGUAGE ? text.language : null;
+  return { ...(language ? { language } : {}), languages: [...STORY_GUIDE_LANGUAGES] };
 }
 
 function etagOf(body: unknown): string {
@@ -243,12 +250,8 @@ export class StoryGuidesService {
   }
 
   /** For `app-info`: whether builds are allowed now, and whether any guide exists. */
-  async appInfo(): Promise<StoryGuidesAppInfo> {
-    const [features, slots, count] = await Promise.all([
-      this.settings.features(),
-      this.settings.slots(),
-      this.jobs.countArtifacts(STORY_GUIDE_FEATURE),
-    ]);
+  async appInfo({ features, slots }: AiFeatureConfiguration): Promise<StoryGuidesAppInfo> {
+    const count = await this.jobs.countArtifacts(STORY_GUIDE_FEATURE);
     const ready = DEFINITION.slots.every((slot) => slots[slot].connectionId !== null && slots[slot].model !== null);
     return { building: features[STORY_GUIDE_FEATURE].enabled && ready, served: count > 0 };
   }
@@ -305,7 +308,7 @@ export class StoryGuidesService {
     const build: StoryGuideBuild = !canManage
       ? { allowed: false }
       : reason
-        ? { allowed: false, reason, ...(reason === 'too-long' ? { limit: maxWords } : {}) }
+        ? { allowed: false, reason, ...(reason === 'too-long' ? { limit: maxWords } : {}), ...(reason === 'language' ? languageRefusal(text) : {}) }
         : { allowed: true };
 
     const status: StoryGuideStatus = { fileId: file?.id ?? null, textKey: key, canManage, build, guide, job };

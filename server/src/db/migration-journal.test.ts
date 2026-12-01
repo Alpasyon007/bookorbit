@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,6 +30,24 @@ function migrationPrefix(idx: number): string {
 }
 
 describe('Drizzle migration journal', () => {
+  it('keeps snapshot ancestry intact through the fork migration', () => {
+    const snapshots = readJournal().entries.map(
+      ({ idx }) =>
+        JSON.parse(readFileSync(new URL(`./meta/${migrationPrefix(idx)}_snapshot.json`, migrationsDirUrl), 'utf8')) as { id: string; prevId: string },
+    );
+    expect(new Set(snapshots.map(({ id }) => id)).size).toBe(snapshots.length);
+    for (let i = 162; i < snapshots.length; i += 1) expect(snapshots[i].prevId).toBe(snapshots[i - 1].id);
+  });
+
+  it('keeps the exact SQL hashes used by the published fork compatibility bridge', () => {
+    const hash = (tag: string) =>
+      createHash('sha256')
+        .update(readFileSync(new URL(`./${tag}.sql`, migrationsDirUrl), 'utf8').replace(/\r\n/g, '\n'))
+        .digest('hex');
+    expect(hash('0162_add_book_editions')).toBe('0c618adbfba9f624017406a6b266cd8c4d401aba91dd2db816eb287a72059a14');
+    expect(hash('0171_bulk_story_guides')).toBe('040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924');
+  });
+
   it('keeps migration timestamps strictly increasing in journal order', () => {
     const journal = readJournal();
 
