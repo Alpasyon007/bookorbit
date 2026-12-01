@@ -102,5 +102,18 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/reading-history/reading-history.controller.ts",
+    "className": "ReadingHistoryController",
+    "methodName": "remove",
+    "httpMethod": "DELETE",
+    "path": "/reading-history/:attemptId",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]
