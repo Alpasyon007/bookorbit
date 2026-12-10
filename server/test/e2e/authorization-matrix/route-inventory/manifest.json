@@ -1,12 +1,12 @@
 {
-  "totalRoutes": 783,
+  "totalRoutes": 814,
   "byPermission": {
-    "(none)": 291,
+    "(none)": 299,
     "Permission.ManageMetadataConfig": 50,
     "Permission.EmailSend": 34,
     "Permission.LibraryEditMetadata": 70,
     "Permission.BookDockAccess": 19,
-    "Permission.ManageAppSettings": 93,
+    "Permission.ManageAppSettings": 96,
     "Permission.ManageLibraries": 36,
     "Permission.ManageUsers": 23,
     "Permission.ManageEmail": 8,
@@ -25,13 +25,13 @@
     "Permission.HardcoverSync": 1,
     "Permission.ReadwiseSync": 1,
     "Permission.StorygraphSync": 1,
-    "Permission.BookRequestAccess": 37,
-    "Permission.ManageBookRequests": 30,
-    "Permission.BookRequestSelfFulfill": 18,
-    "Permission.LibraryGenerateReadAloud": 15,
+    "Permission.BookRequestAccess": 38,
+    "Permission.ManageBookRequests": 31,
+    "Permission.BookRequestSelfFulfill": 19,
+    "Permission.LibraryGenerateReadAloud": 16,
     "Permission.LibraryMergeBooks": 15,
     "Permission.ApiKeys": 2,
-    "Permission.LibraryGenerateStoryGuide": 12
+    "Permission.LibraryGenerateStoryGuide": 29
   },
   "byLibraryAccess": {
     "'viewer'": 6,

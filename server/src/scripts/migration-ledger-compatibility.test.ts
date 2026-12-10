@@ -1,7 +1,7 @@
 import type { MigrationMeta } from 'drizzle-orm/migrator';
 import type { Pool } from 'pg';
 
-import { dropUnreleasedMigrationRows, reconcileMigrationLedgerTimestamps } from './migration-ledger-compatibility';
+import { dropUnreleasedMigrationRows, prepareLegacyStoryGuideBulkRuns, reconcileMigrationLedgerTimestamps } from './migration-ledger-compatibility';
 
 const migrations = [
   { hash: 'first', folderMillis: 100 },
@@ -39,15 +39,15 @@ describe('reconcileMigrationLedgerTimestamps', () => {
     expect(query.mock.calls.some(([statement]) => statement.startsWith('DELETE'))).toBe(false);
   });
 
-  it('reconciles duplicate fork hashes normally after upstream editions has applied', async () => {
+  it('exposes upstream 0171 for both published duplicate fork hashes', async () => {
     const { pool, query } = createPool('drizzle.__drizzle_migrations', [
-      { id: 163, hash: storyGuidesHash, createdAt: '1794947035400' },
+      { id: 163, hash: storyGuidesHash, createdAt: '1796108648622' },
       { id: 164, hash: editionsHash, createdAt: '1795337203892' },
       { id: 173, hash: storyGuidesHash, createdAt: '1796120000000' },
     ]);
-    await expect(reconcileMigrationLedgerTimestamps(pool, forkMigrations)).resolves.toEqual({ repairedRows: 1 });
+    await expect(reconcileMigrationLedgerTimestamps(pool, forkMigrations)).resolves.toEqual({ repairedRows: 2 });
     expect(query).toHaveBeenCalledWith('UPDATE drizzle.__drizzle_migrations SET created_at = $1 WHERE id = $2 AND hash = $3 AND created_at <> $1', [
-      1796120000000,
+      1795921933964,
       163,
       storyGuidesHash,
     ]);
@@ -134,5 +134,56 @@ describe('dropUnreleasedMigrationRows', () => {
     await expect(dropUnreleasedMigrationRows(pool, migrations)).rejects.toThrow('ledger unavailable');
     expect(query).toHaveBeenLastCalledWith('ROLLBACK');
     expect(release).toHaveBeenCalledOnce();
+  });
+});
+
+describe('prepareLegacyStoryGuideBulkRuns', () => {
+  it('maps legacy runs transactionally while retaining the original kind guard', async () => {
+    const query = vi.fn((sql: string) => {
+      if (sql.includes('to_regclass')) return { rows: [{ tableName: 'bulk_runs' }] };
+      if (sql.startsWith('SELECT 1')) return { rows: [{ exists: 1 }] };
+      if (sql.includes('pg_get_constraintdef'))
+        return { rows: [{ definition: "CHECK ((kind = ANY (ARRAY['book-move', 'book-build-story-guides'])))" }] };
+      return { rows: [], rowCount: 2 };
+    });
+    const release = vi.fn();
+    const pool = { connect: vi.fn(() => ({ query, release })) } as unknown as Pick<Pool, 'connect'>;
+    await prepareLegacyStoryGuideBulkRuns(pool);
+    expect(query).toHaveBeenCalledWith(
+      "ALTER TABLE bulk_runs ADD CONSTRAINT bulk_runs_kind_chk CHECK (((kind = ANY (ARRAY['book-move', 'book-build-story-guides']))) OR kind = 'book-story-guide')",
+    );
+    expect(query).toHaveBeenCalledWith("UPDATE bulk_runs SET kind = 'book-story-guide' WHERE kind = 'book-build-story-guides'");
+    expect(query).toHaveBeenLastCalledWith('COMMIT');
+    expect(release).toHaveBeenCalledOnce();
+  });
+  it('does not scan bulk history once the canonical native guard is installed', async () => {
+    const query = vi.fn((sql: string) => {
+      if (sql.includes('to_regclass')) return { rows: [{ tableName: 'bulk_runs' }] };
+      if (sql.includes('pg_get_constraintdef')) return { rows: [{ definition: "CHECK (kind IN ('book-story-guide', 'book-move'))" }] };
+      return { rows: [] };
+    });
+    const pool = { connect: vi.fn(() => ({ query, release: vi.fn() })) } as unknown as Pick<Pool, 'connect'>;
+    await prepareLegacyStoryGuideBulkRuns(pool);
+    expect(query.mock.calls.some(([sql]) => /FROM bulk_runs|UPDATE bulk_runs|ALTER TABLE bulk_runs/.test(sql))).toBe(false);
+  });
+
+  it('rolls back a failed conversion and preserves the original guard', async () => {
+    const query = vi.fn((sql: string) => {
+      if (sql.includes('to_regclass')) return { rows: [{ tableName: 'bulk_runs' }] };
+      if (sql.includes('pg_get_constraintdef')) return { rows: [{ definition: "CHECK (kind = 'book-build-story-guides')" }] };
+      if (sql.startsWith('UPDATE')) throw new Error('conversion failed');
+      return { rows: [] };
+    });
+    const release = vi.fn();
+    const pool = { connect: vi.fn(() => ({ query, release })) } as unknown as Pick<Pool, 'connect'>;
+    await expect(prepareLegacyStoryGuideBulkRuns(pool)).rejects.toThrow('conversion failed');
+    expect(query).toHaveBeenLastCalledWith('ROLLBACK');
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('does nothing on a fresh database', async () => {
+    const { pool, query } = createPool(null);
+    await prepareLegacyStoryGuideBulkRuns(pool);
+    expect(query.mock.calls.some(([sql]) => sql.startsWith('ALTER') || sql.startsWith('UPDATE'))).toBe(false);
   });
 });

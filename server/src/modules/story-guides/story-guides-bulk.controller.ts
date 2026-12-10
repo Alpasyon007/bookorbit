@@ -23,11 +23,11 @@ export class StoryGuidesBulkController {
   async build(@Body() dto: BulkSelectionDto, @CurrentUser() user: RequestUser, @Res() reply: FastifyReply): Promise<void> {
     const ids = await this.books.resolveSelectionToIds(dto, user);
     await this.runs.startAndStream(reply, {
-      kind: 'book-build-story-guides',
+      kind: 'book-story-guide',
       subjectIds: ids,
       actor: user,
       audit: {
-        action: AuditAction.BookBulkBuildStoryGuides,
+        action: AuditAction.BookBulkStoryGuide,
         resource: AuditResource.Book,
         description: (count) => `Bulk requested story guides for ${count} book${count !== 1 ? 's' : ''}`,
       },

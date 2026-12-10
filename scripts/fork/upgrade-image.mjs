@@ -7,14 +7,22 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { validateUpgradeIdentity, validateUpgradeState } from "./upgrade-validation.mjs";
 import { smokeImage } from "./smoke-image.mjs";
 
-export async function upgradeImage({ upstream = false } = {}) {
+export async function upgradeImage({ upstream = false, legacy = false, duplicate = false } = {}) {
   const previous = upstream
-    ? "ghcr.io/bookorbit/bookorbit@sha256:4ae50b649a3625a799761bbdf9dfb8fff8e6ea83cb83a09df5f2bcd68b4e243e"
-    : "ghcr.io/alpasyon007/bookorbit@sha256:8f7e97281dd6a0ce07213f592139c8f7ee0459571cd524f1855759e5085cd1c4";
+    ? "ghcr.io/bookorbit/bookorbit@sha256:c0f918854cfe3c19f2e7f0480e38ddadb0a577d182c902ecc7f0dffc0e634a92"
+    : legacy
+      ? "ghcr.io/alpasyon007/bookorbit@sha256:8f7e97281dd6a0ce07213f592139c8f7ee0459571cd524f1855759e5085cd1c4"
+      : "ghcr.io/alpasyon007/bookorbit@sha256:cec9087dc6bd155847536a8d8cef9b28ee095f23e98de78126714b97f2125b16";
   const image = process.env.IMAGE;
   const version = process.env.FORK_SMOKE_VERSION;
   validateUpgradeIdentity(image, version);
-  const databaseName = upstream ? "bookorbit_upstream_upgrade" : "bookorbit_upgrade";
+  const databaseName = upstream
+    ? "bookorbit_upstream_upgrade"
+    : legacy
+      ? "bookorbit_legacy_upgrade"
+      : duplicate
+        ? "bookorbit_duplicate_upgrade"
+        : "bookorbit_upgrade";
   const database = `postgres://bookorbit:bookorbit@127.0.0.1:5432/${databaseName}`;
   const name = "bookorbit-fork-upgrade";
   const baseUrl = "http://127.0.0.1:3001";
@@ -125,7 +133,7 @@ export async function upgradeImage({ upstream = false } = {}) {
     start(previous);
     await smokeImage({
       baseUrl,
-      expectedVersion: upstream ? "v3.11.0" : "v3.9.0-custom.2",
+      expectedVersion: upstream ? "v3.12.0" : legacy ? "v3.9.0-custom.2" : "v3.11.0-custom.1",
       setupToken,
       onAuthenticated: async (auth) => {
         token = auth.token;
@@ -145,31 +153,42 @@ export async function upgradeImage({ upstream = false } = {}) {
       "1,1,1,1,1",
       "Synthetic fixture counts must match",
     );
+    sql(
+      "INSERT INTO books(library_id,library_folder_id,folder_path) SELECT library_id,id,'/books/fork-upgrade/remaining' FROM library_folders WHERE path='/books/fork-upgrade'; INSERT INTO book_metadata(book_id,title,language) SELECT id,'Remaining synthetic upgrade book','en' FROM books WHERE folder_path='/books/fork-upgrade/remaining';",
+    );
+    if (duplicate) {
+      sql(
+        "INSERT INTO drizzle.__drizzle_migrations(hash, created_at) SELECT hash,created_at FROM drizzle.__drizzle_migrations WHERE hash='040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924' LIMIT 1;",
+      );
+    }
     const before = snapshot();
     const oldCount = Number(sql("SELECT count(*) FROM drizzle.__drizzle_migrations;"));
-    assert.equal(oldCount, upstream ? 171 : 163, "Pinned source must have its complete migration history");
-    if (!upstream) {
+    assert.equal(oldCount, upstream ? 180 : legacy ? 163 : duplicate ? 173 : 172, "Pinned source must have its complete migration history");
+    if (legacy) {
       assert.equal(
         sql("SELECT created_at FROM drizzle.__drizzle_migrations WHERE hash='040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924';"),
         "1795387151139",
         "The published image must reproduce the exact conflicting fork migration",
       );
     }
-    const bulkKind = upstream ? "book-refresh-metadata" : "book-build-story-guides";
+    const bulkKind = upstream ? "book-story-guide" : "book-build-story-guides";
     sql(
-      `INSERT INTO bulk_runs(id,kind,requested_by,credential_kind,status,total,processed,succeeded,stats) SELECT 'ed880e16-0ba4-4377-918b-e71b971a913b','${bulkKind}',id,'session','completed',1,1,1,'{"queued":1}' FROM users WHERE username='fork-smoke-admin';`,
+      `INSERT INTO bulk_runs(id,kind,requested_by,credential_kind,status,total,processed,succeeded,stats) SELECT 'ed880e16-0ba4-4377-918b-e71b971a913b','${bulkKind}',id,'session','interrupted',2,1,1,'{"queued":1}' FROM users WHERE username='fork-smoke-admin';`,
+    );
+    sql(
+      "UPDATE bulk_runs SET subject_ids=(SELECT array_agg(id ORDER BY id) FROM books), options='{\"force\":false}' WHERE id='ed880e16-0ba4-4377-918b-e71b971a913b';",
     );
     const bulkBefore = sql("SELECT row_to_json(bulk_runs) FROM bulk_runs WHERE id='ed880e16-0ba4-4377-918b-e71b971a913b';");
     start(image);
     await ready();
     await checkApi();
     const count = Number(sql("SELECT count(*) FROM drizzle.__drizzle_migrations;"));
-    assert.equal(count, upstream ? 172 : 173, "All upstream migrations and generated fork 0171 must apply");
+    assert.equal(count, upstream ? 180 : duplicate ? 182 : 181, "Canonical upstream migrations through 0179 must apply");
     const checkSchema = () => {
       assert.equal(
         sql("SELECT count(*) FROM drizzle.__drizzle_migrations WHERE hash='040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924';"),
-        upstream ? "1" : "2",
-        "The historical fork ledger record must survive alongside generated 0171",
+        upstream ? "0" : duplicate ? "2" : "1",
+        "The historical fork ledger record must survive without masking upstream 0171",
       );
       assert.equal(
         sql(
@@ -185,17 +204,17 @@ export async function upgradeImage({ upstream = false } = {}) {
       );
       assert.equal(
         sql("SELECT row_to_json(bulk_runs) FROM bulk_runs WHERE id='ed880e16-0ba4-4377-918b-e71b971a913b';"),
-        bulkBefore,
+        bulkBefore.replace("book-build-story-guides", "book-story-guide"),
         "Existing Story Guide bulk run data must survive",
       );
       assert.match(
         sql("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='bulk_runs'::regclass AND conname='bulk_runs_kind_chk';"),
-        /book-build-story-guides/,
-        "Every installation must allow the custom Story Guide action",
+        /book-story-guide/,
+        "Every installation must allow the native Story Guide action",
       );
     };
     checkSchema();
-    validateUpgradeState(before, snapshot(), oldCount, count);
+    validateUpgradeState(before, snapshot(), oldCount, count, upstream);
     remove();
     start(image);
     await ready();
@@ -203,7 +222,7 @@ export async function upgradeImage({ upstream = false } = {}) {
     checkSchema();
     validateUpgradeState(before, snapshot(), count, Number(sql("SELECT count(*) FROM drizzle.__drizzle_migrations;")), true);
     console.log(
-      `${upstream ? "Official 3.11.0" : "Published custom.2"} image upgrade, upstream schema and idempotent restart passed with retained bulk run data`,
+      `${upstream ? "Official 3.12.0" : legacy ? "Published 3.9 custom.2" : "Published 3.11 custom.1"} image upgrade, upstream schema and idempotent restart passed with retained bulk run data`,
     );
   } catch (error) {
     try {
@@ -216,4 +235,4 @@ export async function upgradeImage({ upstream = false } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
-  await upgradeImage({ upstream: process.argv[2] === "upstream" });
+  await upgradeImage({ upstream: process.argv[2] === "upstream", legacy: process.argv[2] === "legacy", duplicate: process.argv[2] === "duplicate" });

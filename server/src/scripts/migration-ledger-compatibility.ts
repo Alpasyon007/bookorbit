@@ -65,6 +65,45 @@ type LedgerRow = {
   createdAt: string;
 };
 
+export async function prepareLegacyStoryGuideBulkRuns(pool: Pick<Pool, 'connect'>): Promise<void> {
+  const client = await pool.connect();
+  const startedAt = Date.now();
+  let updatedRows: number | undefined;
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext('bookorbit'), hashtext('migration-ledger-compatibility'))`);
+    const table = await client.query<{ tableName: string | null }>(`SELECT to_regclass('public.bulk_runs')::text AS "tableName"`);
+    if (table.rows[0]?.tableName) {
+      const constraint = await client.query<{ definition: string }>(
+        `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid = 'bulk_runs'::regclass AND conname = 'bulk_runs_kind_chk'`,
+      );
+      const definition = constraint.rows[0]?.definition;
+      if (definition?.includes('book-build-story-guides')) {
+        if (!definition?.startsWith('CHECK (')) throw new Error('Missing bulk run kind guard during legacy upgrade');
+        console.log('[db.story-guide-bulk-compatibility] [start] - converting legacy Story Guide bulk runs');
+        await client.query(`ALTER TABLE bulk_runs DROP CONSTRAINT bulk_runs_kind_chk`);
+        await client.query(`ALTER TABLE bulk_runs ADD CONSTRAINT bulk_runs_kind_chk CHECK (${definition.slice(6)} OR kind = 'book-story-guide')`);
+        const updated = await client.query(`UPDATE bulk_runs SET kind = 'book-story-guide' WHERE kind = 'book-build-story-guides'`);
+        updatedRows = updated.rowCount ?? 0;
+      }
+    }
+    await client.query('COMMIT');
+    if (updatedRows !== undefined) {
+      console.log(
+        `[db.story-guide-bulk-compatibility] [end] durationMs=${Date.now() - startedAt} updated=${updatedRows} - legacy bulk runs use native Story Guide workers`,
+      );
+    }
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error(
+      `[db.story-guide-bulk-compatibility] [fail] durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : typeof error} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - legacy bulk run upgrade failed`,
+    );
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function reconcileMigrationLedgerTimestamps(
   pool: Pick<Pool, 'connect'>,
   migrations: readonly Pick<MigrationMeta, 'folderMillis' | 'hash'>[],
@@ -88,12 +127,10 @@ export async function reconcileMigrationLedgerTimestamps(
       ORDER BY id
     `);
 
-    // The published fork 0162 predates upstream editions but has a later timestamp and the same SQL as fork 0171.
+    // Published fork 0162 and 0171 share a hash but each masks an earlier upstream migration.
     const storyGuidesHash = '040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924';
     const editionsHash = '0c618adbfba9f624017406a6b266cd8c4d401aba91dd2db816eb287a72059a14';
-    if (expectedTimestamps.has(storyGuidesHash) && !ledger.rows.some((row) => row.hash === editionsHash)) {
-      expectedTimestamps.set(storyGuidesHash, 1794947035400);
-    }
+    expectedTimestamps.set(storyGuidesHash, ledger.rows.some((row) => row.hash === editionsHash) ? 1795921933964 : 1794947035400);
 
     let repairedRows = 0;
     for (const row of ledger.rows) {

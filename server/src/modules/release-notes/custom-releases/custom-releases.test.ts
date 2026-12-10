@@ -48,6 +48,10 @@ describe('custom release notes', () => {
     expect(getCustomReleaseNotes('v3.11.0-custom.1', 'v3.9.0-custom.2').map((release) => release.version)).toEqual(['v3.11.0-custom.1']);
   });
 
+  it('shows the 3.12 integration after the published 3.11 custom release', () => {
+    expect(getCustomReleaseNotes('v3.12.0-custom.1', 'v3.11.0-custom.1').map((release) => release.version)).toEqual(['v3.12.0-custom.1']);
+  });
+
   it('bundles unique, useful notes with source links and no empty highlights', () => {
     expect(new Set(CUSTOM_RELEASE_NOTES.map((release) => release.version)).size).toBe(CUSTOM_RELEASE_NOTES.length);
     for (const release of CUSTOM_RELEASE_NOTES) {

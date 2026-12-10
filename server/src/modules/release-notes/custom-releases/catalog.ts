@@ -2,6 +2,27 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.12.0-custom.1',
+    name: 'Custom revision 1: upstream 3.12.0',
+    date: '2026-12-10',
+    highlights: [
+      {
+        icon: 'BookOpen',
+        title: 'Upstream 3.12 with retained custom library tools',
+        body: 'Story Guide files and sharing, native background generation, highlight imports and achievement resets join the retained Series Grid, series requests, custom settings and metadata cover sources. Existing bulk Story Guide runs continue through the native generation worker.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.12.0-custom.1',
+    changelogBody: [
+      '### Custom changes',
+      '- Integrate upstream v3.12.0 while retaining custom library tools and the independently versioned UK metadata companion at 0.1.0.',
+      '- Use upstream Story Guide generation workers for custom bulk selections. Preserve old run history, counters and remaining selections when converting the legacy action kind.',
+      '- Preserve canonical upstream migrations through 0179 and reconcile the published fork 0162 and 0171 collisions without deleting ledger history or library data.',
+      'Back up the database and app data before deployment. Image rollback does not reverse migrations. This is a modified fork, not an official release.',
+    ].join('\n\n'),
+  },
+  {
     version: 'v3.11.0-custom.1',
     name: 'Custom revision 1: upstream 3.11.0',
     date: '2026-12-01',

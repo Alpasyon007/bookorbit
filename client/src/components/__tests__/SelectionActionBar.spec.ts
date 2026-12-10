@@ -13,6 +13,7 @@ vi.mock('@/features/settings/composables/useAppInfo', () => ({
   useAppInfo: () => ({
     ensureAppInfo: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
     supportsFeature: () => appInfoState.supported,
+    readAloud: { value: { workerConfigured: false } },
     storyGuides: {
       get value() {
         return { building: appInfoState.building }
@@ -142,6 +143,16 @@ describe('SelectionActionBar demo restriction', () => {
     expect(wrapper.find('[data-testid="action-bulk-refresh-metadata"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="action-bulk-re-extract-cover"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="action-bulk-embed-audio-cover"]').exists()).toBe(false)
+  })
+
+  it('exports the story guides of a selection for those who may build them', async () => {
+    expect(mountBar().find('[data-testid="action-export-story-guides"]').exists()).toBe(false)
+    permissionState.allowed = new Set(['library_generate_story_guide'])
+    const wrapper = mountBar()
+    await wrapper.get('[data-testid="action-export-story-guides"]').trigger('click')
+    expect(wrapper.emitted('export-story-guides')).toHaveLength(1)
+    permissionState.demoRestricted = true
+    expect(mountBar().find('[data-testid="action-bulk-metadata-menu"]').exists()).toBe(false)
   })
 
   it('hides bulk-edit controls for demo-restricted accounts', () => {
@@ -326,7 +337,7 @@ describe('SelectionActionBar demo restriction', () => {
 
   it('requires DELETE confirmation text when count exceeds 50', async () => {
     const wrapper = mount(SelectionActionBar, {
-      props: { visible: true, count: 75, inCollection: false, inFlight: null },
+      props: { visible: true, count: 75, canDelete: true, inCollection: false, inFlight: null },
       global: globalStubs,
     })
 
@@ -428,7 +439,7 @@ describe('SelectionActionBar link action', () => {
 
   function mountWithLink(link: LinkSelectionState | null, extra: Record<string, unknown> = {}) {
     return mount(SelectionActionBar, {
-      props: { visible: true, count: 2, inCollection: false, inFlight: null, link, ...extra },
+      props: { visible: true, count: 2, canDelete: true, inCollection: false, inFlight: null, link, ...extra },
       global: linkStubs,
     })
   }
@@ -495,6 +506,18 @@ describe('SelectionActionBar link action', () => {
     await wrapper.get('[data-testid="action-delete"]').trigger('click')
     expect(wrapper.text()).toContain('Delete 2 books?')
     expect(wrapper.find('[data-testid="delete-linked-note"]').exists()).toBe(false)
+  })
+
+  it('dismisses the delete confirmation when the selection becomes ineligible', async () => {
+    const wrapper = mountWithLink(null)
+    await wrapper.get('[data-testid="action-delete"]').trigger('click')
+    expect(wrapper.text()).toContain('Delete 2 books?')
+
+    await wrapper.setProps({ canDelete: false })
+
+    expect(wrapper.find('[data-testid="action-delete"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Delete 2 books?')
+    expect(wrapper.emitted('delete')).toBeUndefined()
   })
 })
 
@@ -582,9 +605,25 @@ describe('bulk Story Guides', () => {
     appInfoState.supported = true
   })
 
+  it('opens native generation for at most 50 explicit books', async () => {
+    const wrapper = mountBar()
+    await wrapper.setProps({ allowGeneration: true, count: 50 })
+    await wrapper.get('[data-testid="action-build-story-guides"]').trigger('click')
+    expect(wrapper.emitted('open-generation')?.[0]?.[0]).toBe('book-story-guide')
+    expect(wrapper.find('[data-testid="bulk-story-guides-confirm"]').exists()).toBe(false)
+  })
+
+  it('confirms large explicit selections through the same action', async () => {
+    const wrapper = mountBar()
+    await wrapper.setProps({ allowGeneration: true, count: 51 })
+    await wrapper.get('[data-testid="action-build-story-guides"]').trigger('click')
+    expect(wrapper.find('[data-testid="bulk-story-guides-confirm"]').exists()).toBe(true)
+    expect(wrapper.emitted('open-generation')).toBeUndefined()
+  })
+
   it('confirms selected books, skips existing guides and explains cost limits', async () => {
     const wrapper = mountBar()
-    await wrapper.setProps({ storyGuidesEnabled: true, queryScoped: true, count: 12000 })
+    await wrapper.setProps({ allowGeneration: true, queryScoped: true, count: 12000 })
     await wrapper.get('[data-testid="action-build-story-guides"]').trigger('click')
     expect(wrapper.emitted('build-story-guides')).toBeUndefined()
     const text = wrapper.get('[data-testid="bulk-story-guides-confirm"]').text()
@@ -597,7 +636,7 @@ describe('bulk Story Guides', () => {
 
   it('cancels without submitting', async () => {
     const wrapper = mountBar()
-    await wrapper.setProps({ storyGuidesEnabled: true })
+    await wrapper.setProps({ allowGeneration: true, count: 51 })
     await wrapper.get('[data-testid="action-build-story-guides"]').trigger('click')
     await wrapper.get('[data-testid="bulk-story-guides-cancel"]').trigger('click')
     expect(wrapper.emitted('build-story-guides')).toBeUndefined()
@@ -607,18 +646,18 @@ describe('bulk Story Guides', () => {
   it('requires opt-in, native permission and server building availability', async () => {
     const wrapper = mountBar()
     expect(wrapper.find('[data-testid="action-build-story-guides"]').exists()).toBe(false)
-    await wrapper.setProps({ storyGuidesEnabled: true })
+    await wrapper.setProps({ allowGeneration: true })
     expect(wrapper.find('[data-testid="action-build-story-guides"]').exists()).toBe(true)
     permissionState.allowed.clear()
     expect(
-      mount(SelectionActionBar, { props: { visible: true, count: 3, storyGuidesEnabled: true }, global: globalStubs })
+      mount(SelectionActionBar, { props: { visible: true, count: 3, allowGeneration: true }, global: globalStubs })
         .find('[data-testid="action-build-story-guides"]')
         .exists(),
     ).toBe(false)
     permissionState.allowed.add('library_generate_story_guide')
     appInfoState.building = false
     expect(
-      mount(SelectionActionBar, { props: { visible: true, count: 3, storyGuidesEnabled: true }, global: globalStubs })
+      mount(SelectionActionBar, { props: { visible: true, count: 3, allowGeneration: true }, global: globalStubs })
         .find('[data-testid="action-build-story-guides"]')
         .exists(),
     ).toBe(false)

@@ -37,7 +37,7 @@ function handleUpdateBook(updated: BookCard) {
 </script>
 
 <template>
-  <BookCoverSkeleton v-if="isBookPlaceholder(item)" />
+  <BookCoverSkeleton v-if="isBookPlaceholder(item)" :cover-aspect-ratio="coverAspectRatio" />
   <CollapsedSeriesCard
     v-else-if="item.collapsedSeries"
     :book="item"

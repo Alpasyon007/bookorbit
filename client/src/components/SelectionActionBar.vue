@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import PersonalRatingStars from '@/features/book/components/PersonalRatingStars.vue'
-import { computed, nextTick, onMounted, ref, useSlots, watch } from 'vue'
+import { computed, nextTick, ref, useSlots, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  AudioLines,
   BookOpen,
+  Galaxy,
   Combine,
   Download,
   FileSpreadsheet,
@@ -20,6 +22,7 @@ import {
   MoreHorizontal,
   Pencil,
   RefreshCw,
+  Sparkles,
   SquareArrowOutUpRight,
   SquarePen,
   Star,
@@ -57,7 +60,7 @@ import { bulkRunLabel } from '@/features/jobs/lib/bulk-runs'
 import { formatNumber } from '@/i18n/formatters'
 import type { MergeSelectionState } from '@/features/book/lib/book-merge'
 import type { LinkSelectionState } from '@/features/book/lib/book-link'
-import { BOOK_LINK_MAX_MEMBERS, BOOK_MERGE_MAX_BOOKS, Permission } from '@bookorbit/types'
+import { BOOK_GENERATION_MAX, BOOK_LINK_MAX_MEMBERS, BOOK_MERGE_MAX_BOOKS, Permission, type BookGenerationKind } from '@bookorbit/types'
 
 export type ExportScope = 'primary' | 'all' | 'audio'
 
@@ -78,14 +81,15 @@ const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visibl
 
 const props = withDefaults(
   defineProps<{
-    storyGuidesEnabled?: boolean
     count: number
     visible: boolean
     inCollection?: boolean
+    allowGeneration?: boolean
     inFlight?: BulkRunInFlight | null
     // Selection is query-scoped (all matching across pages), so individual ids aren't enumerable.
     queryScoped?: boolean
     metadataEditable?: boolean
+    canDelete?: boolean
     readOnlySelection?: boolean
     /** Present when the user may merge books here; its reason says why this selection cannot be merged. */
     merge?: MergeSelectionState | null
@@ -107,10 +111,12 @@ const emit = defineEmits<{
   send: []
   download: [scope: ExportScope]
   'export-metadata': []
+  'export-story-guides': []
+  'build-story-guides': []
+  'open-generation': [kind: BookGenerationKind, event: Event]
   'refresh-metadata': [options: IgnoreCacheOptions]
   're-extract-cover': []
   'embed-audio-cover': []
-  'build-story-guides': []
   'set-status': [patch: BulkReadingStatePatch]
   'set-rating': [rating: number | null]
   'set-field': [field: BulkEditableField, value: BulkEditableValue]
@@ -127,9 +133,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { ensureAppInfo, supportsFeature, storyGuides } = useAppInfo()
-onMounted(ensureAppInfo)
 const { hasPermission, isDemoRestrictedAccount } = usePermissions()
+const { storyGuides, readAloud, supportsFeature } = useAppInfo()
 const { search: searchPublisher } = usePublisherSearch()
 const { search: searchSeriesName } = useSeriesNameSearch()
 const { search: searchLanguage } = useLanguageSearch()
@@ -153,16 +158,14 @@ const slots = useSlots()
 const hasCustomContent = computed(() => Boolean(slots.content))
 const canBulkActions = computed(() => !isDemoRestrictedAccount.value)
 const canDownload = computed(() => hasPermission('library_download') && canBulkActions.value)
+const canExportGuides = computed(() => hasPermission('library_generate_story_guide') && canBulkActions.value)
+const canGenerate = computed(() => props.allowGeneration && canBulkActions.value && supportsFeature('bulk-book-generation'))
+const canGenerateReadAloud = computed(
+  () => canGenerate.value && !props.queryScoped && readAloud.value?.workerConfigured && hasPermission(Permission.LibraryGenerateReadAloud),
+)
+const canGenerateStoryGuide = computed(() => canGenerate.value && storyGuides.value?.building && hasPermission(Permission.LibraryGenerateStoryGuide))
 const canEditMetadata = computed(() => hasPermission('library_edit_metadata') && canBulkActions.value && props.metadataEditable !== false)
 const canMoveToLibrary = computed(() => hasPermission('library_edit_metadata') && canBulkActions.value && props.metadataEditable !== false)
-const canBuildStoryGuides = computed(
-  () =>
-    props.storyGuidesEnabled === true &&
-    canBulkActions.value &&
-    hasPermission(Permission.LibraryGenerateStoryGuide) &&
-    supportsFeature('story-guides') &&
-    storyGuides.value?.building === true,
-)
 const canMerge = computed(() => props.merge !== null && canBulkActions.value)
 const canLink = computed(() => props.link !== null && canBulkActions.value)
 const mergeDisabledText = computed(() => {
@@ -195,7 +198,15 @@ const linkDisabledText = computed(() => {
   }
 })
 const canShowMoreMenu = computed(
-  () => canBuildStoryGuides.value || canDownload.value || canEditMetadata.value || canMoveToLibrary.value || canMerge.value || canLink.value,
+  () =>
+    canDownload.value ||
+    canExportGuides.value ||
+    canEditMetadata.value ||
+    canMoveToLibrary.value ||
+    canMerge.value ||
+    canLink.value ||
+    canGenerateReadAloud.value ||
+    canGenerateStoryGuide.value,
 )
 const canShare = computed(() => hasPermission('email_send') || canDownload.value)
 const numericFieldSelected = computed(() => bulkField.value === 'publishedYear')
@@ -226,6 +237,31 @@ const inFlightAnnouncement = computed(() => {
   return run.waiting ? t('jobsArea.bulk.waiting') : inFlightLabel.value
 })
 
+function onCreateReadAloud(event: Event) {
+  emit('open-generation', 'book-read-aloud', event)
+}
+
+async function onBuildStoryGuides(event: Event) {
+  if (props.queryScoped || props.count > BOOK_GENERATION_MAX) {
+    storyGuideConfirmOpen.value = true
+    await nextTick()
+    storyGuideConfirmButton.value?.focus()
+  } else emit('open-generation', 'book-story-guide', event)
+}
+
+function confirmBuildStoryGuides() {
+  if (props.count > 0 && canGenerateStoryGuide.value) emit('build-story-guides')
+  storyGuideConfirmOpen.value = false
+}
+
+function cancelBuildStoryGuides() {
+  storyGuideConfirmOpen.value = false
+}
+
+function onExportStoryGuides() {
+  emit('export-story-guides')
+}
+
 function handleCancelInFlight() {
   emit('cancel-in-flight')
 }
@@ -234,7 +270,7 @@ function handleHideInFlight() {
   emit('hide-in-flight')
 }
 
-const canConfirmDelete = computed(() => props.count <= 50 || deleteInput.value === 'DELETE')
+const canConfirmDelete = computed(() => props.canDelete && props.count > 0 && (props.count <= 50 || deleteInput.value === 'DELETE'))
 const canApplyFieldValue = computed(() => {
   if (!numericFieldSelected.value) return true
   const trimmed = fieldValue.value.trim()
@@ -252,6 +288,10 @@ function onConfirmDelete() {
   confirmingDelete.value = false
   deleteInput.value = ''
   includeOtherEditions.value = false
+}
+
+function openDeleteConfirmation() {
+  confirmingDelete.value = true
 }
 
 function openReadingStateEditor() {
@@ -330,22 +370,6 @@ function confirmEmbedAudioCover() {
   embedConfirmOpen.value = false
 }
 
-async function openStoryGuideConfirmation() {
-  if (props.count === 0 || !canBuildStoryGuides.value) return
-  storyGuideConfirmOpen.value = true
-  await nextTick()
-  storyGuideConfirmButton.value?.focus()
-}
-
-function confirmBuildStoryGuides() {
-  if (props.count > 0 && canBuildStoryGuides.value) emit('build-story-guides')
-  storyGuideConfirmOpen.value = false
-}
-
-function cancelBuildStoryGuides() {
-  storyGuideConfirmOpen.value = false
-}
-
 function cancelEmbedAudioCover() {
   embedConfirmOpen.value = false
 }
@@ -401,6 +425,13 @@ function applyFieldEdit() {
   emit('set-field', bulkField.value, value)
   resetFieldEditor()
 }
+
+watch(
+  () => props.canDelete,
+  (allowed) => {
+    if (!allowed) cancelDelete()
+  },
+)
 
 watch(
   () => props.visible,
@@ -640,10 +671,6 @@ watch(
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent side="top" align="center" class="w-56">
-                      <DropdownMenuItem v-if="canBuildStoryGuides" data-testid="action-build-story-guides" @click="openStoryGuideConfirmation">
-                        <BookOpen :size="14" />
-                        <span>{{ t('book.bulkStoryGuides.action') }}</span>
-                      </DropdownMenuItem>
                       <template v-if="canEditMetadata">
                         <DropdownMenuItem data-testid="action-bulk-set-field" @click="openFieldEditor">
                           <SquarePen :size="14" />
@@ -685,13 +712,26 @@ watch(
                           </DropdownMenuSubContent>
                         </DropdownMenuSub>
                       </template>
-                      <template v-if="canDownload">
-                        <DropdownMenuSeparator v-if="canEditMetadata" />
-                        <DropdownMenuItem data-testid="action-export-metadata" @click="emit('export-metadata')">
-                          <FileSpreadsheet :size="14" />
-                          <span>{{ t('components.selectionActionBar.exportMetadata') }}</span>
-                        </DropdownMenuItem>
-                      </template>
+                      <DropdownMenuSeparator v-if="canEditMetadata && (canDownload || canExportGuides)" />
+                      <DropdownMenuItem v-if="canDownload" data-testid="action-export-metadata" @click="emit('export-metadata')">
+                        <FileSpreadsheet :size="14" />
+                        <span>{{ t('components.selectionActionBar.exportMetadata') }}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem v-if="canExportGuides" data-testid="action-export-story-guides" @click="onExportStoryGuides">
+                        <Sparkles :size="14" />
+                        <span>{{ t('components.selectionActionBar.exportStoryGuides') }}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator
+                        v-if="(canGenerateReadAloud || canGenerateStoryGuide) && (canDownload || canExportGuides || canEditMetadata)"
+                      />
+                      <DropdownMenuItem v-if="canGenerateReadAloud" data-testid="action-create-read-alouds" @click="onCreateReadAloud">
+                        <AudioLines :size="14" />
+                        <span>{{ t('book.generation.readAloudTitle') }}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem v-if="canGenerateStoryGuide" data-testid="action-build-story-guides" @click="onBuildStoryGuides">
+                        <Galaxy :size="14" />
+                        <span>{{ t('book.generation.storyGuideTitle') }}</span>
+                      </DropdownMenuItem>
                       <template v-if="canMoveToLibrary">
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
@@ -747,16 +787,16 @@ watch(
               <TooltipContent side="top">{{ t('components.selectionActionBar.moreActions') }}</TooltipContent>
             </Tooltip>
 
-            <div v-if="hasPermission('library_delete_books')" :class="DIVIDER" />
+            <div v-if="canDelete" :class="DIVIDER" />
 
-            <Tooltip v-if="hasPermission('library_delete_books')">
+            <Tooltip v-if="canDelete">
               <TooltipTrigger as-child>
                 <button
                   data-testid="action-delete"
                   :disabled="count === 0"
                   :class="[BTN_ICON, count > 0 ? BTN_DESTRUCTIVE : BTN_DISABLED]"
                   :aria-label="t('components.selectionActionBar.deleteSelected')"
-                  @click="confirmingDelete = true"
+                  @click="openDeleteConfirmation"
                 >
                   <Trash2 :size="ICON_SIZE" />
                 </button>
@@ -849,6 +889,7 @@ watch(
             </button>
           </template>
 
+          <!-- Field editor -->
           <template v-else-if="storyGuideConfirmOpen">
             <span class="px-3 min-w-48 max-w-80 text-sm text-foreground" data-testid="bulk-story-guides-confirm">
               {{ t('book.bulkStoryGuides.confirm', { count }) }}
@@ -867,7 +908,6 @@ watch(
             </button>
           </template>
 
-          <!-- Field editor -->
           <template v-else-if="fieldMenuOpen">
             <span class="hidden sm:inline px-3 text-sm font-semibold text-foreground whitespace-nowrap">{{
               t('components.selectionActionBar.setFieldLabel')

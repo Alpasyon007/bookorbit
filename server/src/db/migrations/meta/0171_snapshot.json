@@ -1,5 +1,5 @@
 {
-  "id": "d87c4cfc-52b2-41af-8b59-2f246657ce7b",
+  "id": "b9b603ef-f658-48ad-9197-a1f3007573a9",
   "prevId": "92d26ab7-9548-41c9-b1ca-55dc7ef9b0de",
   "version": "7",
   "dialect": "postgresql",
@@ -538,7 +538,7 @@
       "checkConstraints": {
         "bulk_runs_kind_chk": {
           "name": "bulk_runs_kind_chk",
-          "value": "\"bulk_runs\".\"kind\" in ('book-refresh-metadata', 'book-re-extract-cover', 'book-embed-audio-cover', 'author-refresh-metadata', 'book-move', 'book-build-story-guides')"
+          "value": "\"bulk_runs\".\"kind\" in ('book-refresh-metadata', 'book-re-extract-cover', 'book-embed-audio-cover', 'author-refresh-metadata', 'book-move')"
         },
         "bulk_runs_status_chk": {
           "name": "bulk_runs_status_chk",
@@ -23002,6 +23002,60 @@
         "achievements_tier_chk": {
           "name": "achievements_tier_chk",
           "value": "\"achievements\".\"tier\" is null or (\"achievements\".\"tier\" >= 1 and \"achievements\".\"tier\" <= 4)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.user_achievement_resets": {
+      "name": "user_achievement_resets",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "count_from": {
+          "name": "count_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "generation": {
+          "name": "generation",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "reset_at": {
+          "name": "reset_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "user_achievement_resets_user_id_users_id_fk": {
+          "name": "user_achievement_resets_user_id_users_id_fk",
+          "tableFrom": "user_achievement_resets",
+          "tableTo": "users",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "user_achievement_resets_generation_chk": {
+          "name": "user_achievement_resets_generation_chk",
+          "value": "\"user_achievement_resets\".\"generation\" >= 1"
         }
       },
       "isRLSEnabled": false

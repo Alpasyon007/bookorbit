@@ -2,7 +2,6 @@ import type { Ref } from 'vue'
 import {
   BOOK_METADATA_LOCK_FIELDS,
   type AudioCoverEmbedProgressEvent,
-  type BulkStoryGuideProgressEvent,
   type BookSelectionPayload,
   type BookSelectionQuery,
   type BookCard,
@@ -15,7 +14,7 @@ import { i18n } from '@/i18n'
 import { formatNumber } from '@/i18n/formatters'
 import { api } from '@/lib/api'
 import { toast } from 'vue-sonner'
-import { useLibraryCountsRefresh } from '@/features/library/composables/useLibraryCountsRefresh'
+import { useLibraries } from '@/features/library/composables/useLibraries'
 import { useCoverVersions } from './useCoverVersions'
 import { useRefreshingBooks } from './useRefreshingBooks'
 import { useBookDownload } from './useBookDownload'
@@ -108,7 +107,7 @@ export function useBookBulkActions(
   const { markRefreshing, clearRefreshing } = useRefreshingBooks()
   const refreshFeedback = useBookRefreshFeedback()
   const { exportBooks } = useBookDownload()
-  const refreshLibraryCounts = useLibraryCountsRefresh()
+  const { refreshLibraries } = useLibraries()
 
   const tracker = useBulkRunTracker()
   const inFlight = tracker.inFlight
@@ -320,7 +319,7 @@ export function useBookBulkActions(
 
   async function handleBulkBuildStoryGuides() {
     if (!hasSelection() || inFlight.value) return
-    const run = tracker.begin('book-build-story-guides', querySelection?.value?.total ?? selectedIds.value.size)
+    const run = tracker.begin('book-story-guide', querySelection?.value?.total ?? selectedIds.value.size)
     let queued = 0
     let skipped = 0
     let failed = 0
@@ -336,15 +335,13 @@ export function useBookBulkActions(
         toast.error(bulkRunRefusalText(res, t('book.bulkStoryGuides.failed')))
         return
       }
-      outcome = await run.follow<BulkStoryGuideProgressEvent>(res, (event) => {
+      outcome = await run.follow<{ done: true; queued: number; skipped: number; failed: number }>(res, (event) => {
         if ('done' in event) {
           queued = event.queued ?? 0
           skipped = event.skipped ?? 0
           failed = event.failed ?? 0
           return true
         }
-        if ('started' in event) run.started(event.total)
-        else run.advance()
         return false
       })
     } catch {
@@ -527,7 +524,7 @@ export function useBookBulkActions(
       return
     }
     onDeleted(ids)
-    refreshLibraryCounts()
+    void refreshLibraries()
     toast.success(t('book.bulkActions.deleted', { count }))
   }
 

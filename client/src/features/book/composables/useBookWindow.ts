@@ -68,6 +68,8 @@ export function useBookWindow(options: { endpoint: Ref<string | null>; query: Re
   const total = shallowRef(0)
   /** Books behind the cards. Differs from `total` only when a collapse flag folded books together. */
   const bookTotal = shallowRef(0)
+  /** `bookTotal` with linked editions counted once when the listing folds them. */
+  const workTotal = shallowRef(0)
   const loading = shallowRef(false)
   const initialized = shallowRef(false)
   const error = shallowRef<string | null>(null)
@@ -159,6 +161,7 @@ export function useBookWindow(options: { endpoint: Ref<string | null>; query: Re
       slots.value = next
       total.value = data.total
       bookTotal.value = data.bookTotal ?? data.total
+      workTotal.value = data.workTotal ?? bookTotal.value
       error.value = null
       failedAt.delete(block)
     } catch (e) {
@@ -220,6 +223,7 @@ export function useBookWindow(options: { endpoint: Ref<string | null>; query: Re
     seriesGridBlocks.value = []
     total.value = 0
     bookTotal.value = 0
+    workTotal.value = 0
   }
 
   /**
@@ -322,6 +326,7 @@ export function useBookWindow(options: { endpoint: Ref<string | null>; query: Re
     slots.value = next
     total.value = Math.max(0, total.value - removed)
     bookTotal.value = Math.max(0, bookTotal.value - removed)
+    workTotal.value = Math.max(0, workTotal.value - removed)
   }
 
   function prependBooks(cards: BookCard[]) {
@@ -337,6 +342,7 @@ export function useBookWindow(options: { endpoint: Ref<string | null>; query: Re
     slots.value = [...fresh, ...slots.value]
     total.value = total.value + fresh.length
     bookTotal.value = bookTotal.value + fresh.length
+    workTotal.value = workTotal.value + fresh.length
   }
 
   // Writable view over the loaded cards so existing consumers that assign
@@ -381,6 +387,7 @@ export function useBookWindow(options: { endpoint: Ref<string | null>; query: Re
     slots,
     total,
     bookTotal,
+    workTotal,
     loading,
     initialized,
     error,

@@ -36,12 +36,13 @@ export async function cancelBulkRun(runId: string): Promise<void> {
 
 /** The name a run in progress goes by; two kinds reuse the wording their screens already had. */
 const LABEL_KEYS: Record<BulkRunKind, string> = {
-  'book-build-story-guides': 'book.bulkStoryGuides.inProgress',
   'book-refresh-metadata': 'jobsArea.bulk.labels.book-refresh-metadata',
   'book-re-extract-cover': 'book.coverRegeneration.bulkInProgress',
   'book-embed-audio-cover': 'book.audioCoverEmbed.bulkInProgress',
   'author-refresh-metadata': 'jobsArea.bulk.labels.author-refresh-metadata',
   'book-move': 'jobsArea.bulk.labels.book-move',
+  'book-read-aloud': 'jobsArea.bulk.labels.book-read-aloud',
+  'book-story-guide': 'jobsArea.bulk.labels.book-story-guide',
 }
 
 export function bulkRunLabel(kind: BulkRunKind): string {

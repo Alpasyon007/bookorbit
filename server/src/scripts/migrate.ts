@@ -6,7 +6,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
 
 import { createPostgresClientConfig } from '../db/postgres-connection-config';
-import { dropUnreleasedMigrationRows, reconcileMigrationLedgerTimestamps } from './migration-ledger-compatibility';
+import { dropUnreleasedMigrationRows, prepareLegacyStoryGuideBulkRuns, reconcileMigrationLedgerTimestamps } from './migration-ledger-compatibility';
 import { installPostgresExtensions } from './postgres-extensions';
 import { prepareLegacySeriesIndexColumns } from './series-index-migration-compatibility';
 
@@ -45,6 +45,7 @@ async function runMigrations() {
     const migrationFiles = readMigrationFiles({ migrationsFolder });
     await dropUnreleasedMigrationRows(pool, migrationFiles);
     await reconcileMigrationLedgerTimestamps(pool, migrationFiles);
+    await prepareLegacyStoryGuideBulkRuns(pool);
     await prepareLegacySeriesIndexColumns(pool);
 
     await migrate(drizzle(pool), { migrationsFolder });

@@ -7,6 +7,7 @@ import type { BulkRunRow } from '../../db/schema';
 import { ApiKeyAuthenticator } from '../api-key/api-key.authenticator';
 import { runAsApiKey } from '../audit/api-key-audit-context';
 import { AuthService } from '../auth/auth.service';
+import { bulkRunPermission } from './bulk-run-handler';
 
 /** Why a run stopped before its end: the account or key it acts as may no longer do this. */
 export class BulkRunStopped extends Error {
@@ -16,14 +17,9 @@ export class BulkRunStopped extends Error {
   }
 }
 
-/** Every bulk route asks for this, and none lets a demo account in. */
-function mayRunBulk(user: RequestUser, kind?: BulkRunRow['kind']): boolean {
+function mayRunBulk(user: RequestUser, kind: BulkRunRow['kind']): boolean {
   if (user.permissions.includes(Permission.DemoRestricted)) return false;
-  return (
-    user.active &&
-    (user.isSuperuser ||
-      user.permissions.includes(kind === 'book-build-story-guides' ? Permission.LibraryGenerateStoryGuide : Permission.LibraryEditMetadata))
-  );
+  return user.isSuperuser || user.permissions.includes(bulkRunPermission(kind));
 }
 
 /**
@@ -38,7 +34,7 @@ export class BulkRunActorService {
     private readonly apiKeys: ApiKeyAuthenticator,
   ) {}
 
-  async resolve(run: Pick<BulkRunRow, 'requestedBy' | 'credentialKind' | 'apiKeyId'> & Partial<Pick<BulkRunRow, 'kind'>>): Promise<RequestUser> {
+  async resolve(run: Pick<BulkRunRow, 'requestedBy' | 'credentialKind' | 'apiKeyId' | 'kind'>): Promise<RequestUser> {
     if (run.requestedBy === null) throw new BulkRunStopped('requester-gone');
     if (run.credentialKind === 'api_key') {
       if (run.apiKeyId === null) throw new BulkRunStopped('credential-revoked');

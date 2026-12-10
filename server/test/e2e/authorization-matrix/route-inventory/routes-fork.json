@@ -91,6 +91,19 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/reading-history/reading-history.controller.ts",
+    "className": "ReadingHistoryController",
+    "methodName": "remove",
+    "httpMethod": "DELETE",
+    "path": "/reading-history/:attemptId",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/story-guides/story-guides-bulk.controller.ts",
     "className": "StoryGuidesBulkController",
     "methodName": "build",
@@ -104,16 +117,55 @@
     "apiKey": "write"
   },
   {
-    "file": "server/src/modules/reading-history/reading-history.controller.ts",
-    "className": "ReadingHistoryController",
-    "methodName": "remove",
-    "httpMethod": "DELETE",
-    "path": "/reading-history/:attemptId",
-    "permissions": [],
+    "file": "server/src/modules/book-generation/book-generation.controller.ts",
+    "className": "BookGenerationController",
     "libraryAccess": [],
     "isPublic": false,
     "allowDefault": false,
     "useGuards": [],
+    "methodName": "queueReadAlouds",
+    "httpMethod": "POST",
+    "path": "/books/generation/read-aloud",
+    "permissions": ["Permission.LibraryGenerateReadAloud"],
     "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-generation/book-generation.controller.ts",
+    "className": "BookGenerationController",
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "methodName": "previewStoryGuides",
+    "httpMethod": "POST",
+    "path": "/books/generation/story-guides/preview",
+    "permissions": ["Permission.LibraryGenerateStoryGuide"],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-generation/book-generation.controller.ts",
+    "className": "BookGenerationController",
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "methodName": "queueStoryGuides",
+    "httpMethod": "POST",
+    "path": "/books/generation/story-guides",
+    "permissions": ["Permission.LibraryGenerateStoryGuide"],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-generation/book-generation.controller.ts",
+    "className": "BookGenerationController",
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "methodName": "result",
+    "httpMethod": "GET",
+    "path": "/books/generation/:runId",
+    "permissions": [],
+    "apiKey": "read"
   }
 ]
