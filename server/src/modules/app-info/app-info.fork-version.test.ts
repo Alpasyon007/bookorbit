@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { readAloudConfig } from '../../config/config';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { ServerIdentityService } from '../server-identity/server-identity.service';
@@ -20,6 +21,7 @@ describe('AppInfoService fork versions', () => {
     const module = await Test.createTestingModule({
       providers: [
         AppInfoService,
+        { provide: readAloudConfig.KEY, useValue: {} },
         { provide: AiSettingsService, useValue: { featureConfiguration: vi.fn().mockResolvedValue({}) } },
         ...[StoryGuidesService, VisionScanService, ReadingHelpService].map((provide) => ({
           provide,
