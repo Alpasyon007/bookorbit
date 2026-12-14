@@ -6,6 +6,7 @@ import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.core.splashscreen.SplashScreen;
 import app.bookorbitpp.android.audio.AudioPlaybackPlugin;
+import app.bookorbitpp.android.audio.PlayerPlugin;
 import app.bookorbitpp.android.downloads.DownloadsPlugin;
 import app.bookorbitpp.android.downloads.StorageAccess;
 import app.bookorbitpp.android.downloads.WebDownloads;
@@ -21,6 +22,8 @@ import app.bookorbitpp.android.offline.OfflinePlugin;
 import app.bookorbitpp.android.share.SharePlugin;
 import app.bookorbitpp.android.signin.SignInFlow;
 import app.bookorbitpp.android.text.TextRecognitionPlugin;
+import app.bookorbitpp.android.widget.WidgetIntents;
+import app.bookorbitpp.android.widget.WidgetPlugin;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.CapConfig;
 
@@ -47,10 +50,13 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host {
         registerPlugin(HttpPlugin.class);
         registerPlugin(OfflinePlugin.class);
         registerPlugin(AudioPlaybackPlugin.class);
+        registerPlugin(PlayerPlugin.class);
         registerPlugin(TextRecognitionPlugin.class);
         registerPlugin(SharePlugin.class);
         registerPlugin(DownloadsPlugin.class);
         registerPlugin(SharedFilesPlugin.class);
+        registerPlugin(WidgetPlugin.class);
+        registerPlugin(app.bookorbitpp.android.systembars.ImmersiveModePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // No WebView on this device: Capacitor shows its own notice and there is nothing to wire up.
@@ -65,6 +71,8 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host {
         bridge.setWebViewClient(new ShellWebViewClient(bridge, signIn, proxy, connection, globals, appOrigin));
         connection.addServerChangeListener(serverChanged);
         if (signIn.handleIntent(getIntent())) setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
+        // A restored activity reloads its own page; the route belonged to the launch that created it.
+        if (savedInstanceState == null) openRoute(getIntent());
     }
 
     /** The bridge loads the app as soon as it exists, so the global goes in first. */
@@ -86,6 +94,7 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (signIn != null) signIn.handleIntent(intent);
+        openRoute(intent);
     }
 
     @Override
@@ -101,5 +110,11 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host {
 
     private void refreshGlobals() {
         if (globals != null && !isDestroyed()) globals.install();
+    }
+
+    /** A home-screen widget tap: the client route it names, at the app origin. */
+    private void openRoute(Intent intent) {
+        String route = WidgetIntents.route(intent);
+        if (route != null && bridge != null) bridge.getWebView().loadUrl(appOrigin + route);
     }
 }

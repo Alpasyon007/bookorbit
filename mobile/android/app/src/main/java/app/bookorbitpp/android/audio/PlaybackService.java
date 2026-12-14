@@ -1,166 +1,195 @@
 package app.bookorbitpp.android.audio;
 
+import android.annotation.SuppressLint;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
-import android.os.Handler;
-import android.os.Looper;
-import android.view.KeyEvent;
+import android.content.pm.ServiceInfo;
+import android.os.Bundle;
+import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
-import androidx.core.content.IntentCompat;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.CommandButton;
 import androidx.media3.session.DefaultMediaNotificationProvider;
+import androidx.media3.session.MediaLibraryService;
 import androidx.media3.session.MediaSession;
-import androidx.media3.session.MediaSessionService;
+import androidx.media3.session.SessionCommand;
 import app.bookorbitpp.android.MainActivity;
 import app.bookorbitpp.android.R;
+import app.bookorbitpp.android.offline.OfflineModule;
 import com.google.common.collect.ImmutableList;
+import com.google.common.util.concurrent.ListeningExecutorService;
+import com.google.common.util.concurrent.MoreExecutors;
+import java.util.concurrent.Executors;
 
 /**
- * Foreground media service for audiobooks played by the WebView. Media3 shows the notification,
- * lock-screen and Bluetooth controls from {@link RemotePlayer}'s mirrored state and keeps the
- * service in the foreground while playing, so the process (and the WebView in it) is not frozen
- * or killed with the screen off.
+ * The audiobook engine's home: a media library service that owns the {@link AudioEngine}, its
+ * media session, the playback notification and the Android Auto library. It keeps playing with
+ * the app closed; the plugin, the car and the widget are all remote controls.
  */
 @OptIn(markerClass = UnstableApi.class)
-public class PlaybackService extends MediaSessionService {
+public class PlaybackService extends MediaLibraryService {
 
-    /**
-     * Focus requests fail while the app is in the background without a running foreground service
-     * (Android 17), which is the case for a moment when a headset or the notification resumes a
-     * long-paused book: the service only returns to the foreground once the web player confirms.
-     */
-    private static final long FOCUS_RETRY_MS = 750;
-    private static final int FOCUS_ATTEMPTS = 4;
+    /** The widget starts a book with this action and a {@code bookId} (long) extra. */
+    public static final String ACTION_PLAY_BOOK = "app.bookorbitpp.android.action.PLAY_BOOK";
+    public static final String EXTRA_BOOK_ID = "bookId";
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable focusRetry = this::retryFocus;
-    private int focusAttempts;
-    private RemotePlayer player;
-    private MediaSession session;
-    private AudioFocusController focus;
-    private PlaybackLocks locks;
-    private boolean playing;
-    private long buttonsSkipBackMs = -1;
-    private long buttonsSkipForwardMs = -1;
+    private static final String TAG = "BookOrbitAudio";
+    private static final String CHANNEL_ID = "audiobook_playback";
+    private static final int NOTIFICATION_ID = 1001;
+    private static final int IO_THREADS = 3;
+
+    private ListeningExecutorService io;
+    private ListeningExecutorService art;
+    private AudioEngine engine;
+    private MediaLibrarySession session;
+    private String buttonsKey = "";
 
     @Override
     public void onCreate() {
         super.onCreate();
-        player = new RemotePlayer(getMainLooper());
-        focus = new AudioFocusController(this, new FocusListener());
-        locks = new PlaybackLocks(this);
-        session = new MediaSession.Builder(this, player).setSessionActivity(openAppIntent()).setCallback(new SessionCallback()).build();
+        // Without the activity (car, widget) nothing else has opened the store the downloads are found in.
+        OfflineModule.install(this);
+        io = MoreExecutors.listeningDecorator(Executors.newFixedThreadPool(IO_THREADS));
+        art = MoreExecutors.listeningDecorator(Executors.newFixedThreadPool(IO_THREADS));
+        engine = new AudioEngine(this, io, new EngineHooks());
+        session = new MediaLibrarySession.Builder(this, engine.sessionPlayer(), new LibraryCallback(this, engine, io, art))
+            .setSessionActivity(openAppIntent())
+            .build();
 
         DefaultMediaNotificationProvider notifications = new DefaultMediaNotificationProvider.Builder(this)
-            .setChannelId("audiobook_playback")
+            .setChannelId(CHANNEL_ID)
             .setChannelName(R.string.audio_playback_channel)
+            .setNotificationId(NOTIFICATION_ID)
             .build();
         notifications.setSmallIcon(R.drawable.ic_stat_audiobook);
         setMediaNotificationProvider(notifications);
         setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER);
-
-        PlaybackBridge.setStateListener(this::onStateChanged);
-        onStateChanged();
+        updateButtons();
     }
 
     @Nullable
     @Override
-    public MediaSession onGetSession(MediaSession.ControllerInfo controllerInfo) {
+    public MediaLibrarySession onGetSession(MediaSession.ControllerInfo controllerInfo) {
         return session;
     }
 
     @Override
-    public void onTaskRemoved(@Nullable Intent rootIntent) {
-        // The WebView goes with the task, so nothing is left to play; clearing stops the service.
-        PlaybackBridge.clear();
+    public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
+        int result = super.onStartCommand(intent, flags, startId);
+        if (intent != null && ACTION_PLAY_BOOK.equals(intent.getAction())) playBook(intent.getLongExtra(EXTRA_BOOK_ID, -1));
+        return result;
     }
 
     @Override
     public void onDestroy() {
-        handler.removeCallbacks(focusRetry);
-        PlaybackBridge.setStateListener(null);
-        focus.release();
-        locks.release();
+        engine.destroy();
         session.release();
-        player.release();
+        io.shutdown();
+        art.shutdown();
         super.onDestroy();
     }
 
-    private void onStateChanged() {
-        PlaybackSnapshot snapshot = PlaybackBridge.snapshot();
-        boolean nowPlaying = snapshot != null && snapshot.playing;
-        // Only on changes: re-requesting focus on every position report could take it back from an app that just won it.
-        if (nowPlaying != playing) {
-            playing = nowPlaying;
-            handler.removeCallbacks(focusRetry);
-            focusAttempts = 1;
-            if (!focus.onPlayingChanged(playing)) handler.postDelayed(focusRetry, FOCUS_RETRY_MS);
+    /** The widget's play button: works with no activity, from the downloaded copy or the server. */
+    private void playBook(long bookId) {
+        if (bookId <= 0) return;
+        Log.i(TAG, "[audio.play_book] [start] bookId=" + bookId + " - starting from the widget");
+        holdForeground();
+        engine.playBook(bookId, this::releaseForeground);
+    }
+
+    /**
+     * A start from the widget may be a foreground-service start, which must show a notification
+     * within seconds; loading the book can take longer, so a placeholder holds the slot that the
+     * media notification then replaces.
+     */
+    @SuppressLint("InlinedApi") // ServiceCompat ignores the type below Android 10.
+    private void holdForeground() {
+        if (isPlaybackOngoing()) return;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null && manager.getNotificationChannel(CHANNEL_ID) == null) {
+            manager.createNotificationChannel(new NotificationChannel(CHANNEL_ID, getString(R.string.audio_playback_channel), NotificationManager.IMPORTANCE_LOW));
         }
-        locks.update(playing);
-        if (snapshot != null) updateButtons(snapshot.skipBackMs, snapshot.skipForwardMs);
-        player.refresh();
-        if (snapshot == null) {
-            focus.release();
-            pauseAllPlayersAndStopSelf();
+        Notification loading = new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_audiobook)
+            .setContentTitle(getString(R.string.audio_loading))
+            .setContentIntent(openAppIntent())
+            .setSilent(true)
+            .setOngoing(true)
+            .build();
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, loading, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        } catch (RuntimeException refused) {
+            Log.w(TAG, "[audio.play_book] [fail] errorClass=" + refused.getClass().getSimpleName() + " - foreground refused");
         }
     }
 
-    /** Pauses only when focus stays refused, for example during a phone call. */
-    private void retryFocus() {
-        if (!playing || focus.onPlayingChanged(true)) return;
-        if (++focusAttempts < FOCUS_ATTEMPTS) handler.postDelayed(focusRetry, FOCUS_RETRY_MS);
-        else PlaybackBridge.send(PlaybackBridge.Command.of("pause"));
+    private void releaseForeground() {
+        if (isPlaybackOngoing()) return;
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        if (engine.book() == null) stopSelf();
     }
 
-    /** Rewind and fast-forward replace previous/next in the notification, labelled with the player's skip amounts. */
-    private void updateButtons(long skipBackMs, long skipForwardMs) {
-        if (skipBackMs == buttonsSkipBackMs && skipForwardMs == buttonsSkipForwardMs) return;
-        buttonsSkipBackMs = skipBackMs;
-        buttonsSkipForwardMs = skipForwardMs;
-        CommandButton back = new CommandButton.Builder(skipBackIcon(skipBackMs))
-            .setPlayerCommand(Player.COMMAND_SEEK_BACK)
-            .setDisplayName(getString(R.string.audio_playback_skip_back))
-            .setSlots(CommandButton.SLOT_BACK)
+    /** Skip buttons take the previous/next slots (labelled with the listener's intervals); chapters and speed go in the overflow. */
+    private void updateButtons() {
+        if (session == null) return;
+        long back = engine.skipBackMs();
+        long forward = engine.skipForwardMs();
+        String speed = SpeedSteps.label(engine.speed());
+        String key = back + "/" + forward + "/" + speed;
+        if (key.equals(buttonsKey)) return;
+        buttonsKey = key;
+        session.setMediaButtonPreferences(
+            ImmutableList.of(
+                new CommandButton.Builder(skipBackIcon(back))
+                    .setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                    .setDisplayName(getString(R.string.audio_playback_skip_back))
+                    .setSlots(CommandButton.SLOT_BACK)
+                    .build(),
+                new CommandButton.Builder(skipForwardIcon(forward))
+                    .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                    .setDisplayName(getString(R.string.audio_playback_skip_forward))
+                    .setSlots(CommandButton.SLOT_FORWARD)
+                    .build(),
+                customButton(CommandButton.ICON_PREVIOUS, LibraryCallback.ACTION_PREVIOUS_CHAPTER, getString(R.string.audio_previous_chapter)),
+                customButton(CommandButton.ICON_NEXT, LibraryCallback.ACTION_NEXT_CHAPTER, getString(R.string.audio_next_chapter)),
+                customButton(CommandButton.ICON_PLAYBACK_SPEED, LibraryCallback.ACTION_SPEED, getString(R.string.audio_speed, speed))
+            )
+        );
+    }
+
+    private static CommandButton customButton(int icon, String action, String label) {
+        return new CommandButton.Builder(icon)
+            .setSessionCommand(new SessionCommand(action, Bundle.EMPTY))
+            .setDisplayName(label)
+            .setSlots(CommandButton.SLOT_OVERFLOW)
             .build();
-        CommandButton forward = new CommandButton.Builder(skipForwardIcon(skipForwardMs))
-            .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-            .setDisplayName(getString(R.string.audio_playback_skip_forward))
-            .setSlots(CommandButton.SLOT_FORWARD)
-            .build();
-        session.setMediaButtonPreferences(ImmutableList.of(back, forward));
     }
 
     private static int skipBackIcon(long ms) {
-        switch ((int) (ms / 1000)) {
-            case 5:
-                return CommandButton.ICON_SKIP_BACK_5;
-            case 10:
-                return CommandButton.ICON_SKIP_BACK_10;
-            case 15:
-                return CommandButton.ICON_SKIP_BACK_15;
-            case 30:
-                return CommandButton.ICON_SKIP_BACK_30;
-            default:
-                return CommandButton.ICON_SKIP_BACK;
-        }
+        return switch ((int) (ms / 1000)) {
+            case 5 -> CommandButton.ICON_SKIP_BACK_5;
+            case 10 -> CommandButton.ICON_SKIP_BACK_10;
+            case 15 -> CommandButton.ICON_SKIP_BACK_15;
+            case 30 -> CommandButton.ICON_SKIP_BACK_30;
+            default -> CommandButton.ICON_SKIP_BACK;
+        };
     }
 
     private static int skipForwardIcon(long ms) {
-        switch ((int) (ms / 1000)) {
-            case 5:
-                return CommandButton.ICON_SKIP_FORWARD_5;
-            case 10:
-                return CommandButton.ICON_SKIP_FORWARD_10;
-            case 15:
-                return CommandButton.ICON_SKIP_FORWARD_15;
-            case 30:
-                return CommandButton.ICON_SKIP_FORWARD_30;
-            default:
-                return CommandButton.ICON_SKIP_FORWARD;
-        }
+        return switch ((int) (ms / 1000)) {
+            case 5 -> CommandButton.ICON_SKIP_FORWARD_5;
+            case 10 -> CommandButton.ICON_SKIP_FORWARD_10;
+            case 15 -> CommandButton.ICON_SKIP_FORWARD_15;
+            case 30 -> CommandButton.ICON_SKIP_FORWARD_30;
+            default -> CommandButton.ICON_SKIP_FORWARD;
+        };
     }
 
     private PendingIntent openAppIntent() {
@@ -168,44 +197,16 @@ public class PlaybackService extends MediaSessionService {
         return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    private final class FocusListener implements AudioFocusController.Listener {
+    private final class EngineHooks implements AudioEngine.Hooks {
 
         @Override
-        public void pauseForFocus() {
-            PlaybackSnapshot snapshot = PlaybackBridge.snapshot();
-            if (snapshot == null || !snapshot.playing) return;
-            PlaybackBridge.assume(snapshot.withPlaying(false));
-            player.refresh();
-            PlaybackBridge.send(PlaybackBridge.Command.of("pause"));
+        public void onButtonsChanged() {
+            updateButtons();
         }
 
         @Override
-        public void resumeForFocus() {
-            PlaybackSnapshot snapshot = PlaybackBridge.snapshot();
-            if (snapshot == null || snapshot.playing) return;
-            PlaybackBridge.send(PlaybackBridge.Command.of("play"));
-        }
-    }
-
-    private final class SessionCallback implements MediaSession.Callback {
-
-        /**
-         * Headset next/previous keys skip by the player's intervals. The default would look for a
-         * next item, and the session only ever has the one book.
-         */
-        @Override
-        public boolean onMediaButtonEvent(MediaSession mediaSession, MediaSession.ControllerInfo controllerInfo, Intent intent) {
-            KeyEvent event = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent.class);
-            if (event == null) return false;
-            int code = event.getKeyCode();
-            boolean next = code == KeyEvent.KEYCODE_MEDIA_NEXT || code == KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD;
-            boolean previous = code == KeyEvent.KEYCODE_MEDIA_PREVIOUS || code == KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD;
-            if (!next && !previous) return false;
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                if (next) player.seekForward();
-                else player.seekBack();
-            }
-            return true;
+        public void onStopped() {
+            if (!isPlaybackOngoing()) stopSelf();
         }
     }
 }

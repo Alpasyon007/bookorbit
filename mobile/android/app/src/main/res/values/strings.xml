@@ -33,4 +33,33 @@
         <item quantity="one">%1$d of %2$d file</item>
         <item quantity="other">%1$d of %2$d files</item>
     </plurals>
+
+    <!-- widget -->
+    <string name="widget_label">Continue reading</string>
+    <string name="widget_description">The book in progress, with its cover and progress. Open it, or start listening.</string>
+    <string name="widget_continue_reading">Continue reading</string>
+    <string name="widget_continue_listening">Continue listening</string>
+    <string name="widget_now_playing">Now playing</string>
+    <string name="widget_resume">Resume</string>
+    <string name="widget_listen">Listen</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_percent">%1$d%%</string>
+    <string name="widget_untitled">Untitled</string>
+    <string name="widget_open_book">Open %1$s</string>
+    <string name="widget_open_app">Open BookOrbit++</string>
+    <string name="widget_empty_title">Nothing in progress</string>
+    <string name="widget_empty_detail">Books you start reading show up here.</string>
+    <string name="widget_preview_title">The book you are reading</string>
+    <string name="widget_preview_author">Its author</string>
+    <!-- /widget -->
+
+    <!-- audio -->
+    <string name="audio_loading">Loading audiobook</string>
+    <string name="audio_previous_chapter">Previous chapter</string>
+    <string name="audio_next_chapter">Next chapter</string>
+    <string name="audio_speed">Speed %1$s</string>
+    <string name="audio_library_continue">Continue listening</string>
+    <string name="audio_library_downloaded">Downloaded</string>
+    <!-- /audio -->
 </resources>

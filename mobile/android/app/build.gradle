@@ -12,6 +12,12 @@ def browserVersion = '1.10.0'
 // Bundled model: in the APK, so scans work offline and without Google Play services.
 def mlkitTextRecognitionVersion = '16.0.1'
 
+// Release signing: your own key, described in mobile/android/keystore.properties (kept out of git).
+// Without that file a release build is signed with the debug key, so it still installs.
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+
 android {
     namespace = "app.bookorbitpp.android"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -27,8 +33,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -42,6 +59,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.media3:media3-session:$media3Version"
+    implementation "androidx.media3:media3-exoplayer:$media3Version"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation "androidx.browser:browser:$browserVersion"
     implementation "com.google.mlkit:text-recognition:$mlkitTextRecognitionVersion"

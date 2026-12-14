@@ -118,14 +118,24 @@
 
         </activity>
 
-        <!-- Audiobook playback: the WebView plays the audio, this service keeps it alive and owns the media session. -->
+        <!-- Android Auto: the app is a media source whose library PlaybackService serves. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- Audiobook engine: plays natively, owns the media session, notification and the Android Auto library. -->
         <service
             android:name=".audio.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+            <!-- Voice requests in the car ("play ... on BookOrbit++") reach the session as a search. -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
 
@@ -139,6 +149,20 @@
         <receiver
             android:name=".share.ShareTargetReceiver"
             android:exported="false" />
+
+        <!-- Home-screen widget. Also hears the audio engine's now-playing broadcast, which is sent to this package only. -->
+        <receiver
+            android:name=".widget.BookOrbitWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="app.bookorbitpp.android.NOW_PLAYING_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_book_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

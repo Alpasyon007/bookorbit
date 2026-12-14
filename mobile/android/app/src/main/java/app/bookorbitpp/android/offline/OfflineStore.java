@@ -177,6 +177,20 @@ final class OfflineStore extends SQLiteOpenHelper {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    /** Jobs that store the URL as JSON, in any state. */
+    List<String> jobsWithJson(String instance, String url) {
+        List<String> ids = new ArrayList<>();
+        try (
+            Cursor c = db().rawQuery(
+                "SELECT DISTINCT job_id FROM items WHERE instance_id = ? AND url = ? AND is_binary = 0",
+                new String[] { instance, url }
+            )
+        ) {
+            while (c.moveToNext()) ids.add(c.getString(0));
+        }
+        return ids;
+    }
+
     long pendingCount(String instance, String jobId) {
         try (
             Cursor c = db().rawQuery(

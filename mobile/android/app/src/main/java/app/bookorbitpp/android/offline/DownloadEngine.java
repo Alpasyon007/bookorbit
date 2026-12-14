@@ -302,6 +302,34 @@ final class DownloadEngine {
         markDirty(instance, id);
     }
 
+    /** Replaces the stored JSON at {@code url} in every job of the current server that holds it; false when none does. */
+    synchronized boolean replaceJson(String url, String body) {
+        String instance = instances.current();
+        String canonical = OfflineUrls.canonical(url);
+        if (instance == null || canonical == null) return false;
+        boolean written = false;
+        for (String jobId : store.jobsWithJson(instance, canonical)) {
+            try {
+                putJson(jobId, url, body);
+                written = true;
+            } catch (OfflineException failed) {
+                Log.w(TAG, "[offline.replace_json] [fail] jobId=" + jobId + " errorClass=" + failed.getClass().getSimpleName() + " - stored JSON not replaced");
+            }
+        }
+        return written;
+    }
+
+    /** Finished jobs of the current server of one kind, newest first. */
+    List<JobRow> completeJobs(String kind) {
+        String instance = instances.current();
+        if (instance == null) return List.of();
+        List<JobRow> complete = new ArrayList<>();
+        for (JobRow job : store.jobs(instance)) {
+            if (job.state() == JobState.COMPLETE && job.kind().equals(kind)) complete.add(job);
+        }
+        return complete;
+    }
+
     /** Notification summary; reads the store, so call it off the main thread. */
     Overview overview() {
         Overview overview = new Overview();
