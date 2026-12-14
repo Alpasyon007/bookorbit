@@ -5,6 +5,9 @@ import type { AudiobookManifest, BookDetail } from '@bookorbit/types'
 import type { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 
 import { resetNativeAudioPlaybackForTests } from '@/features/native/nativeAudioPlayback'
+import type { NativePlayerLoad, NativePlayerState, NativeSleepTimer } from '@/features/native/player-plugin'
+import { bookCoverUrl } from '@/features/offline/lib/offline-urls'
+import { resetNativeAudioQueueForTests } from '../composables/useNativeAudioQueue'
 import AudiobookReaderView from '../AudiobookReaderView.vue'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
 import CoverFill from '@/features/book/components/CoverFill.vue'
@@ -24,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn<(to: unknown) => Promise<void>>(),
   query: {} as Record<string, string>,
   takeNext: vi.fn<(currentBookId: number) => unknown>(),
+  bundled: false,
+  progressOptions: null as Record<string, unknown> | null,
 }))
 let activeQueueLoadError: ReturnType<typeof ref<string | null>> | null = null
 let activeQueue: QueueControls | null = null
@@ -50,6 +55,11 @@ vi.mock('../composables/useUpNext', () => ({
 
 vi.mock('@/lib/api', () => ({ api: mocks.api }))
 
+vi.mock('@/features/native/net/server-origin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/native/net/server-origin')>()),
+  isBundledApp: () => mocks.bundled,
+}))
+
 vi.mock('@/features/book/composables/useCoverVersions', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/book/composables/useCoverVersions')>()
   return {
@@ -64,15 +74,19 @@ vi.mock('@/features/book/composables/useCoverVersions', async (importOriginal) =
 vi.mock('@/features/book/lib/cover-fill-artwork', () => ({ createCoverFillArtworkUrl: mocks.createCoverFillArtworkUrl }))
 
 vi.mock('../composables/useAudioProgress', () => ({
-  useAudioProgress: () => ({
-    resumeAssetId: ref<string | null>(null),
-    resumePosition: ref(0),
-    revision: ref(0),
-    loaded: ref(true),
-    load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-    update: vi.fn<(assetId: string, positionSeconds: number) => void>(),
-    flush: vi.fn<() => void>(),
-  }),
+  useAudioProgress: (_bookId: number, options: Record<string, unknown>) => {
+    mocks.progressOptions = options
+    return {
+      resumeAssetId: ref<string | null>(null),
+      resumePosition: ref(0),
+      revision: ref(0),
+      loaded: ref(true),
+      load: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+      update: vi.fn<(assetId: string, positionSeconds: number) => void>(),
+      flush: vi.fn<() => void>(),
+      acceptRevision: vi.fn<(revision: number) => void>(),
+    }
+  },
 }))
 
 function queueControls() {
@@ -269,9 +283,9 @@ function backgroundImageUrls(wrapper: VueWrapper): string[] {
 
 let wrapper: VueWrapper | null = null
 
-async function mountView() {
+async function mountView(peekMode = false) {
   wrapper = mount(AudiobookReaderView, {
-    props: { bookId: BOOK_ID, fileId: FILE_ID },
+    props: { bookId: BOOK_ID, fileId: FILE_ID, peekMode },
     global: { stubs: { BookCoverPlaceholder: true } },
   })
   await flushPromises()
@@ -303,6 +317,8 @@ describe('AudiobookReaderView', () => {
     Reflect.deleteProperty(navigator, 'mediaSession')
     delete (window as unknown as { Capacitor?: unknown }).Capacitor
     resetNativeAudioPlaybackForTests()
+    resetNativeAudioQueueForTests()
+    mocks.bundled = false
   })
 
   it('draws the cover and backdrop from the audio slot, versioned by coverVersion', async () => {
@@ -446,5 +462,195 @@ describe('AudiobookReaderView', () => {
 
     expect(view.text()).toContain('4x')
     expect(view.text()).toContain('3.5x')
+  })
+  describe('in the Android app', () => {
+    function engineState(overrides: Partial<NativePlayerState> = {}): NativePlayerState {
+      return {
+        bookId: BOOK_ID,
+        index: 0,
+        positionMs: 0,
+        durationMs: 3_600_000,
+        playing: false,
+        buffering: false,
+        speed: 1,
+        volume: 1,
+        sleepRemainingMs: null,
+        error: null,
+        sampledAt: Date.now(),
+        ...overrides,
+      }
+    }
+
+    function installEngine(held: NativePlayerState | null = null) {
+      const listeners = new Map<string, ((event: unknown) => void)[]>()
+      const removed: string[] = []
+      const engine = {
+        load: vi.fn<(options: NativePlayerLoad) => Promise<NativePlayerState>>(async (options) =>
+          engineState({ index: options.startIndex, positionMs: options.startPositionMs, playing: options.autoplay }),
+        ),
+        play: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        pause: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        seekTo: vi.fn<(options: { index: number; positionMs: number }) => Promise<void>>().mockResolvedValue(undefined),
+        setSpeed: vi.fn<(options: { speed: number }) => Promise<void>>().mockResolvedValue(undefined),
+        setVolume: vi.fn<(options: { volume: number }) => Promise<void>>().mockResolvedValue(undefined),
+        setSkipIntervals: vi.fn<(options: { skipBackMs: number; skipForwardMs: number }) => Promise<void>>().mockResolvedValue(undefined),
+        setSleepTimer: vi.fn<(options: { timer: NativeSleepTimer; rewindMs: number }) => Promise<void>>().mockResolvedValue(undefined),
+        extendSleepTimer: vi.fn<(options: { addMs: number }) => Promise<void>>().mockResolvedValue(undefined),
+        stop: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        getState: vi.fn<() => Promise<NativePlayerState>>().mockResolvedValue(held ?? engineState({ bookId: null })),
+        ensureNotifications: vi.fn<() => Promise<{ granted: boolean }>>().mockResolvedValue({ granted: true }),
+        addListener: vi.fn<(event: string, listener: (event: unknown) => void) => Promise<{ remove: () => Promise<void> }>>((event, listener) => {
+          listeners.set(event, [...(listeners.get(event) ?? []), listener])
+          return Promise.resolve({
+            remove: async () => {
+              removed.push(event)
+            },
+          })
+        }),
+      }
+      const mirror = {
+        update: vi.fn<(state: unknown) => Promise<void>>().mockResolvedValue(undefined),
+        addListener: vi.fn<(event: string, listener: (raw: unknown) => void) => Promise<{ remove: () => Promise<void> }>>(),
+      }
+      ;(window as unknown as { Capacitor?: unknown }).Capacitor = {
+        isNativePlatform: () => true,
+        Plugins: { BookOrbitPlayer: engine, AudioPlayback: mirror },
+      }
+      mocks.bundled = true
+      function emit(event: string, payload: unknown) {
+        for (const listener of listeners.get(event) ?? []) listener(payload)
+      }
+      return { engine, mirror, emit, removed }
+    }
+
+    function manifestRequests() {
+      return mocks.api.mock.calls.filter(([url]) => url === `/api/v1/audiobooks/${BOOK_ID}/manifest`)
+    }
+
+    it('loads the book into the engine instead of playing it in the page', async () => {
+      const { engine, mirror } = installEngine()
+      serve(bookDetail({ seriesName: 'Orbit Cycle' }))
+      await mountView()
+
+      expect(activeQueue).toBeNull()
+      expect(mirror.update).not.toHaveBeenCalled()
+      expect(mirror.addListener).not.toHaveBeenCalled()
+      expect(mocks.progressOptions).toMatchObject({ writesEnabled: false })
+      expect(engine.load).toHaveBeenCalledExactlyOnceWith({
+        bookId: BOOK_ID,
+        fileId: FILE_ID,
+        title: 'The Long Orbit',
+        authors: ['Ada Vance'],
+        narrators: ['Sam Reed'],
+        seriesName: 'Orbit Cycle',
+        coverPath: bookCoverUrl(BOOK_ID, COVER_VERSION),
+        tracks: [{ assetId: 'asset-1', url: '/api/v1/audiobooks/7/assets/asset-1/content', durationMs: 3_600_000, title: 'the-long-orbit' }],
+        chapters: [{ title: 'Launch', startMs: 0 }],
+        startIndex: 0,
+        startPositionMs: 0,
+        speed: 1,
+        volume: 1,
+        skipBackMs: 15_000,
+        skipForwardMs: 30_000,
+        autoplay: false,
+        manifestRevision: 'manifest-rev-1',
+        baseRevision: 0,
+        syncProgress: true,
+      })
+    })
+
+    it('starts the engine when Up Next opens the book, asking for notifications first', async () => {
+      mocks.query = { autoplay: '1' }
+      const { engine } = installEngine()
+      serve(bookDetail())
+      await mountView()
+
+      expect(engine.load).toHaveBeenCalledOnce()
+      expect(engine.load.mock.calls[0]![0].autoplay).toBe(true)
+      expect(engine.play).not.toHaveBeenCalled()
+      expect(engine.ensureNotifications).toHaveBeenCalledOnce()
+    })
+
+    it('takes over a book the engine already plays instead of loading it again', async () => {
+      const { engine } = installEngine(engineState({ positionMs: 125_000, playing: true }))
+      serve(bookDetail())
+      const view = await mountView()
+
+      expect(engine.load).not.toHaveBeenCalled()
+      expect(engine.seekTo).not.toHaveBeenCalled()
+      expect(view.text()).toContain('2:05')
+    })
+
+    it('keeps the engine playing when the page closes', async () => {
+      const { engine, removed } = installEngine()
+      serve(bookDetail())
+      const view = await mountView()
+
+      view.unmount()
+      wrapper = null
+      await flushPromises()
+
+      expect(engine.stop).not.toHaveBeenCalled()
+      expect(engine.setSleepTimer).not.toHaveBeenCalled()
+      expect(removed).toHaveLength(6)
+    })
+
+    it('stops an untracked peek it started when the page closes', async () => {
+      const { engine } = installEngine()
+      serve(bookDetail())
+      const view = await mountView(true)
+      expect(engine.load.mock.calls[0]![0].syncProgress).toBe(false)
+
+      view.unmount()
+      wrapper = null
+      await flushPromises()
+
+      expect(engine.stop).toHaveBeenCalledOnce()
+    })
+
+    it('moves on to Up Next only when the engine finishes the book', async () => {
+      mocks.takeNext.mockReturnValue({ bookId: 8, fileId: 80, title: 'Next', authors: [], coverVersion: null })
+      const { emit } = installEngine()
+      serve(bookDetail())
+      await mountView()
+
+      emit('trackChanged', { bookId: BOOK_ID, index: 0 })
+      expect(mocks.takeNext).not.toHaveBeenCalled()
+
+      emit('ended', { bookId: BOOK_ID })
+      expect(mocks.takeNext).toHaveBeenCalledWith(BOOK_ID)
+      expect(mocks.replace).toHaveBeenCalledWith({ name: 'reader', params: { bookId: '8', fileId: '80' }, query: { autoplay: '1' } })
+    })
+
+    it('runs the sleep timer in the engine and shows what it reports', async () => {
+      const { engine, emit } = installEngine()
+      serve(bookDetail())
+      const view = await mountView()
+
+      await view
+        .findAll('button')
+        .find((button) => button.text() === 'reader.audiobook.sleep')!
+        .trigger('click')
+      const presets = view.findAll('button').filter((button) => button.text() === 'reader.audiobook.minutes')
+      await presets[2]!.trigger('click')
+      await flushPromises()
+      expect(engine.setSleepTimer).toHaveBeenCalledWith({ timer: { mode: 'duration', durationMs: 900_000 }, rewindMs: 10_000 })
+
+      emit('state', engineState({ sleepRemainingMs: 840_000, sampledAt: Date.now() + 1 }))
+      await flushPromises()
+      expect(view.text()).toContain('14m')
+    })
+
+    it('reloads the manifest and loads the engine again when the server says it changed', async () => {
+      const { engine, emit } = installEngine()
+      serve(bookDetail())
+      await mountView()
+
+      emit('manifestStale', { bookId: BOOK_ID })
+      await flushPromises()
+
+      expect(manifestRequests()).toHaveLength(2)
+      expect(engine.load).toHaveBeenCalledTimes(2)
+    })
   })
 })

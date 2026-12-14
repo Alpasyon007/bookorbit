@@ -34,21 +34,32 @@ import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { bookCoverPalette } from '@/features/book/lib/book-cover'
 import { createCoverFillArtworkUrl } from '@/features/book/lib/cover-fill-artwork'
 import type { NativeAudioCommand } from '@/features/native/nativeAudioPlayback'
+import type { NativePlayerState } from '@/features/native/player-plugin'
 import { readCachedJson } from '@/features/offline/lib/offline-cache'
 import { getOfflineAssetObjectUrl } from '@/features/offline/lib/offline-files'
 import { isNetworkFailure, isServerUnavailable } from '@/features/offline/lib/offline-network'
 import { onOfflineSynced } from '@/features/offline/lib/offline-sync'
-import { audiobookAssetUrl, audiobookManifestUrl, bookDetailUrl } from '@/features/offline/lib/offline-urls'
+import { audiobookAssetUrl, audiobookManifestUrl, bookCoverUrl, bookDetailUrl } from '@/features/offline/lib/offline-urls'
 import AudiobookUpNextPanel from './AudiobookUpNextPanel.vue'
 import { useAudioProgress } from './composables/useAudioProgress'
 import { useAudioQueue } from './composables/useAudioQueue'
 import { AUDIO_SPEED_MAX, AUDIO_SPEED_MIN, useAudioSettings } from './composables/useAudioSettings'
 import { useAudioBookmarks, type AudioBookmark } from './composables/useAudioBookmarks'
-import { useNativeMediaSession } from './composables/useNativeMediaSession'
-import { SLEEP_TIMER_PRESETS, useSleepTimer } from './composables/useSleepTimer'
+import {
+  audioEngine,
+  engineStateFor,
+  useNativeAudioQueue,
+  type NativeAudioFile,
+  type NativeAudioQueue,
+  type NativeBookDetails,
+} from './composables/useNativeAudioQueue'
+import { useNativeMediaSession, type NativeMediaSession } from './composables/useNativeMediaSession'
+import { useNativeSleepTimer } from './composables/useNativeSleepTimer'
+import { SLEEP_TIMER_PRESETS, useSleepTimer, type SleepTimerControls } from './composables/useSleepTimer'
 import { useUpNext, type UpNextItem } from './composables/useUpNext'
 import { useReadingSession } from '../shared/composables/useReadingSession'
 import { useFullscreen } from '../shared/composables/useFullscreen'
+import { useSystemBarsTheme } from '@/features/native/system-bars/systemBars'
 
 const { t } = useI18n()
 
@@ -57,6 +68,8 @@ const route = useRoute()
 const router = useRouter()
 const { coverUrl } = useCoverVersions()
 const trackingEnabled = computed(() => !props.peekMode)
+/** The Android app's player, which owns playback, the media session, the sleep timer and progress writes; null in a browser. */
+const engine = audioEngine()
 
 const detail = ref<BookDetail | null>(null)
 const manifest = ref<AudiobookManifest | null>(null)
@@ -68,6 +81,8 @@ const showSettings = ref(false)
 const showSleepTimer = ref(false)
 const showSpeedPicker = ref(false)
 const { isFullscreen, toggleFullscreen } = useFullscreen()
+// The player's backdrop is always dark, whatever the app theme, so the status bar icons stay light.
+useSystemBarsTheme('dark')
 const fullscreenLabel = computed(() => (isFullscreen.value ? 'Exit fullscreen' : 'Enter fullscreen'))
 
 const sleepButtonRef = ref<HTMLButtonElement | null>(null)
@@ -87,7 +102,13 @@ const audioFiles = computed<AudiobookManifestAsset[]>(() => manifest.value?.asse
 // ── Progress ──────────────────────────────────────────────────────────────────
 
 const manifestRevision = computed(() => manifest.value?.revision ?? '')
-const progress = useAudioProgress(props.bookId, { trackingEnabled, manifestRevision, assets: audioFiles, onManifestStale: reloadStaleManifest })
+const progress = useAudioProgress(props.bookId, {
+  trackingEnabled,
+  writesEnabled: !engine,
+  manifestRevision,
+  assets: audioFiles,
+  onManifestStale: reloadStaleManifest,
+})
 
 async function reloadStaleManifest() {
   try {
@@ -100,6 +121,7 @@ async function reloadStaleManifest() {
     if (!sameTracks) return
     manifest.value = next
     progress.flush()
+    nativeQueue?.reload()
   } catch {
     // Progress stays on hold until the manifest can be reloaded.
   }
@@ -108,6 +130,9 @@ async function reloadStaleManifest() {
 // ── Queue (created lazily after files load) ───────────────────────────────────
 
 let queue: ReturnType<typeof useAudioQueue> | null = null
+let nativeQueue: NativeAudioQueue | null = null
+let engineAdopted = false
+let stopEngineWatches: WatchStopHandle | null = null
 let stopQueuePlayingWatch: WatchStopHandle | null = null
 let stopQueueErrorWatch: WatchStopHandle | null = null
 const queueReady = ref(false)
@@ -159,20 +184,28 @@ function openUpNextItem(item: UpNextItem) {
   })
 }
 
-function initQueue(startAssetId: string, startPosition: number) {
-  queue = useAudioQueue(
-    props.bookId,
-    audioFiles.value.map((f) => ({
-      assetId: f.assetId,
-      format: f.format,
-      durationMs: f.durationMs,
-    })),
-    onFileEnd,
-    localTrackUrl,
-  )
-  queue.goToAsset(startAssetId, startPosition)
-  queue.setSpeed(settings.playbackSpeed.value)
-  queue.setVolume(settings.volume.value)
+/**
+ * `held` is the engine's state when it already plays this book: the view takes it over instead of
+ * loading again, and only moves it when `moveHeld` asks for the start place (a `?at=` link).
+ */
+function initQueue(startAssetId: string, startPosition: number, held: NativePlayerState | null = null, moveHeld = false) {
+  if (engine) {
+    queue = initEngineQueue(engine, startAssetId, startPosition, held, moveHeld)
+  } else {
+    queue = useAudioQueue(
+      props.bookId,
+      audioFiles.value.map((f) => ({
+        assetId: f.assetId,
+        format: f.format,
+        durationMs: f.durationMs,
+      })),
+      onFileEnd,
+      localTrackUrl,
+    )
+    queue.goToAsset(startAssetId, startPosition)
+    queue.setSpeed(settings.playbackSpeed.value)
+    queue.setVolume(settings.volume.value)
+  }
   stopQueuePlayingWatch?.()
   stopQueuePlayingWatch = watch(
     queue.isPlaying,
@@ -192,9 +225,80 @@ function initQueue(startAssetId: string, startPosition: number) {
     { immediate: true },
   )
   syncRefs()
-  currentPosition.value = startPosition
+  if (!engine) currentPosition.value = startPosition
   currentFileIndex.value = queue.currentIndex.value
   queueReady.value = true
+}
+
+// ── Android app engine ────────────────────────────────────────────────────────
+
+function initEngineQueue(
+  plugin: NonNullable<typeof engine>,
+  startAssetId: string,
+  startPosition: number,
+  held: NativePlayerState | null,
+  moveHeld: boolean,
+): NativeAudioQueue {
+  const engineQueue = useNativeAudioQueue(props.bookId, audioFiles.value.map(engineTrack), onFileEnd, {
+    plugin,
+    details: engineBookDetails,
+    onManifestStale: reloadStaleManifest,
+    onProgressSaved: progress.acceptRevision,
+  })
+  nativeQueue = engineQueue
+  nativeSleep?.attach(engineQueue)
+  if (held) {
+    engineAdopted = true
+    engineQueue.adopt(held)
+    if (moveHeld) engineQueue.goToAsset(startAssetId, startPosition)
+    engineQueue.setSkipIntervals(settings.skipBackSeconds.value * 1000, settings.skipForwardSeconds.value * 1000)
+  } else {
+    engineQueue.goToAsset(startAssetId, startPosition)
+    engineQueue.setSpeed(settings.playbackSpeed.value)
+  }
+  engineQueue.setVolume(settings.volume.value)
+  stopEngineWatches?.()
+  const stops = [
+    // The engine moves on by itself: notification and headset controls, Android Auto, the next track.
+    watch([engineQueue.currentIndex, engineQueue.currentPosition], ([index, position]) => {
+      currentFileIndex.value = index
+      currentPosition.value = position
+    }),
+    // A speed picked in Android Auto or taken over from the engine is the listener's choice too.
+    watch(
+      engineQueue.speed,
+      (speed) => {
+        if (speed !== settings.playbackSpeed.value) settings.setPlaybackSpeed(speed)
+      },
+      { immediate: true },
+    ),
+  ]
+  stopEngineWatches = () => stops.forEach((stop) => stop())
+  return engineQueue
+}
+
+function engineTrack(asset: AudiobookManifestAsset): NativeAudioFile {
+  const filename = detail.value?.files.find((file) => file.id === asset.fileId)?.filename
+  return { assetId: asset.assetId, format: asset.format, durationMs: asset.durationMs, title: filename ? filename.replace(/\.[^.]+$/, '') : null }
+}
+
+function engineBookDetails(): NativeBookDetails {
+  const book = detail.value
+  return {
+    fileId: props.fileId,
+    title: displayTitle.value,
+    authors: book?.authors.map((author) => author.name) ?? manifest.value?.book.authors ?? [],
+    narrators: manifest.value?.book.narrators ?? [],
+    seriesName: book?.seriesName ?? null,
+    // The cover URL a download stores, so the notification, Android Auto and the widget show it offline.
+    coverPath: book?.coverSource ? bookCoverUrl(props.bookId, book.coverVersion) : null,
+    chapters: (manifest.value?.chapters ?? []).map((chapter) => ({ title: chapter.title, startMs: chapter.startMs })),
+    skipBackMs: settings.skipBackSeconds.value * 1000,
+    skipForwardMs: settings.skipForwardSeconds.value * 1000,
+    manifestRevision: manifestRevision.value,
+    baseRevision: progress.revision.value,
+    syncProgress: trackingEnabled.value,
+  }
 }
 
 function syncRefs() {
@@ -344,11 +448,17 @@ onUnmounted(() => {
   stopQueuePlayingWatch = null
   stopQueueErrorWatch?.()
   stopQueueErrorWatch = null
-  queue?.destroy()
+  stopEngineWatches?.()
+  stopEngineWatches = null
+  // The engine keeps playing after the view closes, with its sleep timer, except an untracked peek
+  // this view started, which would otherwise play on without saving its place.
+  if (nativeQueue && props.peekMode && !engineAdopted) nativeQueue.stop()
+  else queue?.destroy()
   releaseLocalTracks()
   stopTicker()
   progress.flush()
-  cancelSleepTimer()
+  if (engine) showSleepTimer.value = false
+  else cancelSleepTimer()
   document.removeEventListener('keydown', handleKey)
   if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('play', null)
@@ -651,7 +761,8 @@ function toggleMute() {
 
 // ── Sleep timer ───────────────────────────────────────────────────────────────
 
-const sleep = useSleepTimer(handleSleepExpired)
+const nativeSleep = engine ? useNativeSleepTimer() : null
+const sleep: SleepTimerControls = nativeSleep ?? useSleepTimer(handleSleepExpired)
 
 function handleSleepExpired(chapterEndMs: number | null) {
   pause()
@@ -752,10 +863,15 @@ async function startTrackedReading() {
   delete query.mode
   await router.replace({ name: 'reader', params: route.params, query })
   await nextTick()
-  const assetId = audioFiles.value[currentFileIndex.value]?.assetId
-  if (assetId) {
-    progress.update(assetId, currentPosition.value)
-    progress.flush()
+  if (nativeQueue) {
+    // The engine was loaded with its progress writes off; a new load turns them on.
+    nativeQueue.reload()
+  } else {
+    const assetId = audioFiles.value[currentFileIndex.value]?.assetId
+    if (assetId) {
+      progress.update(assetId, currentPosition.value)
+      progress.flush()
+    }
   }
   session.onActivity()
 }
@@ -844,24 +960,31 @@ const isNearBookmark = computed(() => audioBookmarks.bookmarks.value.some((b) =>
 
 const authorLine = computed(() => detail.value?.authors.map((author) => author.name).join(', ') ?? '')
 
-const nativeMedia = useNativeMediaSession({
-  mediaId: `book:${props.bookId}`,
-  state: () => {
-    if (!queueReady.value || !manifest.value) return null
-    return {
-      playing: isPlaying.value,
-      durationMs: manifest.value.totalDurationMs ?? 0,
-      speed: settings.playbackSpeed.value,
-      title: displayTitle.value,
-      artist: currentChapter.value?.title || authorLine.value,
-      album: authorLine.value,
-      skipBackMs: settings.skipBackSeconds.value * 1000,
-      skipForwardMs: settings.skipForwardSeconds.value * 1000,
-    }
-  },
-  positionMs: () => absolutePositionMs.value,
-  onCommand: handleNativeCommand,
-})
+// The app's engine owns the media session itself; the mirror only serves an app without it.
+const nativeMedia: NativeMediaSession = engine
+  ? { active: false, setArtworkFromUrl: async () => {}, keepAliveForNextBook: () => {} }
+  : useNativeMediaSession({
+      mediaId: `book:${props.bookId}`,
+      state: () => {
+        if (!queueReady.value || !manifest.value) return null
+        return {
+          playing: isPlaying.value,
+          durationMs: manifest.value.totalDurationMs ?? 0,
+          speed: settings.playbackSpeed.value,
+          title: displayTitle.value,
+          artist: currentChapter.value?.title || authorLine.value,
+          album: authorLine.value,
+          skipBackMs: settings.skipBackSeconds.value * 1000,
+          skipForwardMs: settings.skipForwardSeconds.value * 1000,
+        }
+      },
+      positionMs: () => absolutePositionMs.value,
+      onCommand: handleNativeCommand,
+    })
+
+if (engine) {
+  watch([settings.skipBackSeconds, settings.skipForwardSeconds], ([back, forward]) => nativeQueue?.setSkipIntervals(back * 1000, forward * 1000))
+}
 
 function handleNativeCommand(command: NativeAudioCommand) {
   switch (command.action) {
@@ -936,7 +1059,7 @@ onMounted(async () => {
     detail.value = detailRes
     manifest.value = manifestRes
 
-    if ('mediaSession' in navigator) {
+    if (!engine && 'mediaSession' in navigator) {
       updateMediaSessionMetadata(detailRes)
       navigator.mediaSession.setActionHandler('play', togglePlay)
       navigator.mediaSession.setActionHandler('pause', togglePlay)
@@ -979,9 +1102,11 @@ onMounted(async () => {
     startAssetId = audioFiles.value[Math.max(0, detailIndex)]?.assetId ?? startAssetId
   }
 
-  await resolveLocalTracks()
+  // The engine serves downloaded tracks from disk itself.
+  const held = engine ? await engineStateFor(engine, props.bookId, audioFiles.value.length) : null
+  if (!engine) await resolveLocalTracks()
   if (!mounted) return
-  initQueue(startAssetId, startPosition)
+  initQueue(startAssetId, startPosition, held, requested !== null)
   if (autoplay) play()
   void audioBookmarks.load()
 })
@@ -1028,7 +1153,7 @@ function isFinishedResumePoint(): boolean {
 
     <template v-else-if="detail">
       <!-- Content layer -->
-      <div class="relative z-10 flex flex-col h-full text-white">
+      <div class="relative z-10 flex flex-col h-full pt-[var(--app-safe-top,0px)] pb-[var(--app-safe-bottom,0px)] text-white">
         <!-- Header -->
         <div class="flex items-center gap-2 px-3 py-3 shrink-0">
           <button class="p-2 rounded-full hover:bg-white/10 transition-colors" @click="router.back">

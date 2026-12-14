@@ -1,6 +1,19 @@
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, type Ref } from 'vue'
 
 export const SLEEP_TIMER_PRESETS = [5, 10, 15, 30, 45, 60, 90] as const
+
+/** What the audiobook view drives, whether the page or the app's engine runs the timer. */
+export interface SleepTimerControls {
+  remainingSeconds: Readonly<Ref<number>>
+  atChapterEnd: Readonly<Ref<boolean>>
+  active: Readonly<Ref<boolean>>
+  start: (minutes: number) => void
+  extend: (minutes: number) => void
+  startAtChapterEnd: (endMs: number) => void
+  retargetChapterEnd: (endMs: number | null) => void
+  checkPosition: (positionMs: number) => void
+  cancel: () => void
+}
 
 /** How far past a chapter's end the playhead may be when the check runs and still count as "at the end". */
 const CHAPTER_END_TOLERANCE_MS = 250

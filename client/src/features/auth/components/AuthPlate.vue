@@ -12,7 +12,10 @@ const { endpaper } = useEndpaper()
 </script>
 
 <template>
-  <AuthEndpaper :pattern="endpaper" class="flex min-h-svh flex-col items-center px-3 pt-[4.25rem] pb-6 sm:justify-center sm:px-4 sm:pt-20">
+  <AuthEndpaper
+    :pattern="endpaper"
+    class="flex min-h-svh flex-col items-center px-3 pt-[calc(4.25rem+var(--app-safe-top,0px))] pb-[calc(1.5rem+var(--app-safe-bottom,0px))] sm:justify-center sm:px-4 sm:pt-[calc(5rem+var(--app-safe-top,0px))]"
+  >
     <AuthAppearanceToolbar />
 
     <section

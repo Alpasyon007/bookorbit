@@ -39,7 +39,9 @@ async function handleSelectLanguage(locale: Locale) {
 </script>
 
 <template>
-  <div class="absolute end-3 top-3 z-20 flex items-center gap-1 sm:end-5 sm:top-5 sm:gap-1.5">
+  <div
+    class="absolute end-3 top-[calc(0.75rem+var(--app-safe-top,0px))] z-20 flex items-center gap-1 sm:end-5 sm:top-[calc(1.25rem+var(--app-safe-top,0px))] sm:gap-1.5"
+  >
     <Popover v-model:open="languageOpen">
       <PopoverTrigger as-child>
         <button

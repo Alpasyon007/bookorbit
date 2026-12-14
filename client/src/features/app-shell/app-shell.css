@@ -1,19 +1,45 @@
 /* BookOrbit++ app shell. Everything here is scoped to html[data-app-shell], which only the bundled
    Android app sets, so the browser layouts are untouched. */
 
-/* Capacitor's SystemBars plugin publishes --safe-area-inset-* when it handles insets in CSS; env() covers
-   WebViews that report them natively. With the plugin's default native handling both stay 0. */
+/* The app draws under the status and navigation bars. Capacitor's SystemBars plugin publishes their
+   heights as --safe-area-inset-* (capacitor.config.ts, insetsHandling: 'css'); env() covers a WebView
+   that reports them natively. On a WebView too old to draw edge to edge Capacitor pads it and both are 0. */
 html[data-app-shell] {
   --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --app-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   --app-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --app-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
-  --app-tabbar-height: 0px;
+  /* What floating players and toasts clear at the bottom: the tab bar when it shows, else the navigation bar. */
+  --app-tabbar-height: var(--app-safe-bottom);
   -webkit-tap-highlight-color: transparent;
 }
 
 html[data-app-shell][data-app-tabbar] {
   --app-tabbar-height: calc(3.5rem + 1px + var(--app-safe-bottom));
+}
+
+/* Without the tab bar the page runs to the screen's foot, so its end has to clear the navigation bar. */
+html[data-app-shell]:not([data-app-tabbar]) .app-shell-scroll {
+  padding-bottom: calc(var(--shell-gap) + var(--app-safe-bottom));
+}
+
+/* Side sheets, and dialogs that fill a phone screen, open over the system bars. A transparent border
+   instead of padding keeps their own padding, moves their absolutely placed close buttons down too,
+   and lets their surface show through under the bars. Bottom sheets clear the navigation bar themselves. */
+html[data-app-shell] [data-slot='sheet-content'].inset-y-0 {
+  border-top: var(--app-safe-top) solid transparent;
+  border-bottom: var(--app-safe-bottom) solid transparent;
+}
+
+html[data-app-shell] [data-slot='sheet-content'].top-0.inset-x-0 {
+  border-top: var(--app-safe-top) solid transparent;
+}
+
+@media (width < 40rem) {
+  html[data-app-shell] [role='dialog'].max-sm\:h-dvh {
+    border-top: var(--app-safe-top) solid transparent;
+    border-bottom: var(--app-safe-bottom) solid transparent;
+  }
 }
 
 /* The shell itself never rubber-bands or pulls to refresh; the page list still stretches at its own edges. */

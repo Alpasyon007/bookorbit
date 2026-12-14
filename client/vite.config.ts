@@ -38,6 +38,19 @@ const appBuildOutput: Plugin = {
   config: () => ({ build: { outDir: '../mobile/www', emptyOutDir: true } }),
 }
 
+const VIEWPORT_META = /(<meta\s+name="viewport"\s+content=")([^"]*)(")/
+
+/** The app draws under the system bars; Capacitor only lets the WebView go edge to edge for a `viewport-fit=cover` page. */
+const appViewportFit: Plugin = {
+  name: 'bookorbitpp:app-viewport-fit',
+  apply: (_config, env) => env.mode === APP_MODE,
+  transformIndexHtml(html) {
+    const viewport = VIEWPORT_META.exec(html)
+    if (!viewport) throw new Error('index.html has no viewport meta tag to add viewport-fit=cover to')
+    return viewport[2]?.includes('viewport-fit=') ? html : html.replace(VIEWPORT_META, '$1$2, viewport-fit=cover$3')
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   define: {
@@ -52,6 +65,7 @@ export default defineConfig({
     tailwindcss(),
     lucideIconsPlugin(),
     appBuildOutput,
+    appViewportFit,
     webOnlyPwa({
       registerType: 'autoUpdate',
       injectRegister: 'auto',

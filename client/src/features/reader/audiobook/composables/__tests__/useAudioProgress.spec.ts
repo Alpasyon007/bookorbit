@@ -227,4 +227,21 @@ describe('useAudioProgress', () => {
     expect(retry).toMatchObject({ baseRevision: 4, operationId: first!.operationId })
     expect(progress.revision.value).toBe(5)
   })
+
+  it('loads the starting place but writes nothing while the app engine writes it', async () => {
+    apiMock.mockResolvedValue(response(200, serverState({ revision: 3 })))
+    const progress = useAudioProgress(1, { writesEnabled: false, manifestRevision: REVISION_A })
+
+    await progress.load()
+    progress.update(ASSET_ID, 12)
+    progress.flush()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(progress.resumeAssetId.value).toBe(ASSET_ID)
+    expect(puts()).toEqual([])
+
+    progress.acceptRevision(5)
+    progress.acceptRevision(4)
+    expect(progress.revision.value).toBe(5)
+  })
 })

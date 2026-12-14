@@ -32,7 +32,7 @@ watch(routeTab, (tab) => {
 const activeTab = computed<AppTabId>(() => (searchOpen.value ? 'search' : (routeTab.value ?? lastTab.value)))
 const hidden = computed(() => isTabBarHidden(route) || keyboardOpen.value)
 
-// Floating players and toasts lift by --app-tabbar-height (app-shell.css) only while the bar is on screen.
+// Floating players and toasts clear the bar (--app-tabbar-height, app-shell.css) only while it is on screen.
 watchEffect(() => {
   document.documentElement.toggleAttribute('data-app-tabbar', !hidden.value)
 })

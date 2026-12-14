@@ -11,6 +11,8 @@ const SAVE_THROTTLE_MS = 5_000
 
 export interface AudioProgressOptions {
   trackingEnabled?: MaybeRef<boolean>
+  /** False when the app's engine writes the place itself; the starting place still loads. */
+  writesEnabled?: MaybeRef<boolean>
   manifestRevision: MaybeRef<string>
   assets?: MaybeRef<Pick<AudiobookManifestAsset, 'assetId' | 'durationMs'>[]>
   onManifestStale?: () => void
@@ -29,7 +31,12 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
   const revision = ref(0)
   const loaded = ref(false)
   const trackingEnabled = options.trackingEnabled ?? true
+  const writesEnabled = options.writesEnabled ?? true
   const url = audiobookStateUrl(bookId)
+
+  function writes(): boolean {
+    return unref(trackingEnabled) && unref(writesEnabled)
+  }
 
   let pending: PendingWrite | null = null
   let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -77,7 +84,7 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
   }
 
   function update(assetId: string, positionSeconds: number) {
-    if (!unref(trackingEnabled)) return
+    if (!writes()) return
     pending = {
       assetId,
       positionMs: Math.max(0, Math.round(positionSeconds * 1000)),
@@ -108,7 +115,7 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
   }
 
   async function flushIfDirty() {
-    if (!unref(trackingEnabled)) return
+    if (!writes()) return
     const write = pending
     if (write === null || saving) return
     const manifestRevision = unref(options.manifestRevision)
@@ -160,7 +167,7 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
   }
 
   function flush() {
-    if (!unref(trackingEnabled)) return
+    if (!writes()) return
     if (saveTimer) {
       clearTimeout(saveTimer)
       saveTimer = null
@@ -168,7 +175,12 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
     void flushIfDirty()
   }
 
+  /** A place the app's engine saved: the next load hands the engine this revision as its base. */
+  function acceptRevision(next: number) {
+    if (next > revision.value) revision.value = next
+  }
+
   onUnmounted(flush)
 
-  return { resumeAssetId, resumePosition, revision, loaded, load, update, flush }
+  return { resumeAssetId, resumePosition, revision, loaded, load, update, flush, acceptRevision }
 }

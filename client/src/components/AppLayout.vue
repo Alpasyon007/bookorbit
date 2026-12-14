@@ -11,7 +11,6 @@ import BookMetadataFetchWidget from '@/features/book-metadata-fetch/components/B
 import AppTabBar from '@/features/app-shell/components/AppTabBar.vue'
 import { useAppShell } from '@/features/app-shell/composables/useAppShell'
 import { startAppShellSync } from '@/features/app-shell/composables/useAppShellNav'
-import '@/features/app-shell/app-shell.css'
 import OfflineBanner from '@/features/offline/components/OfflineBanner.vue'
 import OfflinePageGate from '@/features/offline/components/OfflinePageGate.vue'
 import { useOfflineMode } from '@/features/offline/composables/useOfflineMode'

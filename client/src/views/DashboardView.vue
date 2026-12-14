@@ -19,6 +19,7 @@ import { useOnboardingTour } from '@/features/onboarding/composables/useOnboardi
 import { useSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
 import OfflineHomeSection from '@/features/offline/components/OfflineHomeSection.vue'
 import { isBundledApp } from '@/features/native/net/server-origin'
+import { reportHomeReading } from '@/features/native/widget/report-reading'
 
 const showDownloadsShelf = isBundledApp()
 const { t } = useI18n()
@@ -100,6 +101,7 @@ function handleDashboardSettingsSaved() {
 onMounted(() => {
   void fetchLibraries()
   void fetchSmartScopes()
+  if (isBundledApp()) void reportHomeReading()
   greetingTimer = window.setInterval(() => {
     now.value = new Date()
   }, 60_000)
