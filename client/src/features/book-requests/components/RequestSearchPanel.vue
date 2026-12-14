@@ -49,6 +49,7 @@ import { toast } from 'vue-sonner'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useMetadataSearch } from '@/features/book/composables/useMetadataSearch'
+import { readRequestPrefill, REQUEST_PREFILL_QUERY } from '@/features/camera-scan/lib/scanRoutes'
 import MetadataCacheNotice from '@/features/metadata-cache/components/MetadataCacheNotice.vue'
 import SearchFreshButton from '@/features/metadata-cache/components/SearchFreshButton.vue'
 import { providerIconPathSafe } from '@/features/book/lib/provider-icons'
@@ -242,7 +243,23 @@ onMounted(async () => {
   // One library is only worth preselecting for the requester who is also the approver.
   targetLibraryId.value = resolveDestination(libraries.value, undefined, settlesOnCreate.value).libraryId
   audioTargetLibraryId.value = resolveDestination(libraries.value, undefined, settlesOnCreate.value).libraryId
+  await applyScanPrefill()
 })
+
+// BookOrbit++ camera scans link here with the book they found.
+async function applyScanPrefill() {
+  const prefill = readRequestPrefill(route.query)
+  if (!prefill) return
+  title.value = prefill.title ?? ''
+  author.value = prefill.author ?? ''
+  const rest = { ...route.query }
+  for (const key of Object.values(REQUEST_PREFILL_QUERY)) delete rest[key]
+  void router.replace({ query: rest })
+  if (canSearch.value) await runSearch()
+  else if (prefill.isbn) {
+    await search({ isbn: prefill.isbn, ...(pairMode.value ? { mediaKinds: [...BOOK_REQUEST_MEDIA_KINDS] } : { mediaKind: mediaKind.value }) })
+  }
+}
 
 // A folder only means anything inside its own library, so it never outlives the library choice.
 watch(targetLibraryId, () => {
