@@ -8,6 +8,7 @@ import { setAccessToken } from '@/lib/api'
 import { CircleAlert, LoaderCircle } from '@lucide/vue'
 import AuthAlert from './components/AuthAlert.vue'
 import AuthPlate from './components/AuthPlate.vue'
+import NativeOidcHandoff from '@/features/native/NativeOidcHandoff.vue'
 import { useAuth } from './composables/useAuth'
 import { useOidc, OidcLoginError } from './composables/useOidc'
 
@@ -92,6 +93,7 @@ onMounted(async () => {
 
     <template v-else>
       <AuthAlert :icon="CircleAlert">{{ error }}</AuthAlert>
+      <NativeOidcHandoff />
       <p class="mt-[1.375rem] text-center font-serif text-[0.9375rem]">
         <RouterLink
           to="/login"

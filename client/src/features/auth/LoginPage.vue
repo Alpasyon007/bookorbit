@@ -12,6 +12,7 @@ import AuthAlert from './components/AuthAlert.vue'
 import AuthField from './components/AuthField.vue'
 import AuthPlate from './components/AuthPlate.vue'
 import AuthSubmit from './components/AuthSubmit.vue'
+import NativeServerSwitch from '@/features/native/NativeServerSwitch.vue'
 
 const { t } = useI18n()
 const { login } = useAuth()
@@ -119,6 +120,7 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
 
 <template>
   <AuthPlate :heading="t('auth.login.subtitle')">
+    <NativeServerSwitch />
     <div class="flex flex-col gap-4">
       <AuthAlert v-if="justRegistered" tone="notice" :icon="CircleCheck">{{ t('auth.login.registeredNotice') }}</AuthAlert>
       <AuthAlert v-else-if="justReset" tone="notice" :icon="CircleCheck">{{ t('auth.login.resetNotice') }}</AuthAlert>

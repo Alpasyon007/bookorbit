@@ -6,6 +6,7 @@ import { useSessionBootstrap } from '../composables/useSessionBootstrap'
 import AuthAlert from './AuthAlert.vue'
 import AuthPlate from './AuthPlate.vue'
 import AuthSubmit from './AuthSubmit.vue'
+import OfflineDownloadsLink from '@/features/offline/components/OfflineDownloadsLink.vue'
 
 const { t } = useI18n()
 const { retryNow } = useSessionBootstrap()
@@ -28,5 +29,6 @@ async function handleRetry() {
       <AuthAlert tone="notice" :icon="ServerOff">{{ t('auth.reconnect.description') }}</AuthAlert>
       <AuthSubmit :label="t('auth.reconnect.retry')" :loading-label="t('auth.reconnect.retrying')" :loading="retrying" />
     </form>
+    <OfflineDownloadsLink />
   </AuthPlate>
 </template>
