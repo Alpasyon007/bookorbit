@@ -9,6 +9,7 @@ const props = withDefaults(
     label: string
     autocomplete: string
     type?: 'text' | 'email' | 'password'
+    inputmode?: 'text' | 'email' | 'url'
     required?: boolean
     minlength?: number
     maxlength?: number
@@ -19,6 +20,7 @@ const props = withDefaults(
   }>(),
   {
     type: 'text',
+    inputmode: undefined,
     required: false,
     minlength: undefined,
     maxlength: undefined,
@@ -76,6 +78,7 @@ defineExpose({ focusAndSelect })
         v-model="model"
         :type="inputType"
         :autocomplete="autocomplete"
+        :inputmode="inputmode"
         :required="required"
         :minlength="minlength"
         :maxlength="maxlength"

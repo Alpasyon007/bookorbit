@@ -13,6 +13,7 @@ import AuthField from './components/AuthField.vue'
 import AuthPlate from './components/AuthPlate.vue'
 import AuthSubmit from './components/AuthSubmit.vue'
 import NativeServerSwitch from '@/features/native/NativeServerSwitch.vue'
+import { needsServerChoice } from '@/features/native/useNativeServer'
 
 const { t } = useI18n()
 const { login } = useAuth()
@@ -37,6 +38,9 @@ const loading = ref(false)
 const oidcProviders = ref<OidcProviderPublic[]>([])
 const oidcLoadingSlug = ref<string | null>(null)
 const passwordField = ref<InstanceType<typeof AuthField> | null>(null)
+// BookOrbit++: the Android app asks for its server first, here or when the reader changes it.
+const serverStepOpen = ref(needsServerChoice())
+const heading = computed(() => (serverStepOpen.value ? t('bookorbitpp.nativeApp.server.heading') : t('auth.login.subtitle')))
 
 const showOptionsError = computed(() => optionsFailed.value || setupStatusError.value !== null || loginOptionsError.value !== null)
 const accountLocked = computed(() => errorCode.value === LoginErrorCode.ACCOUNT_LOCKED)
@@ -74,7 +78,9 @@ async function loadOptions(force: boolean) {
   }
 }
 
-onMounted(() => loadOptions(false))
+onMounted(() => {
+  if (!needsServerChoice()) void loadOptions(false)
+})
 
 async function handleRetry() {
   retrying.value = true
@@ -119,9 +125,9 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
 </script>
 
 <template>
-  <AuthPlate :heading="t('auth.login.subtitle')">
-    <NativeServerSwitch />
-    <div class="flex flex-col gap-4">
+  <AuthPlate :heading="heading">
+    <NativeServerSwitch v-model:open="serverStepOpen" />
+    <div v-if="!serverStepOpen" class="flex flex-col gap-4">
       <AuthAlert v-if="justRegistered" tone="notice" :icon="CircleCheck">{{ t('auth.login.registeredNotice') }}</AuthAlert>
       <AuthAlert v-else-if="justReset" tone="notice" :icon="CircleCheck">{{ t('auth.login.resetNotice') }}</AuthAlert>
 
@@ -155,7 +161,7 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
     </div>
 
     <form
-      v-if="passwordLoginEnabled"
+      v-if="passwordLoginEnabled && !serverStepOpen"
       class="flex flex-col gap-[1.125rem]"
       :class="{ 'mt-[1.125rem]': error || showOptionsError || justRegistered || justReset }"
       @submit.prevent="handleSubmit"
@@ -186,7 +192,7 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
       <AuthSubmit :label="t('auth.login.signIn')" :loading-label="t('auth.login.signingIn')" :loading="loading" />
     </form>
 
-    <template v-if="oidcProviders.length > 0">
+    <template v-if="oidcProviders.length > 0 && !serverStepOpen">
       <div v-if="passwordLoginEnabled" class="my-5 flex items-center gap-3 font-serif text-sm text-muted-foreground italic">
         <span class="h-px flex-1 bg-border" />
         {{ t('auth.login.orDivider') }}
@@ -211,7 +217,7 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
       </div>
     </template>
 
-    <p v-if="allowRegistration" class="mt-[1.375rem] text-center font-serif text-[0.9375rem] text-muted-foreground">
+    <p v-if="allowRegistration && !serverStepOpen" class="mt-[1.375rem] text-center font-serif text-[0.9375rem] text-muted-foreground">
       {{ t('auth.login.noAccount') }}
       <RouterLink
         to="/register"

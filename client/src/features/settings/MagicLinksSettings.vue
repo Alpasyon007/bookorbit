@@ -12,6 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import StatusPill from '@/features/admin/components/StatusPill.vue'
+import { serverOrigin } from '@/features/native/net/server-origin'
 
 const props = withDefaults(defineProps<{ withHeader?: boolean; withEmbeddedCreateAction?: boolean }>(), {
   withHeader: true,
@@ -104,7 +105,7 @@ async function handleCreate() {
 }
 
 function getMagicUrl(rawToken: string): string {
-  return `${window.location.origin}/magic?token=${rawToken}`
+  return `${serverOrigin()}/magic?token=${rawToken}`
 }
 
 async function copyMagicUrl(tokenId: number, rawToken: string) {

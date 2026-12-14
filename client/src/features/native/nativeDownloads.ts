@@ -1,10 +1,12 @@
 import { toast } from 'vue-sonner'
 import { i18n } from '@/i18n'
 import { isNativeApp, nativePlugin } from './platform'
+import { isBundledApp, nativeServerOrigin, serverUrl } from './net/server-origin'
 
 /**
- * The Android shell's download plugin. Its WebView ignores `<a download>`: a blob: or data: link
- * does nothing at all, and an http(s) link loses the name the page gave it.
+ * The Android app's "Save file to device" plugin: it writes into the phone's Downloads folder. Books
+ * kept inside the app for offline reading are a different store. The WebView ignores `<a download>`:
+ * a blob: or data: link does nothing at all, and an http(s) link loses the name the page gave it.
  */
 export const NATIVE_DOWNLOADS_PLUGIN = 'BookOrbitDownloads'
 
@@ -91,6 +93,24 @@ function reportFailure(): void {
   toast.error(i18n.global.t('bookorbitpp.native.downloads.failed'))
 }
 
+/**
+ * The address the system downloader fetches a link from, or null when only the page can read it
+ * (blob:, data:, files bundled with the app). The app's page is local and answers `/api` itself, so
+ * those requests go to the chosen server's own address instead.
+ */
+export function systemDownloadUrl(url: string): string | null {
+  let parsed: URL
+  try {
+    parsed = new URL(url, window.location.href)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+  if (!isBundledApp() || parsed.origin !== window.location.origin) return parsed.href
+  if (!nativeServerOrigin() || !parsed.pathname.startsWith('/api/')) return null
+  return serverUrl(`${parsed.pathname}${parsed.search}`)
+}
+
 async function complete(request: DownloadRequest, body: Promise<Response> | null): Promise<void> {
   const native = downloadsPlugin()
   if (!native) return
@@ -107,11 +127,12 @@ async function complete(request: DownloadRequest, body: Promise<Response> | null
   }
 }
 
-/** Starts a download through the shell. The read of a blob: URL begins before this returns. */
+/** Saves a file to the device through the app. The read of a blob: URL begins before this returns. */
 export function startNativeDownload(request: DownloadRequest): Promise<void> {
+  const remote = systemDownloadUrl(request.url)
   // Callers revoke their object URL right after `click()`, so the read cannot wait for a later tick.
-  const body = /^https?:/i.test(request.url) ? null : fetch(request.url)
-  return complete(request, body)
+  const body = remote ? null : fetch(request.url)
+  return complete({ ...request, url: remote ?? request.url }, body)
 }
 
 let uninstall: (() => void) | null = null

@@ -20218,7 +20218,10 @@
         "used": "{size} used by downloads",
         "device": "{used} of {quota} used on this device",
         "persisted": "Kept when the device runs low on space",
-        "notPersisted": "The browser may clear downloads when the device runs low on space"
+        "notPersisted": "The browser may clear downloads when the device runs low on space",
+        "free": "{size} free on this device",
+        "listening": "Listening {size}",
+        "reading": "Reading {size}"
       },
       "sync": {
         "pending": "{count, plural, one {# change waiting to sync} other {# changes waiting to sync}}",
@@ -20236,21 +20239,27 @@
         "downloading": "Downloading {percent}%",
         "downloadingItems": "Downloading {done} of {total}",
         "complete": "Downloaded",
-        "failed": "Download failed"
+        "failed": "Download failed",
+        "paused": "Paused",
+        "waiting": "Waiting for the server"
       },
       "failure": {
         "quota": "Not enough storage on this device",
         "network": "The connection dropped. Retry to continue where it stopped.",
         "server": "The server could not send this book",
         "interrupted": "Stopped before it finished. Retry to continue where it stopped.",
-        "unsupported": "This format cannot be read offline"
+        "unsupported": "This format cannot be read offline",
+        "auth": "The server did not accept the session. Sign in again, then retry."
       },
       "actions": {
         "read": "Read",
         "listen": "Listen",
         "cancel": "Cancel download",
         "retry": "Retry",
-        "remove": "Remove download"
+        "remove": "Remove download",
+        "cancelAll": "Cancel all",
+        "removeAll": "Remove all",
+        "showMore": "Show {count} more"
       },
       "confirmRemove": {
         "title": "Remove this download?",
@@ -20263,7 +20272,9 @@
         "downloading": "Downloading {percent}%",
         "downloaded": "Downloaded",
         "menuLabel": "Offline copies",
-        "openDownloads": "Open downloads"
+        "openDownloads": "Open downloads",
+        "retryFormat": "Retry {format}",
+        "saveToDevice": "Save file to device"
       },
       "toast": {
         "started": "Downloading \"{title}\"",
@@ -20276,11 +20287,70 @@
         "network": "Could not reach the server",
         "server": "The server could not send this book",
         "interrupted": "The download stopped",
-        "syncFailed": "Could not sync yet. It will try again."
+        "syncFailed": "Could not sync yet. It will try again.",
+        "auth": "Sign in again to download",
+        "cancelledAll": "Downloads cancelled",
+        "removeFailed": "Could not remove every download",
+        "removedGroup": "Downloads removed"
       },
       "reconnect": {
         "openDownloads": "Open downloads",
         "hint": "Downloaded books open without the server."
+      },
+      "badge": "{count, plural, one {# download in progress} other {# downloads in progress}}",
+      "confirmCancelAll": {
+        "confirm": "Cancel downloads",
+        "description": "{count, plural, one {The download in progress stops} other {All # downloads in progress stop}} and what arrived so far is removed.",
+        "title": "Cancel all downloads?"
+      },
+      "confirmRemoveGroup": {
+        "listening": {
+          "description": "Every downloaded audiobook is removed from this device. Your books stay in your library, and downloaded ebooks, PDFs and comics stay.",
+          "title": "Remove all listening files?"
+        },
+        "reading": {
+          "description": "Every downloaded ebook, PDF and comic is removed from this device. Your books stay in your library, and downloaded audiobooks stay.",
+          "title": "Remove all reading files?"
+        }
+      },
+      "home": {
+        "continue": "Continue from downloads",
+        "recent": "On this device",
+        "seeAll": "All downloads"
+      },
+      "library": {
+        "title": "Downloaded books"
+      },
+      "mode": {
+        "banner": "Offline. Downloaded books still open, and changes sync when the server is back.",
+        "downloads": "Downloads",
+        "needsServer": "Downloading needs the server. Try again when it is back.",
+        "openDownloads": "See your downloads",
+        "retry": "Try again",
+        "unavailableBody": "This page needs the server. Your downloaded books still open from Downloads.",
+        "unavailableTitle": "Not available offline"
+      },
+      "readingProgress": {
+        "finished": "Finished",
+        "listened": "{percent}% listened",
+        "read": "{percent}% read"
+      },
+      "search": {
+        "label": "Search downloaded titles, authors and series",
+        "noMatch": "No downloads match \"{query}\"",
+        "placeholder": "Search downloads"
+      },
+      "sections": {
+        "incoming": "Downloading",
+        "listening": "Listening",
+        "reading": "Reading"
+      },
+      "sort": {
+        "label": "Sort",
+        "progress": "Reading progress",
+        "recent": "Recently read",
+        "size": "Size",
+        "title": "Title"
       }
     },
     "audiobook": {
@@ -20922,6 +20992,40 @@
         "generic": {
           "name": "Reader",
           "description": "Your reading followed its own path."
+        }
+      }
+    },
+    "appShell": {
+      "tabBar": {
+        "label": "App navigation"
+      },
+      "tabs": {
+        "home": "Home",
+        "library": "Library",
+        "more": "More"
+      },
+      "more": {
+        "title": "More",
+        "attention": "{count, plural, one {# item needs you} other {# items need you}}",
+        "account": "Open your profile",
+        "server": "Server: {address}"
+      }
+    },
+    "nativeApp": {
+      "server": {
+        "heading": "Connect to your server",
+        "change": "Change",
+        "label": "Server address",
+        "hint": "For example books.example.com or http://192.168.1.20:6262",
+        "connect": "Continue",
+        "connecting": "Connecting...",
+        "insecure": "This address is not encrypted. Use it only on a network you trust.",
+        "recent": "Recent servers",
+        "forget": "Remove {server}",
+        "errors": {
+          "invalid": "Enter a server address such as https://books.example.com",
+          "unavailable": "Choosing a server only works inside the BookOrbit++ app.",
+          "failed": "Could not connect to that server. Check the address and that the server is running."
         }
       }
     }

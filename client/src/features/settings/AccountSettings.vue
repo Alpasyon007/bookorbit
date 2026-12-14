@@ -18,6 +18,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import AchievementResetSetting from './components/AchievementResetSetting.vue'
 import { useOnboardingTour } from '@/features/onboarding/composables/useOnboardingTour'
 import { useLoginOptions } from '@/features/auth/composables/useLoginOptions'
+import { serverOrigin } from '@/features/native/net/server-origin'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
@@ -285,7 +286,7 @@ async function initiateOidcLink(provider: OidcProviderPublic) {
     const params = new URLSearchParams({
       response_type: 'code',
       client_id: clientId,
-      redirect_uri: `${window.location.origin}/oauth2-callback`,
+      redirect_uri: `${serverOrigin()}/oauth2-callback`,
       scope: scopes,
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',

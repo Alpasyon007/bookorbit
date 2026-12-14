@@ -5,6 +5,7 @@ import { Check, Copy, TriangleAlert } from '@lucide/vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { copyToClipboard } from '@/lib/clipboard'
+import { serverOrigin } from '@/features/native/net/server-origin'
 
 /**
  * Shows a new key's token the one time it exists outside the server. The token lives only in the
@@ -25,7 +26,7 @@ let copiedTimer: ReturnType<typeof setTimeout> | null = null
 const open = computed(() => props.token !== null)
 
 const examples = computed(() => {
-  const origin = window.location.origin
+  const origin = serverOrigin()
   return [
     `curl -H "Authorization: Bearer $BOOKORBIT_API_KEY" ${origin}/api/v1/auth/me`,
     `curl -H "X-Api-Key: $BOOKORBIT_API_KEY" ${origin}/api/v1/auth/me`,

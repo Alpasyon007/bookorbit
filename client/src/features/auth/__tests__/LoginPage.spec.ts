@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
@@ -81,6 +81,44 @@ beforeEach(() => {
   statusState.optionsFail = false
   routeState.query = {}
   loginMock.mockResolvedValue(undefined)
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  delete (window as unknown as { Capacitor?: unknown }).Capacitor
+  delete (window as unknown as { __BOOKORBITPP__?: unknown }).__BOOKORBITPP__
+})
+
+function installApp(server: string | null) {
+  const get = vi.fn<() => Promise<object>>().mockResolvedValue({ url: server, instanceId: null, reachable: server !== null, recent: [] })
+  vi.stubEnv('MODE', 'app')
+  ;(window as unknown as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, Plugins: { ServerConfig: { get } } }
+  ;(window as unknown as { __BOOKORBITPP__?: unknown }).__BOOKORBITPP__ = { server, instanceId: null, appVersion: '1' }
+}
+
+describe('LoginPage in the Android app', () => {
+  it('asks for the server first and nothing else while the app has none', async () => {
+    installApp(null)
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('#server-address').exists()).toBe(true)
+    expect(wrapper.find('#username').exists()).toBe(false)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('signs in to the chosen server and offers to change it', async () => {
+    installApp('https://books.example.com')
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="native-server"]').text()).toBe('https://books.example.com')
+    expect(wrapper.find('#username').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="native-server-change"]').trigger('click')
+    expect(wrapper.find('#server-address').exists()).toBe(true)
+    expect(wrapper.find('#username').exists()).toBe(false)
+  })
 })
 
 describe('LoginPage sign-up affordance', () => {

@@ -1,11 +1,11 @@
 import { fileURLToPath, URL } from 'node:url'
 import { Agent } from 'node:http'
 
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
-import { VitePWA } from 'vite-plugin-pwa'
+import { VitePWA, type VitePWAOptions } from 'vite-plugin-pwa'
 import { lucideIconsPlugin } from './build/vite-plugin-lucide-icons'
 
 const apiAgent = new Agent({ keepAlive: true })
@@ -17,6 +17,26 @@ declare const caches: {
   match(request: string, options?: { cacheName?: string; ignoreSearch?: boolean; ignoreVary?: boolean }): Promise<Response | undefined>
 }
 const localeCatalogModule = /[\\/]src[\\/]locales[\\/]([A-Za-z-]+)\.json(?:\?.*)?$/
+
+/**
+ * BookOrbit++: `vite build --mode app` bundles the client into the Android app, whose native code
+ * answers the page's `/api` requests. A service worker would only get in the way there.
+ */
+const APP_MODE = 'app'
+
+function webOnlyPwa(options: Partial<VitePWAOptions>): Plugin[] {
+  return VitePWA(options).map((plugin) => ({
+    ...plugin,
+    apply: (config, env) =>
+      env.mode !== APP_MODE && (typeof plugin.apply === 'function' ? plugin.apply(config, env) : !plugin.apply || plugin.apply === env.command),
+  }))
+}
+
+const appBuildOutput: Plugin = {
+  name: 'bookorbitpp:app-build-output',
+  apply: (_config, env) => env.mode === APP_MODE,
+  config: () => ({ build: { outDir: '../mobile/www', emptyOutDir: true } }),
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -31,7 +51,8 @@ export default defineConfig({
     vueDevTools(),
     tailwindcss(),
     lucideIconsPlugin(),
-    VitePWA({
+    appBuildOutput,
+    webOnlyPwa({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       includeAssets: [

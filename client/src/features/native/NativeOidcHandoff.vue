@@ -1,12 +1,17 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Smartphone } from '@lucide/vue'
 import { buttonVariants } from '@/components/ui/button'
-import { oidcAppHandoffUrl } from './oidcHandoff'
+import { canResumeWithoutTap, oidcAppHandoffUrl } from './oidcHandoff'
 
 const { t } = useI18n()
 const href = oidcAppHandoffUrl()
 const linkClass = buttonVariants({ variant: 'default', size: 'lg' })
+
+onMounted(() => {
+  if (href && canResumeWithoutTap()) window.location.replace(href)
+})
 </script>
 
 <template>

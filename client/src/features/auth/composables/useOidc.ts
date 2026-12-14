@@ -1,5 +1,6 @@
 import type { OidcCallbackResponse, OidcProviderPublic } from '@bookorbit/types'
 import { fetchWithAuthProxyRecovery } from '@/lib/api'
+import { serverOrigin } from '@/features/native/net/server-origin'
 
 export async function generatePkce(): Promise<{ codeVerifier: string; codeChallenge: string }> {
   const array = new Uint8Array(32)
@@ -63,7 +64,7 @@ export function useOidc() {
 
     sessionStorage.setItem(`oidc_pkce_${state}`, JSON.stringify({ codeVerifier, nonce, state }))
 
-    const redirectUri = `${window.location.origin}/oauth2-callback`
+    const redirectUri = `${serverOrigin()}/oauth2-callback`
 
     const params = new URLSearchParams({
       response_type: 'code',
@@ -86,7 +87,7 @@ export function useOidc() {
     const { codeVerifier, nonce } = JSON.parse(pkceJson) as { codeVerifier: string; nonce: string; state: string }
     sessionStorage.removeItem(`oidc_pkce_${state}`)
 
-    const redirectUri = `${window.location.origin}/oauth2-callback`
+    const redirectUri = `${serverOrigin()}/oauth2-callback`
 
     const res = await fetchWithAuthProxyRecovery('/api/v1/auth/oidc/callback', {
       method: 'POST',

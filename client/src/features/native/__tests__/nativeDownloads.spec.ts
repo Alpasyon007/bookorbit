@@ -5,6 +5,8 @@ import {
   downloadRequestFor,
   installNativeDownloads,
   saveBlobNatively,
+  startNativeDownload,
+  systemDownloadUrl,
   type NativeDownloadsPlugin,
 } from '../nativeDownloads'
 
@@ -22,6 +24,13 @@ function installShell(): MockPlugin {
   }
   ;(window as unknown as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, Plugins: { BookOrbitDownloads: plugin } }
   return plugin
+}
+
+/** The bundled app: its page is local and the chosen server lives elsewhere. */
+function installApp(server: string | null = 'https://books.example.com'): MockPlugin {
+  vi.stubEnv('MODE', 'app')
+  ;(window as unknown as { __BOOKORBITPP__?: unknown }).__BOOKORBITPP__ = { server, instanceId: null, appVersion: '1' }
+  return installShell()
 }
 
 function anchor(href: string, download?: string): HTMLAnchorElement {
@@ -49,6 +58,8 @@ afterEach(() => {
   undo?.()
   undo = null
   delete (window as unknown as { Capacitor?: unknown }).Capacitor
+  delete (window as unknown as { __BOOKORBITPP__?: unknown }).__BOOKORBITPP__
+  vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -69,6 +80,40 @@ describe('downloadRequestFor', () => {
     })
     expect(downloadRequestFor(anchor('https://books.example.com/api/v1/books/files/1/download'))).toBeNull()
     expect(downloadRequestFor(anchor('https://books.example.com/api/v1/books/files/1/download', ''))).toBeNull()
+  })
+})
+
+describe('systemDownloadUrl', () => {
+  it('leaves links alone in a browser, resolved against the page', () => {
+    expect(systemDownloadUrl('https://books.example.com/guide.pdf')).toBe('https://books.example.com/guide.pdf')
+    expect(systemDownloadUrl('/api/v1/books/files/1/download')).toBe(`${window.location.origin}/api/v1/books/files/1/download`)
+    expect(systemDownloadUrl('blob:https://books.example.com/1')).toBeNull()
+  })
+
+  it('sends API links of the app page to the chosen server and reads its bundled files in the page', () => {
+    installApp()
+    expect(systemDownloadUrl('/api/v1/books/files/1/download?format=epub')).toBe(
+      'https://books.example.com/api/v1/books/files/1/download?format=epub',
+    )
+    expect(systemDownloadUrl(`${window.location.origin}/api/v1/opds`)).toBe('https://books.example.com/api/v1/opds')
+    expect(systemDownloadUrl('/templates/import.csv')).toBeNull()
+    expect(systemDownloadUrl('https://elsewhere.example.org/file.pdf')).toBe('https://elsewhere.example.org/file.pdf')
+  })
+
+  it('has nothing to fetch from before a server is chosen', () => {
+    installApp(null)
+    expect(systemDownloadUrl('/api/v1/books/files/1/download')).toBeNull()
+  })
+})
+
+describe('startNativeDownload', () => {
+  it('hands an API file to the system downloader at the server address in the app', async () => {
+    const plugin = installApp()
+    const fetchMock = vi.fn<typeof fetch>()
+    vi.stubGlobal('fetch', fetchMock)
+    await startNativeDownload({ url: '/api/v1/books/files/1/download', filename: 'book.epub' })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(plugin.enqueue).toHaveBeenCalledWith({ url: 'https://books.example.com/api/v1/books/files/1/download', filename: 'book.epub' })
   })
 })
 

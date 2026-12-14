@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -92,6 +92,31 @@ describe('auth guard: unreachable server at boot', () => {
     await navigation
 
     expect(router.currentRoute.value.name).toBe('book-requests')
+  })
+})
+
+describe('auth guard: Android app before a server is chosen', () => {
+  beforeEach(() => {
+    vi.stubEnv('MODE', 'app')
+    ;(window as unknown as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true }
+    ;(window as unknown as { __BOOKORBITPP__?: unknown }).__BOOKORBITPP__ = { server: null, instanceId: null, appVersion: '1' }
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    delete (window as unknown as { Capacitor?: unknown }).Capacitor
+    delete (window as unknown as { __BOOKORBITPP__?: unknown }).__BOOKORBITPP__
+  })
+
+  it('sends every page to the login page, which asks for the server, without waiting for a session', async () => {
+    sessionGate.resolved = new Promise(() => undefined)
+    const router = makeRouter()
+
+    await router.push('/requests')
+    expect(router.currentRoute.value.path).toBe('/login')
+
+    await router.push('/register')
+    expect(router.currentRoute.value.path).toBe('/login')
   })
 })
 

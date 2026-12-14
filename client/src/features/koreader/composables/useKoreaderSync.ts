@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { api } from '@/lib/api'
+import { serverOrigin } from '@/features/native/net/server-origin'
 import type {
   CreateKoreaderCredentialsPayload,
   DismissAllKoreaderUnmatchedBooksResult,
@@ -103,11 +104,11 @@ export function useKoreaderSync() {
   }
 
   function getSyncUrl(): string {
-    return window.location.origin
+    return serverOrigin()
   }
 
   async function downloadPluginPackage(): Promise<void> {
-    const origin = encodeURIComponent(window.location.origin)
+    const origin = encodeURIComponent(serverOrigin())
     const res = await api(`/api/v1/koreader/plugin-package?origin=${origin}`)
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))

@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import NativeOidcHandoff from '../NativeOidcHandoff.vue'
-import { oidcAppHandoffUrl } from '../oidcHandoff'
+import { canResumeWithoutTap, oidcAppHandoffUrl } from '../oidcHandoff'
 
 const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'
+const APP_WEBVIEW = 'Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 BookOrbitPP-Android'
 const DESKTOP = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36'
 const i18n = createI18n({ legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false, messages: { en: {} } })
 
@@ -17,6 +18,7 @@ afterEach(() => {
   sessionStorage.clear()
   window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('oidcAppHandoffUrl', () => {
@@ -42,12 +44,37 @@ describe('oidcAppHandoffUrl', () => {
   })
 })
 
+describe('canResumeWithoutTap', () => {
+  it('is true only in the app WebView', () => {
+    expect(canResumeWithoutTap(APP_WEBVIEW)).toBe(true)
+    expect(canResumeWithoutTap(ANDROID)).toBe(false)
+  })
+})
+
 describe('NativeOidcHandoff', () => {
   it('links back to the app from the browser half of an app sign-in', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ANDROID)
     window.history.replaceState(null, '', '/oauth2-callback?code=abc&state=s1')
     const wrapper = mount(NativeOidcHandoff, { global: { plugins: [i18n] } })
     expect(wrapper.get('[data-testid="oidc-app-handoff"] a').attributes('href')).toBe('app.bookorbitpp.android://oauth2-callback?code=abc&state=s1')
+  })
+
+  it('continues in the app on its own when the server page opened inside the app WebView', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(APP_WEBVIEW)
+    window.history.replaceState(null, '', '/oauth2-callback?code=abc&state=s1')
+    const replace = vi.fn<(url: string) => void>()
+    vi.stubGlobal('location', { ...window.location, replace })
+    mount(NativeOidcHandoff, { global: { plugins: [i18n] } })
+    expect(replace).toHaveBeenCalledWith('app.bookorbitpp.android://oauth2-callback?code=abc&state=s1')
+  })
+
+  it('waits for a tap in a browser', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ANDROID)
+    window.history.replaceState(null, '', '/oauth2-callback?code=abc&state=s1')
+    const replace = vi.fn<(url: string) => void>()
+    vi.stubGlobal('location', { ...window.location, replace })
+    mount(NativeOidcHandoff, { global: { plugins: [i18n] } })
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it('renders nothing for an ordinary browser sign-in', () => {

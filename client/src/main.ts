@@ -1,3 +1,5 @@
+// BookOrbit++: must run before anything sends a request, so the Android app can answer `/api` calls.
+import '@/features/native/net/install-native-net'
 import './assets/main.css'
 
 import { createApp } from 'vue'
@@ -9,6 +11,7 @@ import { i18n } from './i18n'
 import { useLocaleStore } from './stores/locale'
 import { bootstrapSession } from './features/auth/composables/useSessionBootstrap'
 import { installNativeDownloads } from './features/native/nativeDownloads'
+import { markAppShellDocument } from './features/app-shell/composables/useAppShell'
 
 // Chrome 124+ blocks aria-hidden from being applied to an element that contains
 // a focused descendant. Reka UI's dialog uses the aria-hidden package which sets
@@ -50,4 +53,5 @@ await bootstrapSession()
 
 app.use(router)
 installNativeDownloads()
+markAppShellDocument()
 app.mount('#app')

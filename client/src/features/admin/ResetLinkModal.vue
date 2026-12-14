@@ -7,12 +7,13 @@ import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
 import { copyToClipboard } from '@/lib/clipboard'
 import { resolveResetLinkUrl } from './lib/reset-link'
+import { serverOrigin } from '@/features/native/net/server-origin'
 
 const { t } = useI18n()
 
 const props = defineProps<PasswordResetLink>()
 const emit = defineEmits<{ close: [] }>()
-const displayedUrl = computed(() => resolveResetLinkUrl(props.resetUrl, window.location.origin))
+const displayedUrl = computed(() => resolveResetLinkUrl(props.resetUrl, serverOrigin()))
 
 const description = computed(() =>
   props.resetLinkExpiresAt

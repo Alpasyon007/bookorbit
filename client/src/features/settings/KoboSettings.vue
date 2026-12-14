@@ -13,6 +13,7 @@ import { toast } from 'vue-sonner'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import SettingsTabs from './components/SettingsTabs.vue'
 import { copyToClipboard } from '@/lib/clipboard'
+import { serverOrigin } from '@/features/native/net/server-origin'
 import { useKoboDevices } from '@/features/kobo/composables/useKoboDevices'
 import { useKoboSettings } from '@/features/kobo/composables/useKoboSettings'
 import { useKoboSyncHistory } from '@/features/kobo/composables/useKoboSyncHistory'
@@ -597,7 +598,7 @@ async function submitCreate() {
     }
     const device = await createDevice(newDeviceName.value.trim())
     newDeviceToken.value = device.token
-    newDeviceSyncUrl.value = `${window.location.origin}/api/v1/kobo/${device.token}`
+    newDeviceSyncUrl.value = `${serverOrigin()}/api/v1/kobo/${device.token}`
     showCreateForm.value = false
     newDeviceName.value = ''
     toast.success(t('settings.reader.kobo.deviceRegistered', { name: device.name }))

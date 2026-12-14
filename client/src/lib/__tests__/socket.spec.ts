@@ -7,6 +7,7 @@ const listeners = new Map<string, ((...args: unknown[]) => void)[]>()
 const connect = vi.fn<() => void>()
 const disconnect = vi.fn<() => void>()
 const ioOptions: Record<string, unknown>[] = []
+const ioUrls: string[] = []
 
 /** A fresh fake per socket, since the helper decorates the instance it is given. */
 function makeFakeSocket() {
@@ -31,7 +32,8 @@ function makeFakeSocket() {
 }
 
 vi.mock('socket.io-client', () => ({
-  io: (_namespace: string, options: Record<string, unknown>) => {
+  io: (url: string, options: Record<string, unknown>) => {
+    ioUrls.push(url)
     ioOptions.push(options)
     return makeFakeSocket()
   },
@@ -57,6 +59,7 @@ describe('createAuthenticatedSocket', () => {
     vi.useFakeTimers()
     listeners.clear()
     ioOptions.length = 0
+    ioUrls.length = 0
     connect.mockClear()
     disconnect.mockClear()
     vi.mocked(getValidToken).mockResolvedValue('fresh-token')
@@ -66,6 +69,18 @@ describe('createAuthenticatedSocket', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.clearAllMocks()
+    delete (window as unknown as { __BOOKORBITPP__?: unknown }).__BOOKORBITPP__
+  })
+
+  it('connects to the namespace on the page origin in a browser', () => {
+    createAuthenticatedSocket('/notifications')
+    expect(ioUrls).toEqual(['/notifications'])
+  })
+
+  it('connects straight to the chosen server in the Android app', () => {
+    ;(window as unknown as { __BOOKORBITPP__?: unknown }).__BOOKORBITPP__ = { server: 'https://books.example.com', instanceId: 'i1', appVersion: '1' }
+    createAuthenticatedSocket('/notifications')
+    expect(ioUrls).toEqual(['https://books.example.com/notifications'])
   })
 
   it('resolves the token per handshake instead of capturing it at creation', async () => {

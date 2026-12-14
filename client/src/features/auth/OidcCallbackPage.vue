@@ -9,6 +9,7 @@ import { CircleAlert, LoaderCircle } from '@lucide/vue'
 import AuthAlert from './components/AuthAlert.vue'
 import AuthPlate from './components/AuthPlate.vue'
 import NativeOidcHandoff from '@/features/native/NativeOidcHandoff.vue'
+import { oidcAppHandoffUrl } from '@/features/native/oidcHandoff'
 import { useAuth } from './composables/useAuth'
 import { useOidc, OidcLoginError } from './composables/useOidc'
 
@@ -32,8 +33,11 @@ const router = useRouter()
 const { user } = useAuth()
 const { exchangeCode } = useOidc()
 const error = ref<string | null>(null)
+// BookOrbit++: the browser half of an app sign-in cannot finish it here, only hand it to the app.
+const appHandoff = oidcAppHandoffUrl() !== null
 
 onMounted(async () => {
+  if (appHandoff) return
   const params = new URLSearchParams(window.location.search)
   const code = params.get('code')
   const state = params.get('state')
@@ -87,13 +91,13 @@ onMounted(async () => {
 
 <template>
   <AuthPlate :heading="error ? t('auth.oidc.loginFailed') : t('auth.oidc.completingSignIn')">
-    <div v-if="!error" class="flex justify-center py-2" role="status" :aria-label="t('auth.oidc.completingSignIn')">
+    <NativeOidcHandoff v-if="appHandoff" />
+    <div v-else-if="!error" class="flex justify-center py-2" role="status" :aria-label="t('auth.oidc.completingSignIn')">
       <LoaderCircle :size="24" class="animate-spin text-primary" aria-hidden="true" />
     </div>
 
     <template v-else>
       <AuthAlert :icon="CircleAlert">{{ error }}</AuthAlert>
-      <NativeOidcHandoff />
       <p class="mt-[1.375rem] text-center font-serif text-[0.9375rem]">
         <RouterLink
           to="/login"

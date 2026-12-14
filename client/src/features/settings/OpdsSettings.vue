@@ -14,6 +14,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import type { OpdsUser, OpdsSortOrder } from '@bookorbit/types'
 import { useMediaQuery } from '@vueuse/core'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
+import { serverOrigin } from '@/features/native/net/server-origin'
 
 const { t } = useI18n()
 const { supported: deliverySupported } = useReadAloudDelivery()
@@ -37,7 +38,7 @@ const expandedUserIds = ref<number[]>([])
 const helpOpen = ref(true)
 const isMobile = useMediaQuery('(max-width: 767px)')
 
-const opdsUrl = computed(() => `${window.location.origin}/api/v1/opds`)
+const opdsUrl = computed(() => `${serverOrigin()}/api/v1/opds`)
 
 const sortOrderOptions = computed<{ label: string; value: OpdsSortOrder }[]>(() => [
   { label: t('settings.reader.opds.sortRecent'), value: 'recent' },

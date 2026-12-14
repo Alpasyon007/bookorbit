@@ -1,10 +1,14 @@
 import { readonly, ref } from 'vue'
+import { needsServerChoice } from '@/features/native/useNativeServer'
+import { isBundledApp } from '@/features/native/net/server-origin'
 import { useAuth } from './useAuth'
 import { useLoginOptions } from './useLoginOptions'
 import { useSetupStatus } from './useSetupStatus'
 
 const RETRY_BASE_DELAY_MS = 1_000
 const RETRY_MAX_DELAY_MS = 10_000
+/** How long the Android app waits for its server before opening from downloads instead. */
+export const APP_FIRST_ANSWER_MS = 1_500
 
 const unreachable = ref(false)
 let checking = false
@@ -55,12 +59,38 @@ async function retryNow(): Promise<void> {
  * asking in the background and the auth guard waits, instead of sending a signed-in reader to sign in.
  */
 export async function bootstrapSession(): Promise<void> {
-  if (await askServer()) return
+  // BookOrbit++: an app with no server yet is signed out, not waiting for one; its login page asks for it.
+  if (needsServerChoice()) return
+  const asking = askServer().catch(() => false)
+  // BookOrbit++: the app opens from its own storage. Away from home a LAN address only fails after a
+  // connect timeout, so the app shows its offline pages first and lets the late answer switch back.
+  const answered = isBundledApp() ? await Promise.race([asking, wait(APP_FIRST_ANSWER_MS).then(() => null)]) : await asking
+  if (answered === true) return
   unreachable.value = true
   resolved = new Promise((resolve) => {
     markResolved = resolve
   })
+  if (answered === null) {
+    checking = true
+    void asking.then(settleLateAnswer)
+    return
+  }
   scheduleRetry()
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function settleLateAnswer(answered: boolean): void {
+  checking = false
+  if (!answered) {
+    scheduleRetry()
+    return
+  }
+  unreachable.value = false
+  markResolved?.()
+  markResolved = null
 }
 
 /** Settles once the server has said whether there is a session. */

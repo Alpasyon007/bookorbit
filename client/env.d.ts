@@ -22,5 +22,7 @@ declare module 'vue-router' {
     titleRow?: boolean
     /** BookOrbit++: the route works from downloaded copies while the server is unreachable. */
     offlineCapable?: boolean
+    /** BookOrbit++: in the app, the page shown instead while offline (built from downloads). */
+    offlineFallback?: 'home' | 'library'
   }
 }

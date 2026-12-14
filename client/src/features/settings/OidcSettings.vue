@@ -10,6 +10,7 @@ import { ArrowLeft, Plus, ShieldCheck, Trash2 } from '@lucide/vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import SettingsPageHeader from './SettingsPageHeader.vue'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
+import { serverOrigin } from '@/features/native/net/server-origin'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), {
   embedded: false,
@@ -320,7 +321,7 @@ async function previewOidcClaims() {
     const params = new URLSearchParams({
       response_type: 'code',
       client_id: form.clientId,
-      redirect_uri: `${window.location.origin}/oauth2-callback`,
+      redirect_uri: `${serverOrigin()}/oauth2-callback`,
       scope: form.scopes,
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
