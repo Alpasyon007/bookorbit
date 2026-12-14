@@ -5,6 +5,8 @@ import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import AppSidebar from '@/components/AppSidebar.vue'
 import MobileShellBar from '@/components/MobileShellBar.vue'
 import CommandPalette from '@/features/command-palette/components/CommandPalette.vue'
+import AchievementCelebrationHost from '@/features/achievements/components/AchievementCelebrationHost.vue'
+import NativeSharedFilesDialog from '@/features/native/NativeSharedFilesDialog.vue'
 import BookMetadataFetchWidget from '@/features/book-metadata-fetch/components/BookMetadataFetchWidget.vue'
 import { useAppStyleScope } from '@/composables/useAppStyleScope'
 import { useShellGlowAnchor } from '@/composables/useShellGlowAnchor'
@@ -81,6 +83,8 @@ const viewKey = computed(() => {
     </SidebarInset>
     <BookMetadataFetchWidget :hide-book-card="route.name === 'settings-metadata-auto-fetch'" />
     <CommandPalette />
+    <AchievementCelebrationHost />
+    <NativeSharedFilesDialog />
   </SidebarProvider>
 </template>
 

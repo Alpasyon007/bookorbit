@@ -86,19 +86,24 @@ describe('sidebar nav registry', () => {
     expect(allowedIds(makeContext())).toEqual([
       'dashboard',
       'statistics',
+      'statistics-activity',
+      'year-review',
       'reading-history',
       'achievements',
+      'camera-scan',
       'authors',
       'series',
       'genres',
       'annotations',
+      'notebook',
+      'offline-downloads',
     ])
   })
 
   it('places Dashboard, Book Dock, Requests, Tools and Jobs in the primary zone, above the entity sections', () => {
     const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'book-dock', 'book-requests', 'tools', 'jobs'])
+    expect(primary).toEqual(['dashboard', 'book-dock', 'book-requests', 'camera-scan', 'tools', 'jobs'])
   })
 
   it('shows Jobs to anyone holding a permission that sees jobs, whatever the story-guide switches', () => {
@@ -131,7 +136,16 @@ describe('sidebar nav registry', () => {
   it('groups Statistics, History, Achievements and Annotations in the Reading zone', () => {
     const reading = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'reading').map((candidate) => candidate.id)
 
-    expect(reading).toEqual(['statistics', 'reading-history', 'achievements', 'annotations'])
+    expect(reading).toEqual([
+      'statistics',
+      'statistics-activity',
+      'year-review',
+      'reading-history',
+      'achievements',
+      'annotations',
+      'notebook',
+      'offline-downloads',
+    ])
   })
 
   it('hides Achievements when the user has turned achievements off', () => {

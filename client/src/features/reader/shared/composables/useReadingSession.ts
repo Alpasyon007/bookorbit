@@ -1,6 +1,8 @@
 import { onUnmounted, ref, unref, type MaybeRef } from 'vue'
 import { api } from '@/lib/api'
 import { createUuid } from '@/lib/uuid'
+import { isNetworkFailure, isServerUnavailable } from '@/features/offline/lib/offline-network'
+import { queueReadingSession } from '@/features/offline/lib/offline-progress'
 
 export interface ProgressSnapshot {
   percentage: number
@@ -152,11 +154,22 @@ export function useReadingSession(bookFileId: number, getProgress: () => Progres
     })
 
     const url = `/api/v1/books/files/${bookFileId}/sessions`
+    const endedSessionId = sessionId
+    // Time read offline still counts: the session waits on the device and its id makes a resend harmless.
+    const queue = () => void queueReadingSession(bookFileId, endedSessionId, payload)
 
-    if (useBeacon && typeof navigator.sendBeacon === 'function') {
+    if (navigator.onLine === false) {
+      queue()
+    } else if (useBeacon && typeof navigator.sendBeacon === 'function') {
       navigator.sendBeacon(url, new Blob([payload], { type: 'application/json' }))
     } else {
-      api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }).catch(() => {})
+      api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload })
+        .then((response) => {
+          if (isServerUnavailable(response?.status)) queue()
+        })
+        .catch((error: unknown) => {
+          if (isNetworkFailure(error)) queue()
+        })
     }
   }
 

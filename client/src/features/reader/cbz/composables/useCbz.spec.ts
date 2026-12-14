@@ -72,6 +72,8 @@ describe('page image document loading', () => {
     )
     const document = reader()
     const loading = document.load()
+    // The device's downloads are checked first, so the requests start a tick later.
+    await vi.waitFor(() => expect(vi.mocked(api)).toHaveBeenCalledTimes(2))
     const firstSignal = vi.mocked(api).mock.calls[0]?.[1]?.signal
     scopes[0]!.stop()
     expect(firstSignal?.aborted).toBe(true)

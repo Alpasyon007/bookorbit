@@ -75,6 +75,8 @@ const globalStubs = {
     SendBookDialog: true,
     DeleteBookDialog: true,
     ResetReadingStateDialog: true,
+    OfflineDownloadButton: true,
+    AddToUpNextButton: true,
   },
 }
 

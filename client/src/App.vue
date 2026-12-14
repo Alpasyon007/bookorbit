@@ -17,6 +17,7 @@ import LegalNotices from '@/components/legal/LegalNotices.vue'
 import StoryGuideBuildDialog from '@/features/story-guide/components/StoryGuideBuildDialog.vue'
 import { useReadAloudMenuRequest } from '@/features/read-aloud/composables/useReadAloudMenuRequest'
 import { useStoryGuideBuildRequest } from '@/features/story-guide/composables/useStoryGuideBuildRequest'
+import { startOfflineSync } from '@/features/offline/composables/useOfflineSync'
 
 const ReadAloudMenuDialog = defineAsyncComponent(() => import('@/features/read-aloud/components/ReadAloudMenuDialog.vue'))
 
@@ -33,6 +34,8 @@ const route = useRoute()
 const { user } = useAuth()
 const { unreachable: serverUnreachable } = useSessionBootstrap()
 const { popupOpen, evaluate, syncPopup } = useWhatsNew()
+
+startOfflineSync()
 
 watch(
   () => user.value,
@@ -55,7 +58,7 @@ watch(
 
 <template>
   <TooltipProvider :delay-duration="0">
-    <ServerReconnectScreen v-if="serverUnreachable" />
+    <ServerReconnectScreen v-if="serverUnreachable && !route.meta.offlineCapable" />
     <router-view v-slot="{ Component, route: activeRoute }">
       <Transition name="page" mode="out-in">
         <component :is="Component" :key="resolveRouteViewKey(activeRoute)" />

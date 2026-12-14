@@ -13441,6 +13441,8 @@
       "title": "About BookOrbit",
       "description": "BookOrbit attribution, licensing, and source code.",
       "poweredBy": "Powered by BookOrbit",
+      "modifiedVersion": "This is a modified version of BookOrbit and is not an official BookOrbit release.",
+      "modifiedOn": "BookOrbit++ build modified on {date}.",
       "originalDevelopment": "This software contains material originally developed as BookOrbit.",
       "copyright": "Copyright (C) 2025-2026 neon.",
       "contributors": "Additional copyright is held by the respective BookOrbit contributors.",
@@ -19821,5 +19823,1107 @@
       "failed": "Couldn't export the story guides."
     },
     "dismiss": "Dismiss"
+  },
+  "bookorbitpp": {
+    "achievements": {
+      "unlocked": "Achievement unlocked",
+      "view": "View achievements",
+      "dismiss": "Nice!",
+      "reset": "Start over"
+    },
+    "cameraScan": {
+      "titles": {
+        "hub": "Scan",
+        "page": "Find a page",
+        "cover": "Find by cover",
+        "shelf": "Scan a shelf",
+        "barcode": "Scan a barcode"
+      },
+      "back": "Scan",
+      "hub": {
+        "title": "Scan",
+        "subtitle": "Point your camera at a book",
+        "page": {
+          "title": "Photograph a page",
+          "description": "Open the ebook at the passage you are reading in print.",
+          "typedNote": "This device cannot read text from photos, so you type a sentence from the page instead."
+        },
+        "cover": {
+          "title": "Photograph a cover",
+          "description": "Find the book in your library.",
+          "offNote": "AI photo scans are off, so only a barcode in the photo can be read."
+        },
+        "shelf": {
+          "title": "Photograph a shelf",
+          "description": "See which books you already own and request the rest.",
+          "offNote": "Needs AI photo scans, which are off on this server."
+        },
+        "barcode": {
+          "title": "Scan a barcode",
+          "description": "Check whether you own a book and request it if you do not."
+        }
+      },
+      "photo": {
+        "take": "Take photo",
+        "choose": "Choose photo",
+        "again": "Try another photo",
+        "alt": "Your photo"
+      },
+      "working": {
+        "cover": "Reading the cover...",
+        "shelf": "Reading the shelf. This can take up to a minute.",
+        "page": "Reading the page...",
+        "locate": "Finding the passage...",
+        "barcode": "Looking up the barcode..."
+      },
+      "failures": {
+        "photoScansOff": "AI photo scans are off on this server. An admin can turn them on and choose a Vision model in the AI settings.",
+        "budget": "This month's AI budget is used up.",
+        "timeout": "The AI model took too long to answer. Try again.",
+        "refused": "The AI model declined to read this photo.",
+        "photoInvalid": "This photo could not be read. Use a JPEG, PNG or WebP photo.",
+        "provider": "The AI provider could not read the photo. Try again later.",
+        "routesClosed": "This server keeps camera scans for the official apps. Set FORK_OPEN_APP_ROUTES=true on the server to open them.",
+        "throttled": "Too many scans in a short time. Wait a minute and try again.",
+        "notEpub": "Passages can only be found in EPUB books.",
+        "fileUnavailable": "The book file could not be read.",
+        "noBarcode": "No book barcode was found in this photo. Fill the frame with the barcode and try again.",
+        "network": "The server could not be reached.",
+        "unknown": "Something went wrong. Try again."
+      },
+      "match": {
+        "untitled": "Untitled",
+        "byIsbn": "Matched by ISBN",
+        "confidence": "{percent} match",
+        "highlights": "{count, plural, one {# highlight} other {# highlights}}",
+        "open": "Open"
+      },
+      "request": {
+        "button": "Request",
+        "thisBook": "Request this book"
+      },
+      "cover": {
+        "intro": "Photograph the front cover with the title in view. A photo of the barcode on the back works too.",
+        "matchesHeading": "{count, plural, one {# match in your library} other {# matches in your library}}",
+        "notFound": "Not in your library",
+        "readAs": "Read from the photo: {title}",
+        "readAsWithAuthor": "Read from the photo: {title} by {author}",
+        "nothingRead": "Nothing on this cover could be read. Try a sharper photo with the title in view."
+      },
+      "shelf": {
+        "intro": "Photograph a shelf or a pile of books with the spines in view and in good light.",
+        "summary": "{owned} owned, {missing} not in your library",
+        "missingHeading": "Not in your library",
+        "ownedHeading": "In your library",
+        "byAuthor": "by {author}",
+        "none": "No books could be read in this photo. Try again closer, with the spines in good light."
+      },
+      "page": {
+        "intro": "Choose the book, then photograph the page you are on to open the ebook at the same passage.",
+        "chooseBook": "Which book are you reading?",
+        "searchPlaceholder": "Search your library",
+        "recent": "Reading now",
+        "recentFailed": "Your current books could not be loaded.",
+        "searchFailed": "The search did not work. Try again.",
+        "noRecent": "Search for the book you are reading.",
+        "noResults": "No books match.",
+        "noEpub": "No EPUB",
+        "loadingBook": "Loading the book...",
+        "changeBook": "Change book",
+        "takePhoto": "Photograph the page",
+        "nothingRead": "No text could be read in this photo. Type a sentence from the page instead.",
+        "textLabel": "Text on the page",
+        "textHint": "Check the text and fix any misread words. A sentence or two is enough.",
+        "typeHint": "This device cannot read text from photos. Type a sentence or two from the page.",
+        "tooShort": "Add a few more words so the passage can be found.",
+        "locate": "Find passage",
+        "found": "Found in your ebook",
+        "confidence": "{percent} of the text matched here",
+        "lowConfidence": "Only part of the text matched. Check the excerpt before you open it.",
+        "open": "Open here",
+        "tryAgain": "Try again",
+        "notFound": "This text was not found in the ebook. Check that the text is right and that the ebook is the same book."
+      },
+      "barcode": {
+        "intro": "Point the camera at the barcode on the back of the book, photograph it, or type the ISBN.",
+        "startCamera": "Start camera",
+        "stopCamera": "Stop camera",
+        "aim": "Hold the barcode inside the frame.",
+        "denied": "Camera access was denied. Allow it in your settings, or photograph the barcode instead.",
+        "unavailable": "The live camera is not available here. Photograph the barcode or type the ISBN.",
+        "photo": "Photograph barcode",
+        "typeLabel": "ISBN",
+        "typePlaceholder": "978...",
+        "lookUp": "Look up",
+        "invalid": "That is not a valid ISBN.",
+        "isbn": "ISBN {isbn}",
+        "owned": "Already in your library",
+        "notOwned": "Not in your library",
+        "identifying": "Looking up the book...",
+        "scanAnother": "Scan another"
+      }
+    },
+    "native": {
+      "serverLabel": "Server",
+      "changeServer": "Change server",
+      "downloads": {
+        "failed": "The download could not be saved."
+      },
+      "sharedFiles": {
+        "title": "Upload shared files",
+        "description": "{count, plural, one {# file was shared with BookOrbit++.} other {# files were shared with BookOrbit++.}} Uploads go to the Library Dock, where you can review them before they join a library.",
+        "upload": "{count, plural, =0 {Upload} one {Upload # file} other {Upload # files}}",
+        "discard": "Discard",
+        "unsupported": "Not a format BookOrbit++ can import",
+        "tooLarge": "Larger than this server accepts ({limit})",
+        "noPermission": "Your account cannot upload books. An administrator can give you Library Dock access.",
+        "readFailed": "{count, plural, one {# file could not be read from the device} other {# files could not be read from the device}}",
+        "queued": "{count, plural, one {Uploading # file to the Library Dock} other {Uploading # files to the Library Dock}}"
+      },
+      "oidcHandoff": {
+        "body": "This sign-in started in the BookOrbit++ app. Return to the app to finish it.",
+        "continue": "Continue in BookOrbit++"
+      }
+    },
+    "notebook": {
+      "title": "Notebook",
+      "entryPoint": "Notebook",
+      "loading": "Loading...",
+      "loadingMore": "Loading more...",
+      "loadMore": "Load more",
+      "views": {
+        "label": "Notebook sections",
+        "entries": "Everything",
+        "books": "Books",
+        "review": "Review",
+        "onThisDay": "On this day",
+        "trash": "Trash"
+      },
+      "kinds": {
+        "label": "Entry kinds",
+        "all": "All",
+        "highlight": "Highlights",
+        "journal": "Journal",
+        "bookmark": "Bookmarks",
+        "review": "Reviews"
+      },
+      "kindSingular": {
+        "highlight": "Highlight",
+        "journal": "Journal entry",
+        "bookmark": "Bookmark",
+        "review": "Review"
+      },
+      "sort": {
+        "label": "Sort",
+        "newest": "Newest first",
+        "oldest": "Oldest first",
+        "edited": "Recently edited"
+      },
+      "search": {
+        "entries": "Search highlights, notes and books",
+        "books": "Search books",
+        "clear": "Clear search"
+      },
+      "filters": {
+        "starred": "Starred"
+      },
+      "counts": {
+        "highlights": "{count, plural, one {# highlight} other {# highlights}}",
+        "journal": "{count, plural, one {# journal entry} other {# journal entries}}",
+        "bookmarks": "{count, plural, one {# bookmark} other {# bookmarks}}"
+      },
+      "rail": {
+        "title": "At a glance",
+        "total": "Entries",
+        "books": "Books",
+        "starred": "Starred",
+        "withNotes": "With notes",
+        "approximate": "{count, plural, one {# highlight has an approximate position} other {# highlights have approximate positions}}",
+        "colours": "Highlight colours",
+        "noColours": "No highlights yet.",
+        "sources": "Where from"
+      },
+      "entry": {
+        "unknownBook": "Unknown book",
+        "note": "Note",
+        "noText": "No text was captured for this highlight.",
+        "starred": "Starred",
+        "approximate": "Approximate position",
+        "edited": "edited",
+        "percent": "{percent}%",
+        "audioPosition": "at {time}",
+        "openInReader": "Open in book",
+        "edit": "Edit",
+        "trash": "Move to trash",
+        "trashed": "Moved to trash",
+        "undo": "Undo"
+      },
+      "books": {
+        "reviewed": "Reviewed",
+        "lastActivity": "Last note {when}"
+      },
+      "review": {
+        "modeLabel": "Review mode",
+        "daily": "Today",
+        "shuffle": "Shuffle",
+        "dailyHint": "A short deck of older highlights from different books, starred ones first. It stays the same all day.",
+        "shuffleHint": "A random run through your highlights.",
+        "progress": "{current} of {total}",
+        "previous": "Previous",
+        "next": "Next",
+        "done": "That is the whole deck",
+        "again": "Start again"
+      },
+      "onThisDay": {
+        "heading": "On {date}",
+        "previousDay": "Previous day",
+        "nextDay": "Next day",
+        "today": "Back to today",
+        "yearsAgo": "{count, plural, =0 {This year} one {# year ago} other {# years ago}}"
+      },
+      "trash": {
+        "hint": "Deleted highlights and journal entries stay here until you restore them or delete them for good.",
+        "restore": "Restore",
+        "deleteForever": "Delete forever",
+        "deletedAt": "Deleted {when}",
+        "confirmTitle": "Delete forever?",
+        "confirmBody": "This entry will be removed permanently. This cannot be undone.",
+        "restored": "Restored",
+        "deleted": "Deleted forever",
+        "pendingDeviceSync": "A synced device has not confirmed this deletion yet. Try again after it syncs.",
+        "errors": {
+          "trash": "Could not move this entry to the trash",
+          "restore": "Could not restore this entry",
+          "purge": "Could not delete this entry"
+        }
+      },
+      "empty": {
+        "title": "Your notebook is empty",
+        "body": "Highlights, bookmarks, journal entries and reviews you write show up here.",
+        "filteredTitle": "Nothing matches",
+        "filteredBody": "Try a different search or filter.",
+        "booksTitle": "No books with notes yet",
+        "booksBody": "Books you highlight, bookmark, review or keep a journal for show up here.",
+        "reviewTitle": "Nothing to review yet",
+        "reviewBody": "Your review deck draws on highlights you made a while ago. Keep reading and check back.",
+        "onThisDayTitle": "Nothing from this day",
+        "onThisDayBody": "Entries you wrote on {date} in earlier years will show up here.",
+        "trashTitle": "The trash is empty",
+        "trashBody": "Highlights and journal entries you delete wait here before they are gone for good."
+      },
+      "errors": {
+        "load": "Could not load your notebook",
+        "retry": "Try again",
+        "unavailableTitle": "The notebook is not available",
+        "unavailableBody": "This server only opens the notebook to the BookOrbit phone apps. An administrator can open it to browser sessions."
+      },
+      "book": {
+        "title": "Book notebook",
+        "openBook": "Book details",
+        "libraryNotebook": "Library notebook",
+        "railTitle": "This book",
+        "sectionsLabel": "Book notebook sections",
+        "notFoundTitle": "Book not found",
+        "notFoundBody": "This book does not exist or you no longer have access to it.",
+        "sections": {
+          "all": "All",
+          "highlights": "Highlights",
+          "notes": "Notes",
+          "bookmarks": "Bookmarks",
+          "journal": "Journal",
+          "review": "Review"
+        },
+        "empty": {
+          "allTitle": "Nothing in this notebook yet",
+          "allBody": "Highlight passages, add bookmarks, keep a journal or write a review, and it all collects here.",
+          "highlightsTitle": "No highlights yet",
+          "highlightsBody": "Highlights you make in the reader or sync from a device show up here.",
+          "notesTitle": "No notes yet",
+          "notesBody": "Notes you add to highlights and bookmarks show up here.",
+          "bookmarksTitle": "No bookmarks yet",
+          "bookmarksBody": "Bookmarks you add while reading or listening show up here."
+        }
+      },
+      "journal": {
+        "newEntry": "New journal entry",
+        "heading": "{count, plural, =0 {Journal} one {Journal, # entry} other {Journal, # entries}}",
+        "bodyLabel": "Journal entry",
+        "placeholder": "What are you thinking about this book?",
+        "more": "Quote, chapter and position",
+        "quote": "Quote (optional)",
+        "chapter": "Chapter (optional)",
+        "position": "Position % (optional)",
+        "positionInvalid": "Enter a position between 0 and 100.",
+        "counter": "{count} / {max}",
+        "shortcut": "Ctrl+Enter to save",
+        "add": "Add entry",
+        "saving": "Saving...",
+        "failed": "Not saved yet",
+        "retry": "Retry",
+        "discard": "Discard",
+        "created": "Journal entry added",
+        "updated": "Journal entry saved",
+        "trashed": "Journal entry moved to trash",
+        "restored": "Journal entry restored",
+        "purged": "Journal entry deleted forever",
+        "showTrash": "Trash",
+        "hideTrash": "Back to journal",
+        "trashHeading": "Journal trash",
+        "trashEmpty": "No journal entries in the trash",
+        "emptyTitle": "No journal entries yet",
+        "emptyBody": "Write down thoughts, questions and quotes as you read. Entries are saved with the time you wrote them.",
+        "showMore": "{count, plural, one {Show # more entry} other {Show # more entries}}",
+        "errors": {
+          "load": "Could not load the journal",
+          "create": "Could not save the journal entry. It is kept here so you can retry.",
+          "update": "Could not save your changes",
+          "trash": "Could not move the entry to the trash",
+          "restore": "Could not restore the entry",
+          "purge": "Could not delete the entry"
+        }
+      },
+      "reviewCard": {
+        "rating": "Your rating",
+        "ratingLocked": "Rating is locked in this book's metadata",
+        "ratingSaved": "Rating saved",
+        "ratingFailed": "Could not save the rating",
+        "heading": "Your review",
+        "updated": "Updated {when}",
+        "edit": "Edit review",
+        "write": "Write a review",
+        "placeholder": "What did you think of this book?",
+        "empty": "You have not reviewed this book yet.",
+        "saved": "Review saved",
+        "saveFailed": "Could not save the review"
+      },
+      "colorNames": {
+        "open": "Name colours",
+        "title": "Name your highlight colours",
+        "description": "Give colours your own meaning, such as Quotes or Questions. Your names show wherever a colour is shown.",
+        "placeholder": "Your name for this colour",
+        "save": "Save names",
+        "saved": "Colour names saved",
+        "saveFailed": "Could not save colour names",
+        "limit": "You can name up to {max} colours."
+      }
+    },
+    "offline": {
+      "title": "Downloads",
+      "eyebrow": "On this device",
+      "count": "{count, plural, one {# book} other {# books}}",
+      "offlineNotice": "You are offline. Downloaded books still open, and what you read is synced when the connection returns.",
+      "emptyTitle": "Nothing downloaded yet",
+      "emptyBody": "Download a book or audiobook from its page to read or listen without a connection.",
+      "storage": {
+        "used": "{size} used by downloads",
+        "device": "{used} of {quota} used on this device",
+        "persisted": "Kept when the device runs low on space",
+        "notPersisted": "The browser may clear downloads when the device runs low on space"
+      },
+      "sync": {
+        "pending": "{count, plural, one {# change waiting to sync} other {# changes waiting to sync}}",
+        "now": "Sync now",
+        "syncing": "Syncing"
+      },
+      "kind": {
+        "ebook": "Ebook",
+        "pdf": "PDF",
+        "comic": "Comic",
+        "audiobook": "Audiobook"
+      },
+      "status": {
+        "queued": "Waiting to download",
+        "downloading": "Downloading {percent}%",
+        "downloadingItems": "Downloading {done} of {total}",
+        "complete": "Downloaded",
+        "failed": "Download failed"
+      },
+      "failure": {
+        "quota": "Not enough storage on this device",
+        "network": "The connection dropped. Retry to continue where it stopped.",
+        "server": "The server could not send this book",
+        "interrupted": "Stopped before it finished. Retry to continue where it stopped.",
+        "unsupported": "This format cannot be read offline"
+      },
+      "actions": {
+        "read": "Read",
+        "listen": "Listen",
+        "cancel": "Cancel download",
+        "retry": "Retry",
+        "remove": "Remove download"
+      },
+      "confirmRemove": {
+        "title": "Remove this download?",
+        "description": "\"{title}\" stays in your library. Only the copy on this device is removed.",
+        "confirm": "Remove"
+      },
+      "button": {
+        "download": "Download",
+        "downloadFormat": "Download {format}",
+        "downloading": "Downloading {percent}%",
+        "downloaded": "Downloaded",
+        "menuLabel": "Offline copies",
+        "openDownloads": "Open downloads"
+      },
+      "toast": {
+        "started": "Downloading \"{title}\"",
+        "removed": "Download removed",
+        "insecure": "Offline downloads need an https server address",
+        "unsupported": "This browser cannot keep books offline",
+        "signedOut": "Sign in again to download",
+        "exists": "Already downloaded or downloading",
+        "quota": "Not enough storage on this device",
+        "network": "Could not reach the server",
+        "server": "The server could not send this book",
+        "interrupted": "The download stopped",
+        "syncFailed": "Could not sync yet. It will try again."
+      },
+      "reconnect": {
+        "openDownloads": "Open downloads",
+        "hint": "Downloaded books open without the server."
+      }
+    },
+    "audiobook": {
+      "upNext": {
+        "tab": "Up Next",
+        "heading": "Up next",
+        "searchLabel": "Find audiobooks to add",
+        "searchPlaceholder": "Add audiobooks by title or author",
+        "searching": "Searching...",
+        "searchFailed": "Search failed. Try again.",
+        "noResults": "No audiobooks match",
+        "add": "Add to Up Next",
+        "addShort": "Add",
+        "queued": "Queued",
+        "removeFromQueue": "Remove from Up Next",
+        "playNow": "Play now",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "remove": "Remove",
+        "clear": "Clear",
+        "empty": "Nothing queued",
+        "emptyHint": "Search above to queue audiobooks. The next one starts when this book ends."
+      }
+    },
+    "readingCompanion": {
+      "title": "Reading companion",
+      "open": "Reading companion",
+      "close": "Close reading companion",
+      "spoilerNote": "Answers use only the pages you have read, up to the page on screen.",
+      "aiNote": "Written by AI, which can get details wrong.",
+      "tabs": {
+        "label": "Panels",
+        "companion": "Companion",
+        "storyGuide": "Story guide"
+      },
+      "modes": {
+        "label": "Companion mode",
+        "recap": "Recap",
+        "who": "Who is this?",
+        "ask": "This chapter"
+      },
+      "recap": {
+        "stopTitle": "Where you stopped",
+        "stopHint": "A reminder of what is going on in the last pages you read.",
+        "stopAction": "Recap where I stopped",
+        "chaptersTitle": "Chapter notes",
+        "chaptersHint": "A few sentences on each chapter you have finished.",
+        "loadChapters": "Show finished chapters",
+        "loadingChapters": "Finding the chapters you have finished",
+        "noChapters": "Finish a chapter to get notes on it.",
+        "untitled": "Section {n}",
+        "summarize": "Summarize",
+        "summarizeRemaining": "{count, plural, one {Summarize # chapter} other {Summarize # chapters}}",
+        "summarizeMore": "{count, plural, one {Summarize the next chapter} other {Summarize the next # chapters}}",
+        "progress": "Summarizing {done} of {total}",
+        "stop": "Stop",
+        "working": "Summarizing",
+        "short": "Too short for a note.",
+        "failed": "Could not summarize this chapter."
+      },
+      "who": {
+        "label": "Name or term",
+        "placeholder": "A character, place or thing",
+        "hint": "Who or what it is, and the latest thing that happens with it in the pages you have read.",
+        "submit": "Ask",
+        "question": "Who or what is {term}?"
+      },
+      "ask": {
+        "label": "Something in this chapter",
+        "placeholder": "A character, place, object or event",
+        "hint": "What has happened with it in the chapter on screen, up to your page.",
+        "submit": "Ask",
+        "question": "What has happened with {term} in this chapter?"
+      },
+      "entry": {
+        "recapQuestion": "Where did I stop?",
+        "reading": "Reading your pages",
+        "cancel": "Stop",
+        "careful": "Ask more carefully",
+        "carefulBadge": "Careful answer",
+        "cachedBadge": "Saved answer",
+        "atChapter": "Asked at {chapter}",
+        "atPercent": "Asked at {percent}",
+        "notFoundWho": "{term} does not appear in the pages you have read yet.",
+        "notFoundAsk": "{term} has not come up in this chapter so far."
+      },
+      "history": {
+        "empty": "Your questions about this book appear here.",
+        "clear": "Clear history",
+        "clearConfirm": "Clear the answers and chapter notes kept for this book on this device?"
+      },
+      "status": {
+        "loading": "Checking reading help",
+        "loadFailed": "Could not check whether reading help is available.",
+        "retry": "Try again",
+        "unsupported": "Reading help is not available on this server.",
+        "offTitle": "Reading help is off",
+        "offAdmin": "Turn on Reading help and choose a Fast model in AI settings. Answers count toward the server's monthly AI budget.",
+        "offReader": "An admin can turn it on in the server's AI settings.",
+        "openSettings": "Open AI settings"
+      },
+      "errors": {
+        "READING_HELP_OFF": "Reading help has been turned off on this server.",
+        "READING_HELP_CAREFUL_OFF": "No careful model is set up on this server.",
+        "READING_HELP_BUDGET": "This month's AI budget on this server is used up. It resets next month.",
+        "READING_HELP_READER_CAP": "You have used your share of reading help for this month. It resets next month.",
+        "READING_HELP_TIMEOUT": "The AI took too long to answer. Try again.",
+        "READING_HELP_REFUSED": "The AI declined to answer about these pages.",
+        "READING_HELP_TOO_LONG": "These pages are too long for the AI model.",
+        "READING_HELP_PROVIDER": "The AI could not answer. Try again later.",
+        "UNAVAILABLE": "Reading help is not available on this server.",
+        "APP_ONLY": "This server only answers reading help in its app.",
+        "RATE_LIMITED": "Too many questions at once. Wait a moment and try again.",
+        "NETWORK": "Could not reach the server.",
+        "INCOMPLETE": "The answer stopped early. Try again.",
+        "NO_TEXT": "No text was found in the pages you have read.",
+        "NO_POSITION": "Open a page of the book first."
+      },
+      "selection": {
+        "whoIsThis": "Who is this?"
+      }
+    },
+    "activity": {
+      "title": "Activity",
+      "navLabel": "Activity",
+      "openActivity": "Activity",
+      "backToStatistics": "Statistics",
+      "openYearReview": "Year in Review",
+      "year": "Year",
+      "format": "Format",
+      "allFormats": "All formats",
+      "loading": "Loading",
+      "error": "Could not load this section.",
+      "retry": "Try again",
+      "unavailable": "Activity statistics are not available on this server.",
+      "windowDays": "Last {count, plural, one {# day} other {# days}}",
+      "windowYears": "Last {count, plural, one {# year} other {# years}}",
+      "units": {
+        "days": "{count, plural, one {# day} other {# days}}",
+        "sessions": "{count, plural, one {# session} other {# sessions}}",
+        "books": "{count, plural, one {# book} other {# books}}"
+      },
+      "stats": {
+        "totalTime": "Total time",
+        "activeDays": "Active days",
+        "sessions": "Sessions",
+        "longestStreak": "Longest streak",
+        "reading": "Reading",
+        "listening": "Listening"
+      },
+      "calendar": {
+        "title": "Activity calendar",
+        "description": "Every day of {year}, shaded by time spent reading and listening. Select a day to see its sessions.",
+        "emptyTitle": "No activity in {year}",
+        "emptyDescription": "Reading and listening sessions show up here as they are recorded.",
+        "busiestDays": "Busiest days",
+        "openDay": "Open a day",
+        "openDayAction": "Show",
+        "bins": {
+          "none": "None",
+          "upTo": "Up to {minutes}m",
+          "range": "{from} to {to}m",
+          "over": "Over {minutes}m"
+        }
+      },
+      "day": {
+        "description": "Sessions on this day, in the order they started.",
+        "empty": "Nothing was read on this day.",
+        "error": "Could not load this day.",
+        "untitled": "Untitled book",
+        "timeRange": "{start} to {end}",
+        "progress": "{value}% further",
+        "sources": "By source"
+      },
+      "details": {
+        "title": "Activity details"
+      },
+      "tabs": {
+        "sessionPatterns": "Session patterns",
+        "completionSpeed": "Completion speed",
+        "genreTime": "Genre time",
+        "pace": "Pace"
+      },
+      "sessionPatterns": {
+        "description": "How long your sessions run and how often you sit down to read.",
+        "empty": "No sessions in this period",
+        "chartDurations": "Sessions by length",
+        "chartWeeks": "Sessions per week",
+        "weekOf": "Week of {date}",
+        "stats": {
+          "samples": "Sessions",
+          "typical": "Average length",
+          "median": "Median length",
+          "perWeek": "Sessions per active week"
+        },
+        "buckets": {
+          "short": "Under 15 min",
+          "medium": "15 to 30 min",
+          "long": "30 to 60 min",
+          "extended": "Over 1 hour"
+        }
+      },
+      "completionSpeed": {
+        "description": "Days from first opening a book to finishing it.",
+        "empty": "No finished books in this period",
+        "emptyFormat": "No finished books in this format.",
+        "stats": {
+          "samples": "Books finished",
+          "median": "Median",
+          "p75": "75th percentile",
+          "p90": "90th percentile"
+        },
+        "buckets": {
+          "upTo7": "Within a week",
+          "days8To30": "8 to 30 days",
+          "days31To90": "1 to 3 months",
+          "days91To180": "3 to 6 months",
+          "days181To365": "6 to 12 months",
+          "over365": "Over a year"
+        }
+      },
+      "genreTime": {
+        "description": "Where your reading time went, by genre, author and book.",
+        "empty": "No genre time in this period",
+        "chart": "Top genres",
+        "breakdown": "By genre, author and book",
+        "unknownAuthor": "Unknown author",
+        "more": "and {count} more",
+        "stats": {
+          "genres": "Genres"
+        }
+      },
+      "pace": {
+        "description": "How far one session moves you through a book, by session length.",
+        "empty": "Not enough sessions with recorded progress",
+        "emptyFilter": "No sessions with recorded progress for this choice.",
+        "mediaLabel": "Media",
+        "axis": "% of book",
+        "percent": "{value}% of the book",
+        "media": {
+          "all": "All",
+          "reading": "Reading",
+          "listening": "Listening"
+        },
+        "stats": {
+          "samples": "Sessions measured"
+        },
+        "bands": {
+          "under15": "Under 15 min",
+          "min15To30": "15 to 30 min",
+          "min30To60": "30 to 60 min",
+          "min60To120": "1 to 2 hours",
+          "min120To240": "2 to 4 hours"
+        }
+      }
+    },
+    "storyGuideReader": {
+      "title": "Story guide",
+      "description": "People, places and terms from what you've read so far.",
+      "close": "Close story guide",
+      "back": "Back",
+      "upTo": "Up to {title}",
+      "spoilerNote": "Shows only what you've read so far.",
+      "coverage": "This guide covers {percent} of the book.",
+      "searchPlaceholder": "Search names and descriptions",
+      "searchLabel": "Search the story guide",
+      "clearSearch": "Clear search",
+      "sections": "Guide sections",
+      "tabs": {
+        "person": "People",
+        "place": "Places",
+        "term": "Terms",
+        "ties": "Relationships",
+        "story": "Story so far"
+      },
+      "sort": {
+        "label": "Sort",
+        "name": "A to Z",
+        "appearance": "As met"
+      },
+      "kinds": {
+        "character": "Character",
+        "place": "Place",
+        "group": "Group",
+        "event": "Event",
+        "object": "Object",
+        "idea": "Idea",
+        "unknown": "Term"
+      },
+      "tieGroups": {
+        "family": "Family",
+        "love": "Love",
+        "bonds": "Bonds",
+        "friends-and-enemies": "Friends and enemies",
+        "work-and-study": "Work and study",
+        "belongs-to": "Belongs to",
+        "owns": "Owns",
+        "lives-at": "Lives at",
+        "other": "Other"
+      },
+      "tieTypes": {
+        "parent_of": "parent of",
+        "grandparent_of": "grandparent of",
+        "aunt_or_uncle_of": "aunt or uncle of",
+        "sibling_of": "sibling of",
+        "spouse_of": "spouse of",
+        "betrothed_to": "betrothed to",
+        "cousin_of": "cousin of",
+        "relative_of": "relative of",
+        "loves": "loves",
+        "bonded_to": "bonded to",
+        "friend_of": "friend of",
+        "enemy_of": "enemy of",
+        "rival_of": "rival of",
+        "teaches": "teaches",
+        "works_for": "works for",
+        "studies_at": "studies at",
+        "member_of": "member of",
+        "owns": "owns",
+        "lives_at": "lives at"
+      },
+      "states": {
+        "loading": "Loading the story guide",
+        "none": "This book doesn't have a story guide yet.",
+        "noneHint": "Someone who can build story guides can make one from the book's page.",
+        "format": "This story guide is in a newer format than this version of BookOrbit reads.",
+        "error": "Couldn't load the story guide.",
+        "retry": "Try again",
+        "noPosition": "Turn a page to see the guide for where you are.",
+        "nothingYet": "Nothing to show yet. People, places and terms appear here as the book introduces them.",
+        "emptyTab": "Nothing here yet.",
+        "noTies": "No relationships yet.",
+        "noStory": "Summaries appear here as you finish chapters.",
+        "noResults": "Nothing matches “{query}”."
+      },
+      "list": {
+        "showMore": "Show more",
+        "hiddenCount": "{count, plural, one {# entry hidden by you} other {# entries hidden by you}}",
+        "showHidden": "Show",
+        "hideHidden": "Hide",
+        "corrected": "Corrected",
+        "edited": "Edited by you"
+      },
+      "search": {
+        "entries": "Entries",
+        "story": "Story so far"
+      },
+      "summary": {
+        "section": "Section {number}"
+      },
+      "detail": {
+        "alsoKnownAs": "Also called",
+        "alsoAppearedAs": "Also appeared as",
+        "about": "About",
+        "yourNote": "Your note",
+        "relationships": "Relationships",
+        "noDescription": "No description yet.",
+        "hiddenByYou": "You hid this entry from your guide.",
+        "unhide": "Show it again",
+        "editForMe": "Edit for me",
+        "fixForEveryone": "Fix for everyone",
+        "sharedFixes": "Fixes to this entry",
+        "undo": "Undo",
+        "orphaned": "Not applied to this version of the guide",
+        "fixTie": "Fix this relationship",
+        "fixesFailed": "Couldn't load the fixes to this guide."
+      },
+      "edit": {
+        "title": "Edit for me",
+        "description": "Only you see these changes, on every device you read on.",
+        "name": "Name",
+        "namePlaceholder": "As the guide names it",
+        "list": "Show under",
+        "listDefault": "Where the guide puts it",
+        "note": "Note",
+        "notePlaceholder": "Anything you want to remember",
+        "hide": "Hide this entry from my guide",
+        "save": "Save",
+        "cancel": "Cancel",
+        "tooLarge": "This note is too long to save.",
+        "tooLong": "Keep it to {max} characters.",
+        "saved": "Saved to your guide",
+        "unavailable": "Your own edits can't be loaded right now."
+      },
+      "fix": {
+        "title": "Fix for everyone",
+        "description": "A fix changes this book's guide for everyone who reads it on this server.",
+        "action": "What to fix",
+        "actions": {
+          "rename": "Rename",
+          "kind": "Move to another list",
+          "guideKind": "Change its type",
+          "line": "Rewrite the description",
+          "addLine": "Add a description from here",
+          "lineHide": "Remove the description",
+          "merge": "Same as another entry",
+          "split": "Split out a name",
+          "hide": "Remove from the guide",
+          "tieAdd": "Add a relationship"
+        },
+        "name": "New name",
+        "list": "List",
+        "kind": "Type",
+        "text": "Description",
+        "currentText": "Now it says: {text}",
+        "into": "Same as",
+        "splitName": "Name to split out",
+        "tieType": "Relationship",
+        "other": "With",
+        "showFrom": "Show from",
+        "showFromHere": "This chapter on",
+        "showFromStart": "Where it first appears",
+        "pickEntry": "Search entries",
+        "noMatches": "No entries match.",
+        "hideWarning": "This removes the entry and its relationships for everyone.",
+        "submit": "Save fix",
+        "cancel": "Cancel",
+        "saved": "Fix saved",
+        "undone": "Fix undone",
+        "tooLong": "Keep it to {max} characters.",
+        "tieTitle": "Fix relationship",
+        "tieHide": "Remove this relationship",
+        "tieRetype": "Change the relationship",
+        "reads": "{a} {label} {b}"
+      },
+      "fixHistory": {
+        "rename": "Renamed to {name}",
+        "kind": "Moved to {list}",
+        "guideKind": "Type set to {kind}",
+        "merge": "Merged into another entry",
+        "split": "Split out {name}",
+        "hide": "Removed from the guide",
+        "line": "Description: {text}",
+        "lineHide": "Description removed",
+        "tieHide": "Relationship removed",
+        "tieType": "Relationship changed to {type}",
+        "tieAdd": "Relationship added: {type}",
+        "unknown": "A fix this version doesn't know"
+      },
+      "failed": {
+        "load": "Couldn't load the story guide.",
+        "fixes": "Couldn't load the guide's fixes.",
+        "fix": "Couldn't save the fix.",
+        "undo": "Couldn't undo the fix.",
+        "edits": "Couldn't load your edits to the guide.",
+        "edit": "Couldn't save your edit."
+      }
+    },
+    "yearReview": {
+      "title": "Year in Review",
+      "titleWithYear": "{year} in Review",
+      "navLabel": "Year in Review",
+      "slide": "card",
+      "slideLabel": "Card {current} of {total}: {title}",
+      "progressLabel": "Card {current} of {total}",
+      "keyboardHint": "Tap the right side or press the right arrow for the next card, the left side or left arrow to go back. Press and hold, or press Space, to pause. Escape closes the story.",
+      "yearPicker": "Year",
+      "previous": "Previous card",
+      "next": "Next card",
+      "pause": "Pause story",
+      "play": "Play story",
+      "share": "Share this card as an image",
+      "close": "Close Year in Review",
+      "downloaded": "Card saved as an image",
+      "shareFailed": "Could not create the image",
+      "shareHeader": "My {year} in books",
+      "shareFooter": "Year in Review {year}",
+      "loading": "Gathering your year...",
+      "error": "Could not load your Year in Review.",
+      "retry": "Try again",
+      "unavailable": "Year in Review is not available on this server.",
+      "invalidYear": "There is no Year in Review for {year}.",
+      "untitled": "Untitled book",
+      "units": {
+        "minutes": "{count, plural, one {# minute} other {# minutes}}",
+        "hours": "{count, plural, one {# hour} other {# hours}}",
+        "hoursMinutes": "{hours}h {minutes}m",
+        "days": "{count, plural, one {# day} other {# days}}"
+      },
+      "stats": {
+        "booksFinished": "Books finished",
+        "timeRead": "Time with books",
+        "activeDays": "Days with reading",
+        "reading": "Reading",
+        "listening": "Listening",
+        "sessions": "Sessions",
+        "pages": "Pages",
+        "rereads": "Rereads",
+        "booksOpened": "Books opened",
+        "longestSession": "Longest session",
+        "busiestDay": "Busiest day",
+        "activeDayShare": "Days with reading",
+        "typicalSession": "Typical session",
+        "genres": "Genres explored",
+        "longestStreak": "Longest streak",
+        "topGenre": "Top genre",
+        "topAuthor": "Top author",
+        "personality": "Personality",
+        "mostHighlighted": "Most highlighted"
+      },
+      "cards": {
+        "intro": {
+          "eyebrow": "Your year in books",
+          "title": "Your reading year",
+          "titlePartial": "Your reading year so far",
+          "through": "Counted through {date}. The year is still being written.",
+          "complete": "Every page, from January to December."
+        },
+        "empty": {
+          "title": "A quiet year",
+          "body": "No reading was recorded in {year}. Open a book and this story fills itself in."
+        },
+        "time": {
+          "eyebrow": "Time with books",
+          "title": "spent reading and listening",
+          "titleReading": "spent reading",
+          "titleListening": "spent listening",
+          "perDay": "About {duration} on each day you read."
+        },
+        "books": {
+          "eyebrow": "Books finished",
+          "title": "{count, plural, one {book finished} other {books finished}}",
+          "more": "{count, plural, one {# more} other {# more}} than in {year}.",
+          "fewer": "{count, plural, one {# fewer} other {# fewer}} than in {year}.",
+          "same": "Just as many as in {year}."
+        },
+        "goal": {
+          "eyebrow": "Reading goal",
+          "value": "{reached} of {target}",
+          "titleMet": "Goal reached",
+          "titleOnTheWay": "On the way to your goal",
+          "titleMissed": "Your goal, in the end",
+          "metOn": "You got there on {date}.",
+          "met": "You made it.",
+          "toGo": "{count, plural, one {# book} other {# books}} to go.",
+          "short": "{count, plural, one {# book} other {# books}} short this time."
+        },
+        "months": {
+          "eyebrow": "Month by month",
+          "title": "was your biggest month",
+          "caption": "{duration} of reading and {count, plural, =0 {no books} one {# book} other {# books}} finished."
+        },
+        "rhythm": {
+          "eyebrow": "Your rhythm",
+          "title": "was your favorite hour to start reading",
+          "weekday": "And {day} was your favorite day."
+        },
+        "streak": {
+          "eyebrow": "Consistency",
+          "title": "in a row, your longest reading streak",
+          "range": "From {start} to {end}.",
+          "onDay": "{duration} on {date}",
+          "sessionTitle": "your longest session in one sitting",
+          "sessionWith": "With {title}, on {date}."
+        },
+        "topBooks": {
+          "eyebrow": "Most time with",
+          "title": "had more of your time than any other book"
+        },
+        "genres": {
+          "eyebrow": "Top genre",
+          "title": "led your reading this year"
+        },
+        "authors": {
+          "eyebrow": "Top author",
+          "title": "was the author you spent the most time with"
+        },
+        "ranking": {
+          "caption": "{duration} across {count, plural, one {# book} other {# books}}."
+        },
+        "highlight": {
+          "eyebrow": "A line you kept",
+          "title": "One of your highlights",
+          "counts": "{highlights, plural, one {# highlight} other {# highlights}} and {notes, plural, one {# note} other {# notes}} this year.",
+          "source": "{title}, {author}",
+          "mostHighlighted": "{title}: {count, plural, one {# highlight} other {# highlights}}"
+        },
+        "personality": {
+          "eyebrow": "Your reading personality",
+          "traits": {
+            "night": "{percent} of your reading began between 9 PM and 4 AM.",
+            "morning": "{percent} of your reading began between 5 AM and 9 AM.",
+            "session": "Your typical session ran {duration}.",
+            "listening": "{percent} of your time was spent listening.",
+            "genres": "{count, plural, one {# genre} other {# genres}} got at least an hour of your time.",
+            "author": "{percent} of your time went to a single author.",
+            "days": "You read on {percent} of the days.",
+            "pace": "About {value} books finished each month.",
+            "weekend": "{percent} of your reading happened on weekends."
+          }
+        },
+        "summary": {
+          "eyebrow": "{year} at a glance",
+          "title": "Thank you for reading",
+          "partial": "And the year is not over yet."
+        }
+      },
+      "personalities": {
+        "nightOwl": {
+          "name": "Night Owl",
+          "description": "The best chapters came after dark."
+        },
+        "earlyBird": {
+          "name": "Early Bird",
+          "description": "You read while the day was still quiet."
+        },
+        "marathoner": {
+          "name": "Marathoner",
+          "description": "You settled in for long, unhurried sessions."
+        },
+        "listener": {
+          "name": "Listener",
+          "description": "Audiobooks carried much of your year."
+        },
+        "explorer": {
+          "name": "Explorer",
+          "description": "You roamed widely across genres."
+        },
+        "devotee": {
+          "name": "Devotee",
+          "description": "One author held your attention."
+        },
+        "dailyRitual": {
+          "name": "Daily Ritual",
+          "description": "Reading was part of most of your days."
+        },
+        "pageTurner": {
+          "name": "Page-Turner",
+          "description": "You finished books at a steady clip."
+        },
+        "weekender": {
+          "name": "Weekender",
+          "description": "Weekends were your reading time."
+        },
+        "freeSpirit": {
+          "name": "Free Spirit",
+          "description": "You read whenever the mood struck."
+        },
+        "generic": {
+          "name": "Reader",
+          "description": "Your reading followed its own path."
+        }
+      }
+    }
   }
 }

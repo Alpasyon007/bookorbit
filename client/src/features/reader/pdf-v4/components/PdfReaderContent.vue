@@ -19,6 +19,8 @@ import { usePdfFullscreenChrome } from '../composables/usePdfFullscreenChrome'
 import { usePdfHighlights } from '../composables/usePdfHighlights'
 import { usePdfInteractionMode } from '../composables/usePdfInteractionMode'
 import { usePdfSidebarLayout, type PdfSidebarTab } from '../composables/usePdfSidebarLayout'
+import { usePdfReadingCompanion } from '../composables/usePdfReadingCompanion'
+import ReadingCompanionPanel from '@/features/reading-companion/components/ReadingCompanionPanel.vue'
 import NoteDialog from '../../shared/components/NoteDialog.vue'
 import PdfSelectionPopup from './PdfSelectionPopup.vue'
 
@@ -29,6 +31,7 @@ const props = defineProps<{
   initialPercentage?: number
   settings: PdfReaderSettings
   peekMode?: boolean
+  bookLanguage?: string | null
 }>()
 
 const { t } = useI18n()
@@ -71,7 +74,15 @@ const pageLabel = computed(() => {
 const zoomPercent = computed(() => Math.round(zoomLevel.value * 100))
 const currentZoomMode = computed(() => fromStageZoomMode(zoomMode.value))
 const externalHost = computed(() => pendingExternalUrl.value?.hostname ?? '')
-const hasOpenUi = computed(() => sidebar.open.value || settingsOpen.value || pendingExternalUrl.value !== null)
+// BookOrbit++ reading companion
+const companion = usePdfReadingCompanion({
+  fileId: props.fileId,
+  currentPageIndex,
+  pageCount,
+  documentReady: () => documentStatus.value === 'ready',
+  bookLanguage: () => props.bookLanguage,
+})
+const hasOpenUi = computed(() => sidebar.open.value || settingsOpen.value || pendingExternalUrl.value !== null || companion.open.value)
 const {
   pinned: headerPinned,
   visible: headerVisible,
@@ -150,6 +161,10 @@ function handleTogglePan() {
 
 function handleSelectTool() {
   activateTextSelection()
+}
+
+function handleToggleCompanion() {
+  companion.toggle()
 }
 
 function handleSettingsOpen(open: boolean) {
@@ -333,6 +348,7 @@ function handleKeydown(event: KeyboardEvent) {
 
   if (event.key === 'Escape') {
     if (pendingExternalUrl.value) handleCancelExternalLink()
+    else if (companion.open.value) companion.close()
     else if (sidebar.open.value) handleSidebarClose()
     return
   }
@@ -411,6 +427,8 @@ onUnmounted(() => {
       :fullscreen-supported="isFullscreenSupported"
       :header-pinned="headerPinned"
       :peek-mode="props.peekMode"
+      :companion-available="companion.available.value"
+      :companion-open="companion.open.value"
       @back="handleBack"
       @previous-page="handlePreviousPage"
       @next-page="handleNextPage"
@@ -424,6 +442,7 @@ onUnmounted(() => {
       @toggle-header-pin="toggleHeaderPinned"
       @update:settings-open="handleSettingsOpen"
       @start-reading="handleStartReading"
+      @toggle-companion="handleToggleCompanion"
     >
       <template #settings>
         <PdfReaderSettingsPanel
@@ -569,5 +588,7 @@ onUnmounted(() => {
       @save="handleHighlightSaveNote"
       @cancel="handleHighlightCancelNote"
     />
+
+    <ReadingCompanionPanel v-if="companion.available.value" :companion="companion" />
   </div>
 </template>

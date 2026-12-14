@@ -86,6 +86,15 @@ vi.mock('../composables/usePdfHighlights', () => ({
   }),
 }))
 
+vi.mock('../composables/usePdfReadingCompanion', () => ({
+  usePdfReadingCompanion: () => ({
+    available: ref(false),
+    open: ref(false),
+    toggle: vi.fn<() => void>(),
+    close: vi.fn<() => void>(),
+  }),
+}))
+
 const { default: PdfReaderContent } = await import('../components/PdfReaderContent.vue')
 
 const settings: PdfReaderSettings = { scrollMode: 'page', spread: 'none', zoomMode: 'fit-page', customScale: 1, rotation: 0 }

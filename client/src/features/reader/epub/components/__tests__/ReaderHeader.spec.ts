@@ -2,6 +2,9 @@ import { mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/i18n'
+import { compileIcuCatalog } from '@/i18n/icu'
+import { bookorbitpp } from '@/locales/en.json'
+const storyGuideFragment = { bookorbitpp }
 import ReaderHeader from '../ReaderHeader.vue'
 
 const viewport = vi.hoisted(() => ({ isCompact: false }))
@@ -148,6 +151,18 @@ describe('ReaderHeader', () => {
 
       viewport.isCompact = false
     })
+  })
+
+  it('shows the story guide button only when a guide can be served, and toggles it', async () => {
+    i18n.global.locale.value = 'en'
+    i18n.global.mergeLocaleMessage('en', compileIcuCatalog(storyGuideFragment, 'en'))
+    expect(mountHeader().find('button[aria-label="Story guide"]').exists()).toBe(false)
+
+    const wrapper = mountHeader({ storyGuideAvailable: true, storyGuideOpen: true })
+    const button = wrapper.get('button[aria-label="Story guide"]')
+    expect(button.attributes('aria-pressed')).toBe('true')
+    await button.trigger('click')
+    expect(wrapper.emitted('toggleStoryGuide')).toHaveLength(1)
   })
 
   it('hides TTS control when unavailable for current format', () => {

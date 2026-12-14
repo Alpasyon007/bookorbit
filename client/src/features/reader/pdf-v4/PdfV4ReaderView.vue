@@ -13,6 +13,7 @@ import { stagePlugin } from '@embedpdf/vue/stage'
 import { LoaderCircle } from '@lucide/vue'
 import type { PdfReaderSettings } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import { getOfflineFileResponse } from '@/features/offline/lib/offline-files'
 import { useReaderProgress } from '../shared/composables/useReaderProgress'
 import { useReadingSession } from '../shared/composables/useReadingSession'
 import { useReaderSettings } from '../shared/composables/useReaderSettings'
@@ -22,7 +23,7 @@ import { pdfStageRules, toStageFlow, toStageRotation, toStageSpread, toStageZoom
 
 const { t } = useI18n()
 
-const props = defineProps<{ bookId: number; fileId: number; peekMode?: boolean }>()
+const props = defineProps<{ bookId: number; fileId: number; peekMode?: boolean; bookLanguage?: string | null }>()
 const route = useRoute()
 const router = useRouter()
 const trackingEnabled = computed(() => !props.peekMode)
@@ -151,6 +152,11 @@ function handleBack() {
   router.back()
 }
 
+/** A downloaded copy when there is one, so the PDF opens with no connection. */
+async function openPdfFile(signal: AbortSignal): Promise<Response> {
+  return (await getOfflineFileResponse(props.fileId)) ?? api(`/api/v1/books/files/${props.fileId}/serve`, { signal })
+}
+
 // Each load mounts a new viewer, which starts its own engine and opens the file once; the
 // viewer reads its engine, plugins and documents only when it mounts.
 async function loadReader() {
@@ -161,11 +167,7 @@ async function loadReader() {
   documentError.value = null
   readerReady.value = false
   try {
-    const [, , response] = await Promise.all([
-      bookSettings.load(),
-      progress.load(),
-      api(`/api/v1/books/files/${props.fileId}/serve`, { signal: abortController.signal }),
-    ])
+    const [, , response] = await Promise.all([bookSettings.load(), progress.load(), openPdfFile(abortController.signal)])
     if (!response.ok) throw new Error(t('reader.pdf.requestFailed', { status: response.status }))
     const buffer = await response.arrayBuffer()
     if (buffer.byteLength === 0) throw new Error(t('reader.pdf.emptyDocument'))
@@ -269,6 +271,7 @@ onUnmounted(() => {
         :initial-percentage="initialPercentage"
         :settings="effectiveSettings"
         :peek-mode="props.peekMode"
+        :book-language="props.bookLanguage"
         @back="handleBack"
         @page-change="handlePageChange"
         @retry="handleRetry"

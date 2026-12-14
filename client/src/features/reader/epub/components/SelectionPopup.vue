@@ -2,7 +2,7 @@
 import { computed, ref, shallowRef, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
-import { BookA, Check, Copy, FileText, Headphones, Highlighter, Languages, Search, Trash2 } from '@lucide/vue'
+import { BookA, Check, Copy, FileText, Headphones, Highlighter, Languages, Search, Trash2, UserSearch } from '@lucide/vue'
 import { ANNOTATION_HIGHLIGHT_COLORS } from '@bookorbit/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copyToClipboard } from '@/lib/clipboard'
@@ -16,6 +16,8 @@ const props = defineProps<{
   selectedText: string
   overlappingAnnotationId: number | null
   isTtsAvailable: boolean
+  /** BookOrbit++ reading companion: offers "Who is this?" for the selection. */
+  canAskCompanion?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -28,6 +30,7 @@ const emit = defineEmits<{
   deleteAnnotation: [id: number]
   dismiss: []
   readFromHere: []
+  askCompanion: []
 }>()
 
 const showColorPicker = ref(false)
@@ -125,6 +128,10 @@ function applyHighlight() {
 
 function dismiss() {
   emit('dismiss')
+}
+
+function askCompanion() {
+  emit('askCompanion')
 }
 
 async function onCopy() {
@@ -226,6 +233,19 @@ async function onCopy() {
                 </button>
               </TooltipTrigger>
               <TooltipContent>{{ t('reader.note.title') }}</TooltipContent>
+            </Tooltip>
+
+            <Tooltip v-if="canAskCompanion">
+              <TooltipTrigger as-child>
+                <button
+                  class="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                  :aria-label="t('bookorbitpp.readingCompanion.selection.whoIsThis')"
+                  @click="askCompanion"
+                >
+                  <UserSearch :size="15" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{{ t('bookorbitpp.readingCompanion.selection.whoIsThis') }}</TooltipContent>
             </Tooltip>
 
             <Tooltip v-if="overlappingAnnotationId !== null">

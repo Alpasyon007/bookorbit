@@ -59,6 +59,10 @@ import type {
 } from '@bookorbit/types'
 import { STATUS_ICONS, STATUS_COLORS, useBookStatus } from '@/features/book/composables/useBookStatus'
 import BookDownloadButton from '@/features/book/components/BookDownloadButton.vue'
+// BookOrbit++ offline downloads and the audiobook Up Next queue
+import OfflineDownloadButton from '@/features/offline/components/OfflineDownloadButton.vue'
+import AddToUpNextButton from '@/features/reader/audiobook/AddToUpNextButton.vue'
+import type { UpNextItem } from '@/features/reader/audiobook/composables/useUpNext'
 import DiscoverRow from '@/features/book/components/detail/DiscoverRow.vue'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverLightbox from '@/features/book/components/BookCoverLightbox.vue'
@@ -507,6 +511,18 @@ const openableFiles = computed(() =>
     .filter((file) => READER_OPENABLE_FORMATS.has(file.format!.toLowerCase())),
 )
 const hasMultipleFiles = computed(() => openableFiles.value.length > 1)
+// BookOrbit++ Up Next: an audiobook opens from its first track.
+const upNextItem = computed<UpNextItem | null>(() => {
+  const fileId = formatEntries.value.find((entry) => entry.audio)?.files[0]?.id
+  if (fileId === undefined) return null
+  return {
+    bookId: props.book.id,
+    fileId,
+    title: props.book.title ?? t('book.detail.details.untitled'),
+    authors: coverAuthors.value,
+    coverVersion: props.book.coverVersion ?? null,
+  }
+})
 const readAloudSync = ref<ReadAloudProgressSync>(props.book.readAloudSync)
 const readAloudSyncSaving = ref(false)
 const readAloudSyncError = ref<string | null>(null)
@@ -1712,6 +1728,11 @@ watch(
               </TooltipTrigger>
               <TooltipContent>{{ t('book.detail.details.peek') }}</TooltipContent>
             </Tooltip>
+          </div>
+
+          <div class="flex flex-wrap gap-2 empty:hidden">
+            <OfflineDownloadButton :book="book" />
+            <AddToUpNextButton v-if="upNextItem" :item="upNextItem" />
           </div>
 
           <div class="flex gap-2">

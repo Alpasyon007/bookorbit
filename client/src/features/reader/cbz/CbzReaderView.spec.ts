@@ -190,6 +190,15 @@ vi.mock('../shared/composables/useFullscreen', () => ({
   useFullscreen: () => ({ isFullscreen: ref(false), toggleFullscreen: vi.fn<() => void>() }),
 }))
 
+vi.mock('@/features/reading-companion/composables/useReadingCompanion', () => ({
+  useReadingCompanion: () => ({
+    available: ref(false),
+    open: ref(false),
+    toggle: vi.fn<() => void>(),
+    close: vi.fn<() => void>(),
+  }),
+}))
+
 /** Answers media queries as a window of this width would, so the notes panel picks its layout. */
 function stubViewport(width: number) {
   window.innerWidth = width

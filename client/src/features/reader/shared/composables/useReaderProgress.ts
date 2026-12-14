@@ -1,5 +1,10 @@
 import { computed, onUnmounted, ref, unref, type MaybeRef, type Ref } from 'vue'
-import { fetchFileProgress, saveReadingProgress } from '@/lib/reading-progress'
+import type { ReadingProgressWrite, ReadingProgressWriteResponse } from '@bookorbit/types'
+import { fetchFileProgress, saveReadingProgress, type FlatReadingProgress } from '@/lib/reading-progress'
+import { offlineCopyOf } from '@/features/offline/lib/offline-files'
+import { isNetworkFailure, isServerUnavailable, noteServerDate } from '@/features/offline/lib/offline-network'
+import { offlineFileProgress, queueProgressWrite, rememberFileProgress, withPendingProgress } from '@/features/offline/lib/offline-progress'
+import { flushOfflineQueue } from '@/features/offline/lib/offline-sync'
 import type { FoliateRenderer, RelocateDetail } from '../../epub/composables/useFoliate'
 
 export type FooterDisplayMode = 0 | 1 | 2
@@ -125,6 +130,7 @@ export function useReaderProgress(
   // holding another marker was written by another device just after this one.
   let knownNarrationFragment: string | null = null
   let adoptingNewerPosition = false
+  let downloaded: Promise<boolean> | null = null
 
   onUnmounted(() => {
     if (saveTimer) clearTimeout(saveTimer)
@@ -141,9 +147,19 @@ export function useReaderProgress(
     () => (!!mediaOverlayFragment.value && mediaOverlaySectionIndex.value !== null) || (positionSeconds.value != null && positionSeconds.value > 0),
   )
 
+  /** The server's position with any still unsent offline one laid over it; offline, the device's last known one. */
+  async function readPosition(): Promise<FlatReadingProgress | null> {
+    try {
+      return await withPendingProgress(fileId, await fetchFileProgress(fileId))
+    } catch (error) {
+      if (!isNetworkFailure(error)) throw error
+      return offlineFileProgress(fileId)
+    }
+  }
+
   async function load() {
     if (!unref(trackingEnabled)) return
-    const data = await fetchFileProgress(fileId)
+    const data = await readPosition()
     if (!data) return
     hadSavedPosition =
       normalizeString(data.cfi) !== null ||
@@ -276,8 +292,40 @@ export function useReaderProgress(
     knownNarrationFragment = narrationFragment
   }
 
-  function postProgress(safePercentage: number) {
-    return saveReadingProgress({
+  /** Keeps a downloaded file's saved position on the device, so it reopens there offline. */
+  async function rememberSaved(response: Response) {
+    downloaded ??= offlineCopyOf(fileId).then(Boolean)
+    if (!(await downloaded)) return
+    const body = (await response.json().catch(() => null)) as ReadingProgressWriteResponse | null
+    const entry = body?.results?.[0]?.progress
+    if (entry) await rememberFileProgress(entry)
+  }
+
+  /** Sends the write; one the server cannot take now waits on the device and goes out when it can. */
+  async function postProgress(safePercentage: number): Promise<Response | undefined> {
+    const write = buildWrite(safePercentage)
+    let response: Response
+    try {
+      response = await saveReadingProgress(write)
+    } catch (error) {
+      if (!isNetworkFailure(error)) throw error
+      await queueProgressWrite(write)
+      return undefined
+    }
+    if (isServerUnavailable(response.status)) {
+      await queueProgressWrite(write)
+      return response
+    }
+    if (response.ok) {
+      noteServerDate(response)
+      void rememberSaved(response).catch(() => {})
+      void flushOfflineQueue().catch(() => {})
+    }
+    return response
+  }
+
+  function buildWrite(safePercentage: number): ReadingProgressWrite {
+    return {
       fileId,
       kind: pendingSource.value,
       percentage: safePercentage,
@@ -300,7 +348,7 @@ export function useReaderProgress(
             },
           }
         : {}),
-    })
+    }
   }
 
   /**
@@ -310,7 +358,10 @@ export function useReaderProgress(
    */
   async function checkForNewerPosition(): Promise<NewerPosition | null> {
     if (!unref(trackingEnabled) || saveTimer || saving) return null
-    const data = await fetchFileProgress(fileId)
+    const data = await fetchFileProgress(fileId).catch((error: unknown) => {
+      if (isNetworkFailure(error)) return null
+      throw error
+    })
     if (!data || saveTimer || saving) return null
     const stamp = positionStamp(data)
     if (stamp <= knownServerStamp) return null

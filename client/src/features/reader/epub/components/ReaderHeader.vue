@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   BookOpen,
   BookText,
+  BookUser,
   Bookmark,
   BookmarkCheck,
   CircleHelp,
@@ -13,6 +14,7 @@ import {
   FileText,
   Headphones,
   Maximize,
+  MessagesSquare,
   Minimize,
   Pin,
   PinOff,
@@ -38,6 +40,12 @@ const props = defineProps<{
   isMediaOverlay?: boolean
   isPinned?: boolean
   showTapZones?: boolean
+  /** BookOrbit++ reading companion: shown once the server offers reading help. */
+  companionAvailable?: boolean
+  companionOpen?: boolean
+  /** BookOrbit++ story guide: shown for text formats on servers that serve guides. */
+  storyGuideAvailable?: boolean
+  storyGuideOpen?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -53,6 +61,8 @@ const emit = defineEmits<{
   startTts: []
   togglePin: []
   toggleTapZones: []
+  toggleCompanion: []
+  toggleStoryGuide: []
 }>()
 
 const { isFullscreen } = useFullscreen()
@@ -77,6 +87,14 @@ function toggleSettings() {
 
 function togglePin() {
   emit('togglePin')
+}
+
+function toggleCompanion() {
+  emit('toggleCompanion')
+}
+
+function toggleStoryGuide() {
+  emit('toggleStoryGuide')
 }
 
 function getFooterModeIcon(mode: 0 | 1 | 2) {
@@ -162,6 +180,36 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
           </button>
         </TooltipTrigger>
         <TooltipContent>{{ ttsTooltip }}</TooltipContent>
+      </Tooltip>
+
+      <Tooltip v-if="props.companionAvailable">
+        <TooltipTrigger as-child>
+          <button
+            class="viewer-btn"
+            :class="props.companionOpen ? '!bg-muted !text-primary' : ''"
+            :aria-label="t('bookorbitpp.readingCompanion.open')"
+            :aria-pressed="props.companionOpen"
+            @click="toggleCompanion"
+          >
+            <MessagesSquare :size="18" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('bookorbitpp.readingCompanion.open') }}</TooltipContent>
+      </Tooltip>
+
+      <Tooltip v-if="props.storyGuideAvailable">
+        <TooltipTrigger as-child>
+          <button
+            class="viewer-btn"
+            :class="props.storyGuideOpen ? '!bg-muted !text-primary' : ''"
+            :aria-label="t('bookorbitpp.storyGuideReader.title')"
+            :aria-pressed="props.storyGuideOpen"
+            @click="toggleStoryGuide"
+          >
+            <BookUser :size="18" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('bookorbitpp.storyGuideReader.title') }}</TooltipContent>
       </Tooltip>
 
       <Tooltip>

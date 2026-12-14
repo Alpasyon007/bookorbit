@@ -16,6 +16,11 @@ import { normalizeAccountTab, type AccountTab } from '@/features/settings/lib/ac
 import { normalizeAppearanceTab, type AppearanceTab } from '@/features/settings/lib/appearance-tabs'
 import { normalizeIntegrationTab, type IntegrationTab } from '@/features/settings/lib/integration-tabs'
 import { i18n } from '@/i18n'
+import { cameraScanRoutes } from '@/features/camera-scan/routes'
+import { notebookRoutes } from '@/features/notebook/routes'
+import { offlineRoutes } from '@/features/offline/routes'
+import { activityRoutes } from '@/features/statistics/routes'
+import { yearReviewRoutes } from '@/features/year-review/routes'
 import { registerAuthGuard } from './guards/auth.guard'
 import { registerRouteTitleHook } from './title-resolver'
 
@@ -649,6 +654,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/AchievementsView.vue'),
         meta: { titleRow: true, title: () => t('titles.achievements') },
       },
+      // BookOrbit++ app features
+      ...notebookRoutes,
+      ...yearReviewRoutes,
+      ...activityRoutes,
+      ...cameraScanRoutes,
+      ...offlineRoutes,
       {
         path: '/libraries',
         name: 'libraries',
@@ -862,6 +873,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/features/reader/ReaderView.vue'),
     meta: {
       remountOnParamChange: true,
+      offlineCapable: true,
       title: (to) => `${t('titles.readPrefix')} · ${fallbackById('titles.book', numericParam(to, 'bookId'))}`,
     },
   },

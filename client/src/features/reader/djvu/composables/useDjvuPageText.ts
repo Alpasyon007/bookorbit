@@ -2,6 +2,15 @@ import { onScopeDispose, ref, watch } from 'vue'
 import type { DjvuPageTextResponse } from '@bookorbit/types'
 import { api } from '@/lib/api'
 
+/** One page's text layer, as the server extracted it; empty for a page with none. */
+export async function fetchDjvuPageText(fileId: number, pageIndex: number, signal?: AbortSignal): Promise<string> {
+  const response = await api(`/api/v1/djvu/files/${fileId}/pages/${pageIndex}/text`, { signal })
+  if (!response.ok) throw new Error('DjVu text request failed')
+  const data = (await response.json()) as DjvuPageTextResponse
+  if (typeof data.text !== 'string') throw new Error('Invalid DjVu text response')
+  return data.text
+}
+
 export function useDjvuPageText(props: Readonly<{ open: boolean; fileId: number; pageIndex: number }>) {
   const text = ref('')
   const loading = ref(false)
@@ -17,11 +26,8 @@ export function useDjvuPageText(props: Readonly<{ open: boolean; fileId: number;
     request = controller
     loading.value = true
     try {
-      const response = await api(`/api/v1/djvu/files/${props.fileId}/pages/${props.pageIndex}/text`, { signal: controller.signal })
-      if (!response.ok) throw new Error('DjVu text request failed')
-      const data = (await response.json()) as DjvuPageTextResponse
-      if (typeof data.text !== 'string') throw new Error('Invalid DjVu text response')
-      if (request === controller && !controller.signal.aborted) text.value = data.text
+      const pageText = await fetchDjvuPageText(props.fileId, props.pageIndex, controller.signal)
+      if (request === controller && !controller.signal.aborted) text.value = pageText
     } catch {
       if (request === controller && !controller.signal.aborted) failed.value = true
     } finally {

@@ -164,6 +164,37 @@ describe('deleting from the detail page', () => {
   })
 })
 
+describe('offline and Up Next actions', () => {
+  const audioFile = {
+    id: 201,
+    format: 'm4b',
+    role: 'content',
+    sizeBytes: 5678,
+    absolutePath: '/books/cover-behavior-test.m4b',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    filename: 'cover-behavior-test.m4b',
+    durationSeconds: 3600,
+  } as BookDetail['files'][number]
+
+  it('offers downloads for every book and Up Next only for a book with audio', async () => {
+    const AddToUpNextButton = (await import('@/features/reader/audiobook/AddToUpNextButton.vue')).default
+    const OfflineDownloadButton = (await import('@/features/offline/components/OfflineDownloadButton.vue')).default
+
+    const ebookOnly = mountTab()
+    expect(ebookOnly.findComponent(OfflineDownloadButton).props('book')).toMatchObject({ id: 12 })
+    expect(ebookOnly.findComponent(AddToUpNextButton).exists()).toBe(false)
+
+    const withAudio = mountTab({ files: [...makeBook().files, audioFile] })
+    expect(withAudio.findComponent(AddToUpNextButton).props('item')).toEqual({
+      bookId: 12,
+      fileId: 201,
+      title: 'Cover Behavior Test',
+      authors: ['Author One'],
+      coverVersion: 'legacy:2024-01-01T00:00:00.000Z',
+    })
+  })
+})
+
 describe('personal ratings on the detail page', () => {
   function ratingButton(star: number) {
     return `button[aria-label="${i18n.global.t('book.table.rating.rate', { star })}"]`

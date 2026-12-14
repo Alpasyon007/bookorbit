@@ -7,6 +7,7 @@ import { useFoliateInput } from './useFoliateInput'
 import { ensureMediaOverlayActiveClass } from '../../media-overlay/lib/media-overlay-highlight'
 import { scalePublisherFontSizes } from '../lib/publisher-font-sizes'
 import { markBookAlignment } from '../lib/book-alignment'
+import { getOfflineFileResponse, openOfflineEpub, type OfflineEpubSource } from '@/features/offline/lib/offline-files'
 import type { EpubBookInfo, EpubReaderSettings } from '@bookorbit/types'
 
 export interface RelocateDetail {
@@ -113,6 +114,7 @@ export function useFoliate(
   const bookLanguage = ref<string>('en')
   const isFixedLayout = ref(false)
   const hasMediaOverlay = ref(false)
+  let offlineEpub: OfflineEpubSource | null = null
 
   let onAnnotationClick: ((cfi: string, getAnchor: SelectionDetail['getAnchor']) => void) | null = null
 
@@ -256,9 +258,16 @@ export function useFoliate(
       let shouldRestoreByFraction = false
 
       if (format === 'epub') {
-        const infoRes = await api(`/api/v1/epub/${bookId}/info?fileId=${fileId}`)
-        if (!infoRes.ok) throw new Error(`Failed to fetch EPUB info: ${infoRes.status}`)
-        const bookInfo = await infoRes.json()
+        offlineEpub?.close()
+        offlineEpub = await openOfflineEpub(bookId, fileId).catch(() => null)
+        let bookInfo: unknown
+        if (offlineEpub) {
+          bookInfo = offlineEpub.info
+        } else {
+          const infoRes = await api(`/api/v1/epub/${bookId}/info?fileId=${fileId}`)
+          if (!infoRes.ok) throw new Error(`Failed to fetch EPUB info: ${infoRes.status}`)
+          bookInfo = await infoRes.json()
+        }
         const rawLang = (bookInfo as EpubBookInfo)?.metadata?.language
         bookLanguage.value = typeof rawLang === 'string' && rawLang ? (rawLang.split('-')[0] ?? 'en').toLowerCase() : 'en'
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -273,7 +282,8 @@ export function useFoliate(
             ) => Promise<unknown>)
           | undefined
         if (!makeStreamingBook) throw new Error('makeStreamingBook not available')
-        const book = await makeStreamingBook(bookId, '/api/v1/epub', bookInfo, makeFoliateFetchFile(), null, fileId)
+        // A downloaded copy goes through the same streaming book, so its CFIs match the server's.
+        const book = await makeStreamingBook(bookId, '/api/v1/epub', bookInfo, offlineEpub?.fetchFile ?? makeFoliateFetchFile(), null, fileId)
         ensureMediaOverlayActiveClass(book)
         applyEpubOpenOptions(book, options)
         shouldRestoreByFraction = isFixedLayoutBook(book)
@@ -283,7 +293,7 @@ export function useFoliate(
       } else {
         const mimeType = format === 'pdf' ? 'application/pdf' : 'application/zip'
         const ext = format === 'pdf' ? 'pdf' : format === 'cbz' ? 'cbz' : format
-        const res = await api(`/api/v1/books/files/${fileId}/serve`)
+        const res = (await getOfflineFileResponse(fileId)) ?? (await api(`/api/v1/books/files/${fileId}/serve`))
         if (!res.ok) throw new Error(`Failed to fetch book file: ${res.status}`)
         const blob = await res.blob()
         const file = new File([blob], `book-file-${fileId}.${ext}`, { type: mimeType })
@@ -392,6 +402,8 @@ export function useFoliate(
     input.cleanup()
     getViewEl()?.destroy?.()
     viewRef.value = null
+    offlineEpub?.close()
+    offlineEpub = null
   })
 
   return {

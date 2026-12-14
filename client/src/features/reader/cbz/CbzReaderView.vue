@@ -12,6 +12,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Maximize,
+  MessagesSquare,
   Minimize,
   Minus,
   Pin,
@@ -42,6 +43,11 @@ import ComicNotesPanel from './components/ComicNotesPanel.vue'
 import ComicNoteDialog, { type ComicNoteDraft } from './components/ComicNoteDialog.vue'
 import ComicNoteMarkers from './components/ComicNoteMarkers.vue'
 import { useComicNotes, type ComicNote } from './composables/useComicNotes'
+import { fetchDjvuPageText } from '../djvu/composables/useDjvuPageText'
+// BookOrbit++ reading companion
+import ReadingCompanionPanel from '@/features/reading-companion/components/ReadingCompanionPanel.vue'
+import { useReadingCompanion } from '@/features/reading-companion/composables/useReadingCompanion'
+import { createPagedTextSource } from '@/features/reading-companion/lib/text-source'
 
 const TWO_PAGE_BREAKPOINT = 900
 // A page turn that only just landed on the last page must not carry through into the next book:
@@ -55,7 +61,7 @@ const NOTES_OPEN_KEY = 'reader:cbz:notesOpen'
 
 const { t } = useI18n()
 
-const props = defineProps<{ bookId: number; fileId: number; peekMode?: boolean; source?: 'cbz' | 'djvu' }>()
+const props = defineProps<{ bookId: number; fileId: number; peekMode?: boolean; source?: 'cbz' | 'djvu'; bookLanguage?: string | null }>()
 const route = useRoute()
 const router = useRouter()
 const trackingEnabled = computed(() => !props.peekMode)
@@ -225,6 +231,30 @@ function onNotesSheetSnapChange(snap: ReaderSheetSnap) {
   notesSheetSnap.value = snap
 }
 
+// BookOrbit++ reading companion: DjVu pages carry a text layer; comic archives have no text to send.
+const companion = useReadingCompanion({
+  fileId: props.fileId,
+  enabled: props.source === 'djvu',
+  source: createPagedTextSource({
+    pageCount: () => pageCount.value,
+    currentPage: () => (pageCount.value > 0 ? Math.min(currentPage.value, pageCount.value - 1) : null),
+    pageText: (pageIndex) => fetchDjvuPageText(props.fileId, pageIndex),
+    bookLanguage: () => props.bookLanguage || 'en',
+  }),
+})
+
+function toggleCompanion() {
+  companion.toggle()
+}
+
+// The companion and the notes panel take the same edge of the screen.
+watch(companion.open, (open) => {
+  if (open) notesOpen.value = false
+})
+watch(notesOpen, (open) => {
+  if (open) companion.close()
+})
+
 // Narrowing the window must not strand an overlay over the page.
 watch(notesLayout, (next, previous) => {
   if (next === previous) return
@@ -245,8 +275,8 @@ function onControlsBlur(event: FocusEvent) {
   const next = event.relatedTarget
   if (!(next instanceof HTMLElement && next.closest('[data-reader-controls]'))) controlsFocused.value = false
 }
-watch([showSettings, showPageText, controlsFocused, notesHoldControls], ([settings, text, focused, notes]) => {
-  setVisibilityLock(settings || text || focused || notes)
+watch([showSettings, showPageText, controlsFocused, notesHoldControls, companion.open], ([settings, text, focused, notes, companionOpen]) => {
+  setVisibilityLock(settings || text || focused || notes || companionOpen)
   // The floating notes panel sits between the two bars, so it holds both on screen.
   if (focused || notes) footerVisible.value = true
 })
@@ -809,6 +839,11 @@ function onKeyDown(e: KeyboardEvent) {
   if (noteDialog.value) return
   // A dialog or menu has already closed itself on this key by the time it reaches the window.
   if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]')) return
+  if (e.key === 'Escape' && companion.open.value) {
+    e.preventDefault()
+    companion.close()
+    return
+  }
   if (e.key === 'Escape' && notesPanelOpen.value && notesLayout.value !== 'sheet') {
     e.preventDefault()
     closeNotes()
@@ -1191,6 +1226,21 @@ onUnmounted(() => {
         >
           <FileText :size="16" />
         </button>
+        <Tooltip v-if="companion.available.value">
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+              :class="companion.open.value ? '!bg-muted !text-primary' : ''"
+              :aria-label="t('bookorbitpp.readingCompanion.open')"
+              :aria-pressed="companion.open.value"
+              @click="toggleCompanion"
+            >
+              <MessagesSquare :size="15" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{{ t('bookorbitpp.readingCompanion.open') }}</TooltipContent>
+        </Tooltip>
         <template v-if="isCompact">
           <button
             class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
@@ -1548,6 +1598,7 @@ onUnmounted(() => {
       :page-index="currentPage"
       @update:open="onTextOpenChange"
     />
+    <ReadingCompanionPanel v-if="companion.available.value" :companion="companion" />
 
     <!-- Progress bar -->
     <div v-if="!loading && !error && pageCount > 0" class="absolute bottom-0 left-0 right-0 h-0.5 bg-border z-30" :style="dockInsetStyle">

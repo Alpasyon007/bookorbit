@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Hand,
   Maximize,
+  MessagesSquare,
   Minimize,
   Minus,
   MoreHorizontal,
@@ -34,6 +35,9 @@ const props = defineProps<{
   fullscreenSupported: boolean
   headerPinned: boolean
   peekMode?: boolean
+  /** BookOrbit++ reading companion: shown once the server offers reading help. */
+  companionAvailable?: boolean
+  companionOpen?: boolean
 }>()
 
 const { t } = useI18n()
@@ -53,6 +57,7 @@ const emit = defineEmits<{
   toggleHeaderPin: []
   'update:settingsOpen': [open: boolean]
   startReading: []
+  toggleCompanion: []
 }>()
 
 function handleBack() {
@@ -113,6 +118,10 @@ function handleSettingsOpenChange(open: boolean) {
 
 function handleStartReading() {
   emit('startReading')
+}
+
+function handleToggleCompanion() {
+  emit('toggleCompanion')
 }
 </script>
 
@@ -324,6 +333,21 @@ function handleStartReading() {
           </button>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <Tooltip v-if="props.companionAvailable">
+        <TooltipTrigger as-child>
+          <button
+            class="viewer-btn"
+            :class="props.companionOpen ? '!bg-muted !text-primary' : ''"
+            :aria-label="t('bookorbitpp.readingCompanion.open')"
+            :aria-pressed="props.companionOpen"
+            @click="handleToggleCompanion"
+          >
+            <MessagesSquare :size="17" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('bookorbitpp.readingCompanion.open') }}</TooltipContent>
+      </Tooltip>
 
       <DropdownMenu :open="props.settingsOpen" @update:open="handleSettingsOpenChange">
         <DropdownMenuTrigger as-child>

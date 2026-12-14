@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
@@ -55,11 +55,21 @@ import type { ReaderState } from './epub/composables/useReaderState'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
 import type { EpubMediaOverlayPlaylist, EpubReaderSettings } from '@bookorbit/types'
 import { findMatchingCfiRange } from './epub/utils'
-import { getFormatGroup } from '@bookorbit/types'
+import { getFormatGroup, isStoryGuideTextFormat } from '@bookorbit/types'
 import { resolveReaderResumeTarget } from '@/lib/reading-checkpoint'
 import { api } from '@/lib/api'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
+import { useOfflineSync } from '@/features/offline/composables/useOfflineSync'
+import { onOfflineSynced } from '@/features/offline/lib/offline-sync'
+// BookOrbit++ reading companion
+import ReadingCompanionPanel from '@/features/reading-companion/components/ReadingCompanionPanel.vue'
+import { useReadingCompanion } from '@/features/reading-companion/composables/useReadingCompanion'
+import { createEpubTextSource } from '@/features/reading-companion/lib/epub-text-source'
+// BookOrbit++ story guide
+import StoryGuideReaderPanel from '@/features/story-guide/reader/StoryGuideReaderPanel.vue'
+import type { StoryGuideReaderLocation } from '@/features/story-guide/reader/lib/story-guide-position'
+import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 
 const PdfV4ReaderView = defineAsyncComponent(() => import('./pdf-v4/PdfV4ReaderView.vue'))
 
@@ -210,6 +220,10 @@ function handleToggleBookmark() {
 function closeAnyPanel() {
   if (showTapZones.value) {
     showTapZones.value = false
+  } else if (companion.open.value) {
+    companion.close()
+  } else if (storyGuideOpen.value) {
+    storyGuideOpen.value = false
   } else if (showSearch.value) {
     closeSearch()
   } else if (showSidebar.value) {
@@ -782,6 +796,7 @@ function onRelocateHandler(detail: RelocateDetail) {
   onActivity()
   bookmarks.setCfi(detail?.cfi ?? null)
   toc.setActiveHref(detail?.tocItem?.href ?? '')
+  storyGuideLocation.value = detail
   const renderer = getRenderer()
   if (renderer) {
     updateHeadsFeet(renderer, activeMode.value)
@@ -927,6 +942,47 @@ const {
   getMediaActiveClass,
 } = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
 
+// BookOrbit++ reading companion: reads only text up to the page on screen, through Foliate.
+const companion = useReadingCompanion({
+  fileId,
+  enabled: !isSpecializedReader,
+  source: createEpubTextSource(
+    () => foliateView.value,
+    () => bookLanguage.value,
+  ),
+})
+
+function toggleCompanion() {
+  companion.toggle()
+}
+
+function handleAskCompanion() {
+  const text = selection.text.value
+  selection.dismiss()
+  companion.askFromSelection(text)
+}
+
+// BookOrbit++ story guide: reveals only what the last relocate reached. The detail carries a live
+// DOM Range, so it is held shallowly.
+const { storyGuides, ensureAppInfo } = useAppInfo()
+const storyGuideOpen = ref(false)
+const storyGuideLocation = shallowRef<StoryGuideReaderLocation | null>(null)
+const canShowStoryGuide = !isSpecializedReader && isStoryGuideTextFormat(fileFormat)
+const storyGuideAvailable = computed(() => canShowStoryGuide && storyGuides.value?.served !== false)
+if (canShowStoryGuide) void ensureAppInfo()
+
+function toggleStoryGuide() {
+  storyGuideOpen.value = !storyGuideOpen.value
+}
+
+// One reading panel at a time: on phones both are bottom sheets over the page.
+watch(storyGuideOpen, (open) => {
+  if (open) companion.close()
+})
+watch(companion.open, (open) => {
+  if (open) storyGuideOpen.value = false
+})
+
 const {
   isSaving: isSavingAnnotation,
   handleHighlight,
@@ -956,6 +1012,13 @@ const { refreshMarks } = useReaderMarksRefresh({
   deleteAnnotation,
 })
 
+// Highlights and bookmarks made offline are sent once the server is back; reload them to pick up their ids.
+useOfflineSync()
+const stopOfflineSynced = onOfflineSynced((summary) => {
+  if (summary.marksChanged) void refreshMarks()
+})
+onUnmounted(stopOfflineSynced)
+
 function handleTextSelected(detail: SelectionDetail) {
   const match = findMatchingCfiRange(annotations.annotations.value, detail.cfi)
   selection.show(detail, match?.id ?? null)
@@ -978,7 +1041,8 @@ onMounted(async () => {
 
   if (isTtsAvailable) void loadUserPreferences().catch(() => {})
 
-  await customFonts.fetchAllFonts()
+  // Offline, the font lists cannot load; a downloaded book still opens in the reader's own fonts.
+  await customFonts.fetchAllFonts().catch(() => {})
   await refreshFontFaces()
 
   await progress.load()
@@ -1354,8 +1418,15 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <PdfV4ReaderView v-if="isPdfFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" />
-  <CbzReaderView v-else-if="isComicFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" :source="pageImageSource" />
+  <PdfV4ReaderView v-if="isPdfFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" :book-language="bookMeta?.language" />
+  <CbzReaderView
+    v-else-if="isComicFormat"
+    :bookId="bookId"
+    :fileId="fileId"
+    :peek-mode="isPeekMode"
+    :source="pageImageSource"
+    :book-language="bookMeta?.language"
+  />
   <AudiobookReaderView v-else-if="isAudioFormat" :bookId="bookId" :fileId="fileId" :peek-mode="isPeekMode" />
   <div
     v-else
@@ -1391,6 +1462,12 @@ onUnmounted(() => {
         @startTts="handleStartListen"
         @togglePin="togglePinned"
         @toggleTapZones="toggleTapZones"
+        :companion-available="companion.available.value"
+        :companion-open="companion.open.value"
+        @toggleCompanion="toggleCompanion"
+        :story-guide-available="storyGuideAvailable"
+        :story-guide-open="storyGuideOpen"
+        @toggleStoryGuide="toggleStoryGuide"
       >
         <template #settingsPanel>
           <ReaderSettingsPanel
@@ -1736,6 +1813,17 @@ onUnmounted(() => {
       @close="closeSearch"
     />
 
+    <!-- BookOrbit++ reading companion and story guide. -->
+    <ReadingCompanionPanel v-if="companion.available.value" :companion="companion" />
+    <StoryGuideReaderPanel
+      v-if="storyGuideAvailable"
+      v-model:open="storyGuideOpen"
+      :book-id="bookId"
+      :file-id="fileId"
+      :location="storyGuideLocation"
+      :progress="fraction"
+    />
+
     <NoteDialog
       v-if="selection.showNoteDialog.value"
       :selectedText="selection.text.value"
@@ -1752,6 +1840,8 @@ onUnmounted(() => {
       :selectedText="selection.text.value"
       :overlappingAnnotationId="selection.overlappingAnnotationId.value"
       :isTtsAvailable="isTtsAvailable"
+      :can-ask-companion="companion.ready.value"
+      @askCompanion="handleAskCompanion"
       @copy="selection.dismiss()"
       @highlight="handleHighlight"
       @search="() => openSearchWithText(selection.text.value)"

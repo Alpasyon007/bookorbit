@@ -4,7 +4,7 @@ import { useAuth } from '@/features/auth/composables/useAuth'
 import { useChangePasswordDialog } from '@/composables/useChangePasswordDialog'
 import { useSetupStatus } from '@/features/auth/composables/useSetupStatus'
 import { useLoginOptions } from '@/features/auth/composables/useLoginOptions'
-import { whenSessionResolved } from '@/features/auth/composables/useSessionBootstrap'
+import { useSessionBootstrap, whenSessionResolved } from '@/features/auth/composables/useSessionBootstrap'
 
 const PASSWORD_ONLY_PUBLIC_PATHS = new Set(['/forgot-password', '/reset-password'])
 
@@ -19,6 +19,8 @@ function holdsRequired(required: Permission | readonly Permission[], permissions
 
 export function registerAuthGuard(router: Router): void {
   router.beforeEach(async (to) => {
+    // BookOrbit++: downloaded books open with the server unreachable instead of waiting for a session.
+    if (to.meta.offlineCapable && useSessionBootstrap().unreachable.value) return true
     // No user while the server is unreachable means "not known yet", not "signed out".
     await whenSessionResolved()
     const { fetchSetupStatus } = useSetupStatus()

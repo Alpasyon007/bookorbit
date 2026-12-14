@@ -66,6 +66,14 @@ vi.mock('../../shared/composables/useReadingSession', () => ({
 
 const mockCreatePdfEngine = vi.hoisted(() => vi.fn<() => unknown>())
 vi.mock('../pdf-engine', () => ({ createPdfEngine: mockCreatePdfEngine }))
+vi.mock('../composables/usePdfReadingCompanion', () => ({
+  usePdfReadingCompanion: () => ({
+    available: ref(false),
+    open: ref(false),
+    toggle: vi.fn<() => void>(),
+    close: vi.fn<() => void>(),
+  }),
+}))
 
 const mockStagePlugin = vi.hoisted(() => vi.fn<(options: Record<string, unknown>) => unknown>((options) => ({ id: 'stage', options })))
 vi.mock('@embedpdf/vue/stage', async (importOriginal) => ({

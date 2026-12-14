@@ -10,6 +10,7 @@ const { open, closeLegalNotices, handleOpenChange } = useLegalNotices()
 const PROJECT_URL = 'https://github.com/bookorbit/bookorbit'
 const LICENSE_URL = `${PROJECT_URL}/blob/main/LICENSE`
 const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
+const buildDate = __FORK_BUILD_DATE__
 </script>
 
 <template>
@@ -49,6 +50,11 @@ const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
             {{ t('components.legalNotices.poweredBy') }}
             <ExternalLink :size="14" aria-hidden="true" />
           </a>
+
+          <div class="space-y-1 rounded-md border border-border bg-muted/40 p-3 text-foreground">
+            <p class="font-medium">{{ t('components.legalNotices.modifiedVersion') }}</p>
+            <p class="text-muted-foreground">{{ t('components.legalNotices.modifiedOn', { date: buildDate }) }}</p>
+          </div>
 
           <div class="space-y-1 text-foreground">
             <p>{{ t('components.legalNotices.originalDevelopment') }}</p>
