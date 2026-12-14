@@ -2,6 +2,28 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.12.0-custom.2',
+    name: 'Custom revision 2: BookOrbit++ for Android',
+    date: '2026-12-14',
+    highlights: [
+      {
+        icon: 'Smartphone',
+        title: 'Server support for the BookOrbit++ Android app',
+        body: 'Signed-in sessions can use the routes the app features need, such as story guides, the notebook and Year in Review, without an extra setting. Audiobook speeds up to 4x are saved, and reader footer choices sync with your account.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.12.0-custom.2',
+    changelogBody: [
+      '### Custom changes',
+      '- Open the routes upstream reserves for its attested apps to signed-in sessions by default. FORK_OPEN_APP_ROUTES=false restores upstream behaviour; API keys stay refused.',
+      '- Accept saved audiobook playback speeds up to 4x.',
+      '- Store the reader page footer choices (left side, right side, hidden) with the reader preferences.',
+      '- Web client: notebook, Year in Review, activity, camera scans, reading companion, in-reader story guide, offline downloads, a tidier phone reader header and a configurable page footer.',
+      'No new migrations. Back up the database and app data before deployment. This is a modified fork, not an official release.',
+    ].join('\n\n'),
+  },
+  {
     version: 'v3.12.0-custom.1',
     name: 'Custom revision 1: upstream 3.12.0',
     date: '2026-12-10',

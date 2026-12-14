@@ -52,6 +52,10 @@ describe('custom release notes', () => {
     expect(getCustomReleaseNotes('v3.12.0-custom.1', 'v3.11.0-custom.1').map((release) => release.version)).toEqual(['v3.12.0-custom.1']);
   });
 
+  it('shows the Android app server revision after the 3.12 integration', () => {
+    expect(getCustomReleaseNotes('v3.12.0-custom.2', 'v3.12.0-custom.1').map((release) => release.version)).toEqual(['v3.12.0-custom.2']);
+  });
+
   it('bundles unique, useful notes with source links and no empty highlights', () => {
     expect(new Set(CUSTOM_RELEASE_NOTES.map((release) => release.version)).size).toBe(CUSTOM_RELEASE_NOTES.length);
     for (const release of CUSTOM_RELEASE_NOTES) {
