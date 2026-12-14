@@ -22,6 +22,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useLibraryQueryParam } from '@/composables/useLibraryQueryParam'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { useDeleteBook } from '@/features/book/composables/useDeleteBook'
+import { useAppShell } from '@/features/app-shell/composables/useAppShell'
 import AuthorHeader from '../components/AuthorHeader.vue'
 import AuthorConfirmDialog from '../components/AuthorConfirmDialog.vue'
 import AuthorFactsFields from '../components/AuthorFactsFields.vue'
@@ -47,6 +48,7 @@ import { splitMetadataCacheUsage, usageFallbackProviders } from '@/features/meta
 import { metadataProviderLabel } from '@/features/book/lib/metadata-refresh-feedback'
 
 const { t } = useI18n()
+const { active: appShell } = useAppShell()
 const route = useRoute()
 const router = useRouter()
 const mainRef = ref<HTMLElement | null>(null)
@@ -569,7 +571,8 @@ defineOptions({ name: 'AuthorDetailView' })
 <template>
   <div class="flex h-full flex-col">
     <main ref="mainRef" class="flex flex-1 min-h-0 w-full min-w-0 flex-col overflow-y-auto overflow-x-hidden pr-0 sm:pr-2">
-      <div class="mb-3 mt-2 mr-0 sm:mr-4 flex min-h-11 items-center gap-2 px-1">
+      <!-- The app's top bar already carries the way back. -->
+      <div v-if="!appShell" class="mb-3 mt-2 mr-0 sm:mr-4 flex min-h-11 items-center gap-2 px-1">
         <button
           class="inline-flex h-8 items-center gap-1 rounded-md border border-input px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           @click="goBack"

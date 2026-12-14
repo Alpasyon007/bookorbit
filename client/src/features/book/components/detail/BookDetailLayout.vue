@@ -20,13 +20,13 @@ const tintVars = computed(() => coverTintVars(props.coverTint))
 <template>
   <div
     :class="[
-      'flex flex-col h-full overflow-hidden rounded-lg border border-border/70 bg-card/60 shadow-sm',
+      'flex flex-col h-full overflow-hidden rounded-lg border border-border/70 bg-card/60 shadow-sm max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none',
       coverTint ? 'book-detail-cover-tint' : '',
     ]"
     :style="tintVars"
   >
     <BookDetailHeader :book-id="bookId" :can-edit-metadata="canEditMetadata" :has-chapters="hasChapters" :parent-library="parentLibrary" />
-    <main class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:px-6 sm:py-4">
+    <main class="flex-1 overflow-y-auto overflow-x-hidden px-0 py-4 sm:px-6">
       <slot />
     </main>
   </div>

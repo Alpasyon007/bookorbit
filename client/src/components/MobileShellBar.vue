@@ -8,7 +8,7 @@ import { useCommandPalette } from '@/features/command-palette/composables/useCom
 import JobsNeedsYouDot from '@/features/jobs/components/JobsNeedsYouDot.vue'
 import { useJobsNeedsYou } from '@/features/jobs/composables/useJobsSummary'
 import { useAppShell } from '@/features/app-shell/composables/useAppShell'
-import { useDocumentTitle } from '@/features/app-shell/composables/useDocumentTitle'
+import { subjectTitle, useDocumentTitle } from '@/features/app-shell/composables/useDocumentTitle'
 import { isTabRootRoute } from '@/features/app-shell/lib/app-tabs'
 
 /**
@@ -22,7 +22,8 @@ const router = useRouter()
 const sidebar = useSidebar(null)
 const { openPalette } = useCommandPalette()
 const { active: appShell } = useAppShell()
-const pageTitle = appShell ? useDocumentTitle() : null
+const documentTitle = appShell ? useDocumentTitle() : null
+const pageTitle = computed(() => subjectTitle(documentTitle?.value ?? ''))
 
 const visible = computed(() => (appShell || sidebar?.isMobile.value === true) && route.meta.titleRow !== true)
 const needsYou = useJobsNeedsYou()

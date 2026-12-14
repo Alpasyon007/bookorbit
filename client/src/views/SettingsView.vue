@@ -43,12 +43,23 @@ watch(
 </script>
 
 <template>
-  <div class="flex h-full flex-col overflow-hidden rounded-lg border border-border/70 bg-card/40 shadow-sm">
-    <div class="shrink-0 border-b border-border/70 bg-card/60 px-4 py-2.5 md:px-6" data-testid="settings-page-header">
+  <!-- Phones drop the panel's frame and padding: the page's own cards already group its content. -->
+  <div
+    class="flex h-full flex-col overflow-hidden rounded-lg border border-border/70 bg-card/40 shadow-sm max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none"
+  >
+    <div
+      class="shrink-0 border-b border-border/70 bg-card/60 px-4 py-2.5 max-sm:bg-transparent max-sm:px-1 md:px-6"
+      data-testid="settings-page-header"
+    >
       <PageTitleRow heading-tag="h2" heading-test-id="settings-page-title" :title="pageTitle" :icon="pageIcon">
+        <template v-if="breadcrumb.length" #eyebrow>
+          <span class="text-[10.5px] leading-[13px] font-bold tracking-[0.08em] text-muted-foreground uppercase sm:hidden">{{
+            breadcrumb.at(-1)
+          }}</span>
+        </template>
         <template #titleLead>
-          <!-- The trail gives way before the title does; phones keep only the nearest crumb. -->
-          <nav v-if="breadcrumb.length" :aria-label="t('settings.nav.breadcrumbLabel')" class="min-w-0 shrink-[999]">
+          <!-- The trail gives way before the title does; phones show the nearest crumb above the title instead. -->
+          <nav v-if="breadcrumb.length" :aria-label="t('settings.nav.breadcrumbLabel')" class="min-w-0 shrink-[999] max-sm:hidden">
             <ol class="flex min-w-0 items-baseline gap-1.5 text-[15px] font-medium text-muted-foreground">
               <li
                 v-for="(crumb, index) in breadcrumb"
@@ -75,7 +86,7 @@ watch(
     </div>
 
     <div ref="contentScroll" class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-      <div data-testid="settings-page-content" class="px-4 pb-6 pt-4 md:px-6 md:pt-5" :class="maxWidth">
+      <div data-testid="settings-page-content" class="px-4 pb-6 pt-4 max-sm:px-0 md:px-6 md:pt-5" :class="maxWidth">
         <router-view v-slot="{ Component, route: childRoute }">
           <div :key="childRoute.path">
             <component :is="Component" />

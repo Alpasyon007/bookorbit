@@ -5,11 +5,13 @@ import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import BookDetailTabs from './BookDetailTabs.vue'
 import { useBookNavigation } from '../../composables/useBookNavigation'
+import { useAppShell } from '@/features/app-shell/composables/useAppShell'
 
 const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean; parentLibrary?: { id: number; name: string } | null }>()
 
 const { t } = useI18n()
 const route = useRoute()
+const { active: appShell } = useAppShell()
 const router = useRouter()
 
 const { bookIds, getNextId, getPrevId, hasContext, currentIndex, total } = useBookNavigation()
@@ -36,8 +38,9 @@ async function navigateToBook(id: number) {
   <div
     class="flex items-stretch border-b shrink-0 h-10 md:h-9 px-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:px-3"
   >
-    <!-- Without a global header this band is the page's top edge, so it carries the way back up. -->
-    <template v-if="parentLibrary">
+    <!-- Without a global header this band is the page's top edge, so it carries the way back up.
+         The app's top bar and tabs already do, and the tabs need the width on a phone. -->
+    <template v-if="parentLibrary && !appShell">
       <RouterLink
         :to="{ name: 'library', params: { id: parentLibrary.id } }"
         class="-ms-1.5 me-2 flex h-7 shrink-0 items-center gap-1 self-center rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:text-foreground"

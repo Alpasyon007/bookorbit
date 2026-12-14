@@ -21,6 +21,7 @@ import { useLibraryPermissions } from '@/features/library/composables/useLibrary
 import { useLibraryQueryParam } from '@/composables/useLibraryQueryParam'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { useSafeHtml } from '@/features/book/composables/useSafeHtml'
+import { useAppShell } from '@/features/app-shell/composables/useAppShell'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { api } from '@/lib/api'
 import EntityNotFound from '@/components/EntityNotFound.vue'
@@ -51,6 +52,7 @@ import {
 } from '../lib/cover-scale'
 
 const { t } = useI18n()
+const { active: appShell } = useAppShell()
 const route = useRoute()
 const router = useRouter()
 const mainRef = ref<HTMLElement | null>(null)
@@ -530,7 +532,8 @@ defineOptions({ name: 'SeriesDetailView' })
 <template>
   <div class="flex h-full flex-col">
     <main ref="mainRef" class="flex-1 min-h-0 overflow-y-auto py-2">
-      <div class="mb-3 flex min-h-11 items-center px-1">
+      <!-- The app's top bar already carries the way back. -->
+      <div v-if="!appShell" class="mb-3 flex min-h-11 items-center px-1">
         <button
           class="inline-flex h-8 items-center gap-1 rounded-md border border-input px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           @click="goBack"

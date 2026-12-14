@@ -111,8 +111,9 @@ onBeforeUnmount(detach)
           <span class="grid size-[26px] place-items-center rounded-[7px] bg-primary/12 text-primary" aria-hidden="true">
             <AppIcon :icon="icon" :fallback="fallbackIcon" :size="15" />
           </span>
-          <span class="max-w-[14rem] truncate text-[15px] font-bold tracking-[-0.01em] text-foreground">{{ title }}</span>
-          <span v-if="foldedCount" class="text-[12.5px] text-muted-foreground tabular-nums">{{ foldedCount }}</span>
+          <!-- A phone bar has no room for the name beside the search field; the icon keeps the place. -->
+          <span class="max-w-[14rem] truncate text-[15px] font-bold tracking-[-0.01em] text-foreground max-sm:hidden">{{ title }}</span>
+          <span v-if="foldedCount" class="text-[12.5px] text-muted-foreground tabular-nums max-sm:hidden">{{ foldedCount }}</span>
         </div>
         <span :class="barDivider" aria-hidden="true" />
       </template>

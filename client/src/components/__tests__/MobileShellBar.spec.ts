@@ -106,4 +106,16 @@ describe('MobileShellBar', () => {
     await flushPromises()
     expect(wrapper!.find('[data-testid="app-top-bar"]').exists()).toBe(false)
   })
+
+  it('in the app, names only the subject of a `Kind · Name` title', async () => {
+    shell.active = true
+    document.title = 'Edit Metadata · The Lantern Keeper · BookOrbit'
+    await mountAt('/book/3')
+
+    expect(wrapper!.get('[data-testid="app-top-bar-title"]').text()).toBe('The Lantern Keeper')
+
+    document.title = 'Author · Ursula K. Le Guin · BookOrbit'
+    await flushPromises()
+    expect(wrapper!.get('[data-testid="app-top-bar-title"]').text()).toBe('Ursula K. Le Guin')
+  })
 })

@@ -123,12 +123,15 @@ const kpis = computed(() => [
     <BarChart3 class="pointer-events-none absolute -right-0 -top-2 opacity-[0.04]" :size="100" aria-hidden="true" />
 
     <div class="relative p-4">
-      <div class="flex gap-3 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <!-- Phones show every figure in two columns rather than a strip that hides most of them. -->
+      <div
+        class="flex gap-3 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] max-sm:grid max-sm:grid-cols-2 max-sm:gap-2 [&::-webkit-scrollbar]:hidden"
+      >
         <div
           v-for="(kpi, index) in kpis"
           :key="kpi.key"
           :class="[
-            'border-border/60 bg-background/50 flex shrink-0 items-center gap-3 rounded-lg border px-4 py-2.5 animate-fade-up',
+            'border-border/60 bg-background/50 flex min-w-0 shrink-0 items-center gap-3 rounded-lg border px-4 py-2.5 animate-fade-up max-sm:gap-2.5 max-sm:px-3',
             loading ? 'opacity-60' : '',
           ]"
           :style="{ animationDelay: `${index * 50}ms` }"
@@ -136,7 +139,7 @@ const kpis = computed(() => [
           <div class="shrink-0 rounded-md p-1.5" :style="iconStyle(kpi.colorIndex)">
             <component :is="kpi.icon" class="size-4" />
           </div>
-          <div>
+          <div class="min-w-0">
             <p class="text-foreground text-base font-semibold leading-tight tabular-nums">{{ kpi.value }}</p>
             <p class="text-muted-foreground text-xs">{{ kpi.label }}</p>
           </div>

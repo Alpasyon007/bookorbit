@@ -961,7 +961,7 @@ function handleCoverChanged(medium: CoverMedium | null) {
       <div
         ref="metadataToolbar"
         tabindex="-1"
-        class="sticky top-0 z-30 -mx-4 flex flex-none items-center gap-2 bg-card/95 px-4 py-0.5 backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mx-0 sm:px-0"
+        class="sticky top-0 z-30 flex flex-none items-center gap-2 bg-card/95 py-0.5 backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div class="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
           <div
@@ -969,9 +969,12 @@ function handleCoverChanged(medium: CoverMedium | null) {
             class="flex h-9 flex-none items-center gap-2 rounded-lg border border-border bg-card px-2.5 sm:h-8"
             :title="t('book.detail.editMetadata.scoreTooltip', { score: metadataScore })"
           >
-            <span class="text-[10px] font-bold tracking-[0.11em] text-muted-foreground uppercase">{{ t('book.detail.editMetadata.score') }}</span>
+            <!-- A phone strip keeps only the number, so the file actions stay in view without scrolling. -->
+            <span class="hidden text-[10px] font-bold tracking-[0.11em] text-muted-foreground uppercase @md/edit:inline">{{
+              t('book.detail.editMetadata.score')
+            }}</span>
             <span class="text-sm font-bold tabular-nums" :style="{ color: metadataScoreColour ?? undefined }">{{ metadataScore }}</span>
-            <span class="h-1 w-12 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <span class="hidden h-1 w-12 overflow-hidden rounded-full bg-muted @md/edit:block" aria-hidden="true">
               <span class="block h-full rounded-full" :style="{ width: `${metadataScore}%`, backgroundColor: metadataScoreColour ?? undefined }" />
             </span>
           </div>

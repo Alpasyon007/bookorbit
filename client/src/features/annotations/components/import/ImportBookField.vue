@@ -51,7 +51,7 @@ function handleOpenFocus(event: Event) {
       align="start"
       :collision-padding="12"
       :aria-label="t('annotations.import.pickFor', { title: row.file.title })"
-      class="z-[80] flex max-h-(--reka-popover-content-available-height) w-[372px] flex-col rounded-[10px] p-2"
+      class="z-[80] flex max-h-(--reka-popover-content-available-height) w-[372px] max-w-[calc(100vw-1.5rem)] flex-col rounded-[10px] p-2"
       @open-auto-focus="handleOpenFocus"
     >
       <ImportBookPicker :row="row" :review="review" @choose="handleChoose" @skip="handleSkip" />

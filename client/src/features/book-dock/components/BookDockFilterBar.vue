@@ -79,14 +79,15 @@ function clearSearch() {
       </button>
     </div>
 
-    <div class="flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5">
+    <!-- Phones give the search its own row above the chips instead of squeezing both into one. -->
+    <div class="flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 max-sm:order-first max-sm:w-full">
       <Search class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
         v-model="searchQuery"
         type="search"
         :placeholder="t('bookDock.searchPlaceholder')"
         :aria-label="t('bookDock.searchPlaceholder')"
-        class="h-full w-28 bg-transparent text-xs outline-none placeholder:text-muted-foreground sm:w-44"
+        class="h-full w-28 min-w-0 bg-transparent text-xs outline-none placeholder:text-muted-foreground max-sm:flex-1 sm:w-44"
         @input="onSearchInput"
       />
       <button

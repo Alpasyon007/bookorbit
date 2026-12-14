@@ -9,6 +9,17 @@ export function leafTitle(full: string): string {
   return full === APP_TITLE ? '' : full
 }
 
+const KIND_SEPARATOR = ' · '
+
+/**
+ * Detail pages title themselves `Kind · Name` (`Edit Metadata · Dune`); a phone's top bar only has
+ * room for the name, and the page's own tabs already say which part is open.
+ */
+export function subjectTitle(leaf: string): string {
+  const at = leaf.indexOf(KIND_SEPARATOR)
+  return at > 0 ? leaf.slice(at + KIND_SEPARATOR.length) : leaf
+}
+
 /**
  * Follows the document title, which the router sets from route meta and detail pages refine with
  * the loaded name (a book's title, say), so the app's top bar can show the same words.

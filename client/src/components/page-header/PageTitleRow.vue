@@ -55,11 +55,13 @@ function handleSearch() {
       <component :is="icon" v-if="icon && typeof icon !== 'string'" :size="20" aria-hidden="true" />
       <AppIcon v-else :icon="icon" :fallback="fallbackIcon" :size="20" />
     </span>
-    <div class="flex min-w-0 flex-col justify-center" :class="slots.inline ? 'shrink' : 'flex-1'">
+    <!-- On phones the title keeps room for a few words: past that the actions wrap to their own row,
+         and facts that do not fit beside the title drop under it. -->
+    <div class="flex min-w-0 flex-col justify-center max-sm:min-w-[min(11rem,100%)]" :class="slots.inline ? 'shrink' : 'flex-1'">
       <slot name="eyebrow">
         <span v-if="eyebrow" class="text-[10.5px] leading-[13px] font-bold tracking-[0.08em] text-muted-foreground uppercase">{{ eyebrow }}</span>
       </slot>
-      <div class="flex min-w-0 items-baseline gap-3">
+      <div class="flex min-w-0 items-baseline gap-3 max-sm:flex-wrap max-sm:gap-y-0">
         <div class="flex min-w-0 items-baseline gap-1.5">
           <slot name="titleLead" />
           <component :is="headingTag" class="flex max-w-full min-w-0 shrink-0" :data-testid="headingTestId">
@@ -74,7 +76,7 @@ function handleSearch() {
           <slot name="facts" />
         </p>
       </div>
-      <p v-if="slots.subtitle" class="mt-0.5 truncate text-[13px] text-muted-foreground">
+      <p v-if="slots.subtitle" class="mt-0.5 text-[13px] text-muted-foreground max-sm:line-clamp-2 sm:truncate">
         <slot name="subtitle" />
       </p>
     </div>
