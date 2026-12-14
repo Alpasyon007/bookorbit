@@ -2,6 +2,10 @@ import { onUnmounted, ref, unref, type MaybeRef } from 'vue'
 import type { AudiobookManifestAsset, AudiobookPlaybackState } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { createUuid } from '@/lib/uuid'
+import { readCachedJson } from '@/features/offline/lib/offline-cache'
+import { isNetworkFailure } from '@/features/offline/lib/offline-network'
+import { queueAudioPosition } from '@/features/offline/lib/offline-progress'
+import { audiobookStateUrl } from '@/features/offline/lib/offline-urls'
 
 const SAVE_THROTTLE_MS = 5_000
 
@@ -25,7 +29,7 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
   const revision = ref(0)
   const loaded = ref(false)
   const trackingEnabled = options.trackingEnabled ?? true
-  const url = `/api/v1/audiobooks/${bookId}/playback-state`
+  const url = audiobookStateUrl(bookId)
 
   let pending: PendingWrite | null = null
   let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -43,7 +47,17 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
       loaded.value = true
       return
     }
-    const res = await api(url)
+    let res: Response
+    try {
+      res = await api(url)
+    } catch (error) {
+      // Offline where no service worker answers: the resume point saved with the download, kept current by queued positions.
+      const saved = isNetworkFailure(error) ? await readCachedJson<AudiobookPlaybackState>(url) : null
+      if (!saved) throw error
+      loaded.value = true
+      applyState(saved)
+      return
+    }
     // Mark loaded regardless of response so callers can distinguish
     // "load attempted" from "load not yet called".
     loaded.value = true
@@ -116,8 +130,20 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
       } else if (res.status < 500 && res.status !== 429) {
         settle(write)
       }
-    } catch {
-      // Network failure: keep the write and retry it with the same operationId.
+    } catch (error) {
+      // Offline: the device queue sends the position once the server is back. When it cannot hold
+      // it, the write stays here and is retried with the same operationId.
+      if (isNetworkFailure(error)) {
+        const queued = await queueAudioPosition({
+          bookId,
+          assetId: write.assetId,
+          positionMs: clampToAsset(write),
+          capturedAt: write.capturedAt,
+          operationId: write.operationId,
+          manifestRevision,
+        })
+        if (queued) settle(write)
+      }
     } finally {
       saving = false
       if (pending !== null && unref(options.manifestRevision) !== staleManifestRevision) scheduleFlush()

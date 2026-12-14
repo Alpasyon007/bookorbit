@@ -5,6 +5,13 @@ import { useAudioProgress } from '../useAudioProgress'
 const apiMock = vi.hoisted(() => vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>())
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 
+const offline = vi.hoisted(() => ({
+  queueAudioPosition: vi.fn<(write: Record<string, unknown>) => Promise<boolean>>(),
+  readCachedJson: vi.fn<(url: string) => Promise<unknown>>(),
+}))
+vi.mock('@/features/offline/lib/offline-progress', () => ({ queueAudioPosition: offline.queueAudioPosition }))
+vi.mock('@/features/offline/lib/offline-cache', () => ({ readCachedJson: offline.readCachedJson }))
+
 const ASSET_ID = 'aud_00000000-0000-4000-8000-000000000001'
 const REVISION_A = 'a'.repeat(64)
 const REVISION_B = 'b'.repeat(64)
@@ -48,6 +55,8 @@ describe('useAudioProgress', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-09-01T10:00:00.000Z'))
     apiMock.mockReset()
+    offline.queueAudioPosition.mockReset().mockResolvedValue(false)
+    offline.readCachedJson.mockReset().mockResolvedValue(null)
   })
 
   afterEach(() => {
@@ -98,6 +107,40 @@ describe('useAudioProgress', () => {
     expect(puts()).toHaveLength(2)
     expect(second!.operationId).toBe(first!.operationId)
     expect(second!.capturedAt).toBe(first!.capturedAt)
+  })
+
+  it('hands a position it cannot send offline to the device queue and stops retrying it', async () => {
+    apiMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    offline.queueAudioPosition.mockResolvedValue(true)
+    const { progress } = setup()
+
+    progress.update(ASSET_ID, 25)
+    await vi.advanceTimersByTimeAsync(20_000)
+
+    expect(puts()).toHaveLength(1)
+    const [sent] = puts()
+    expect(offline.queueAudioPosition).toHaveBeenCalledExactlyOnceWith({
+      bookId: 1,
+      assetId: ASSET_ID,
+      positionMs: 20_000,
+      capturedAt: sent!.capturedAt,
+      operationId: sent!.operationId,
+      manifestRevision: REVISION_A,
+    })
+  })
+
+  it('opens at the resume point saved with the download when the server cannot be reached', async () => {
+    apiMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    offline.readCachedJson.mockResolvedValue(serverState({ positionMs: 7_000, revision: 4 }))
+    const { progress } = setup()
+
+    await progress.load()
+
+    expect(offline.readCachedJson).toHaveBeenCalledWith('/api/v1/audiobooks/1/playback-state')
+    expect(progress.loaded.value).toBe(true)
+    expect(progress.resumeAssetId.value).toBe(ASSET_ID)
+    expect(progress.resumePosition.value).toBe(7)
+    expect(progress.revision.value).toBe(4)
   })
 
   it('retries a server error but drops a write the server rejects with 400', async () => {

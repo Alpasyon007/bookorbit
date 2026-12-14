@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AudiobookManifest, BookDetail } from '@bookorbit/types'
 import type { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 
+import { resetNativeAudioPlaybackForTests } from '@/features/native/nativeAudioPlayback'
 import AudiobookReaderView from '../AudiobookReaderView.vue'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
 import CoverFill from '@/features/book/components/CoverFill.vue'
@@ -20,14 +21,31 @@ const mocks = vi.hoisted(() => ({
   coverUrl: vi.fn<CoverUrl>(),
   createCoverFillArtworkUrl: vi.fn<(src: string, size?: number) => Promise<string | null>>(),
   revokeObjectURL: vi.fn<(url: string) => void>(),
+  replace: vi.fn<(to: unknown) => Promise<void>>(),
+  query: {} as Record<string, string>,
+  takeNext: vi.fn<(currentBookId: number) => unknown>(),
 }))
 let activeQueueLoadError: ReturnType<typeof ref<string | null>> | null = null
+let activeQueue: QueueControls | null = null
+let activeOnFileEnd: ((assetId: string) => void) | null = null
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { bookId: '7', fileId: '71' }, query: {} }),
-  useRouter: () => ({ back: vi.fn<() => void>(), replace: vi.fn<() => Promise<void>>().mockResolvedValue(undefined) }),
+  useRoute: () => ({ params: { bookId: '7', fileId: '71' }, query: mocks.query }),
+  useRouter: () => ({ back: vi.fn<() => void>(), replace: mocks.replace }),
+}))
+
+vi.mock('../composables/useUpNext', () => ({
+  useUpNext: () => ({
+    items: ref([]),
+    has: () => false,
+    add: vi.fn<(item: unknown) => boolean>(),
+    remove: vi.fn<(bookId: number) => void>(),
+    move: vi.fn<(bookId: number, offset: number) => void>(),
+    clear: vi.fn<() => void>(),
+    takeNext: mocks.takeNext,
+  }),
 }))
 
 vi.mock('@/lib/api', () => ({ api: mocks.api }))
@@ -57,11 +75,8 @@ vi.mock('../composables/useAudioProgress', () => ({
   }),
 }))
 
-vi.mock('../composables/useAudioQueue', () => ({
-  useAudioQueue: () => ({
-    currentIndex: ref(0),
-    isPlaying: ref(false),
-    loadError: (activeQueueLoadError = ref<string | null>(null)),
+function queueControls() {
+  return {
     activateIndex: vi.fn<(index: number, positionSeconds: number) => void>(),
     play: vi.fn<() => void>(),
     pause: vi.fn<() => void>(),
@@ -73,10 +88,21 @@ vi.mock('../composables/useAudioQueue', () => ({
     nextFile: vi.fn<() => void>(),
     prevFile: vi.fn<() => void>(),
     destroy: vi.fn<() => void>(),
-  }),
+  }
+}
+type QueueControls = ReturnType<typeof queueControls>
+
+vi.mock('../composables/useAudioQueue', () => ({
+  useAudioQueue: (_bookId: number, _files: unknown, onFileEnd: (assetId: string) => void) => {
+    activeOnFileEnd = onFileEnd
+    activeQueue = queueControls()
+    return { currentIndex: ref(0), isPlaying: ref(false), loadError: (activeQueueLoadError = ref<string | null>(null)), ...activeQueue }
+  },
 }))
 
 vi.mock('../composables/useAudioSettings', () => ({
+  AUDIO_SPEED_MIN: 0.5,
+  AUDIO_SPEED_MAX: 4,
   useAudioSettings: () => ({
     playbackSpeed: ref(1),
     volume: ref(1),
@@ -255,7 +281,12 @@ async function mountView() {
 describe('AudiobookReaderView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.replace.mockResolvedValue(undefined)
+    mocks.takeNext.mockReturnValue(null)
+    mocks.query = {}
     activeQueueLoadError = null
+    activeQueue = null
+    activeOnFileEnd = null
     mocks.createCoverFillArtworkUrl.mockResolvedValue(ARTWORK_URL)
     vi.stubGlobal(
       'URL',
@@ -270,6 +301,8 @@ describe('AudiobookReaderView', () => {
     wrapper = null
     vi.unstubAllGlobals()
     Reflect.deleteProperty(navigator, 'mediaSession')
+    delete (window as unknown as { Capacitor?: unknown }).Capacitor
+    resetNativeAudioPlaybackForTests()
   })
 
   it('draws the cover and backdrop from the audio slot, versioned by coverVersion', async () => {
@@ -332,5 +365,86 @@ describe('AudiobookReaderView', () => {
 
     expect(view.text()).toContain('Failed to load audio file')
     expect(view.text()).toContain('reader.audiobook.loadError')
+  })
+  it('mirrors playback into the Android shell and follows its controls', async () => {
+    const listeners: ((raw: unknown) => void)[] = []
+    const plugin = {
+      update: vi.fn<(state: unknown) => Promise<void>>().mockResolvedValue(undefined),
+      setArtwork: vi.fn<(options: unknown) => Promise<void>>().mockResolvedValue(undefined),
+      stop: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+      ensureNotifications: vi.fn<() => Promise<{ granted: boolean }>>().mockResolvedValue({ granted: true }),
+      addListener: vi.fn<(event: string, listener: (raw: unknown) => void) => Promise<{ remove: () => Promise<void> }>>((_event, listener) => {
+        listeners.push(listener)
+        return Promise.resolve({ remove: vi.fn<() => Promise<void>>().mockResolvedValue(undefined) })
+      }),
+    }
+    ;(window as unknown as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true, Plugins: { AudioPlayback: plugin } }
+    serve(bookDetail())
+    const view = await mountView()
+
+    expect(plugin.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        mediaId: 'book:7',
+        playing: false,
+        durationMs: 3_600_000,
+        title: 'The Long Orbit',
+        artist: 'Launch',
+        album: 'Ada Vance',
+        skipBackMs: 15_000,
+        skipForwardMs: 30_000,
+      }),
+    )
+
+    listeners[0]!({ action: 'play' })
+    expect(activeQueue!.play).toHaveBeenCalledOnce()
+    await flushPromises()
+    expect(plugin.update).toHaveBeenLastCalledWith(expect.objectContaining({ playing: true }))
+
+    listeners[0]!({ action: 'seekTo', positionMs: 60_000 })
+    expect(activeQueue!.seek).toHaveBeenCalledWith(60)
+
+    view.unmount()
+    wrapper = null
+    expect(plugin.stop).toHaveBeenCalledOnce()
+  })
+
+  it('moves on to the next queued audiobook when the book ends', async () => {
+    mocks.takeNext.mockReturnValue({ bookId: 8, fileId: 80, title: 'Next', authors: [], coverVersion: null })
+    serve(bookDetail())
+    await mountView()
+
+    activeOnFileEnd!('asset-1')
+
+    expect(mocks.takeNext).toHaveBeenCalledWith(BOOK_ID)
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'reader', params: { bookId: '8', fileId: '80' }, query: { autoplay: '1' } })
+  })
+
+  it('stays on the finished book when nothing is queued', async () => {
+    serve(bookDetail())
+    await mountView()
+
+    activeOnFileEnd!('asset-1')
+
+    expect(mocks.replace).not.toHaveBeenCalled()
+  })
+
+  it('starts playing when Up Next opened it, and drops the flag from the address', async () => {
+    mocks.query = { autoplay: '1' }
+    serve(bookDetail())
+    await mountView()
+
+    expect(activeQueue!.play).toHaveBeenCalledOnce()
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'reader', params: { bookId: '7', fileId: '71' }, query: {} })
+  })
+
+  it('offers speeds up to 4x', async () => {
+    serve(bookDetail())
+    const view = await mountView()
+
+    const speedButton = view.findAll('button').find((button) => button.text().includes('reader.audiobook.speed'))!
+    await speedButton.trigger('click')
+
+    expect(view.text()).toContain('4x')
+    expect(view.text()).toContain('3.5x')
   })
 })
