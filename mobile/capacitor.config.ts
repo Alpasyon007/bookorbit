@@ -10,6 +10,15 @@ const config: CapacitorConfig = {
     androidScheme: "http",
     hostname: "localhost",
   },
+  plugins: {
+    // The app draws under the status and navigation bars and pads itself with the --safe-area-inset-*
+    // values this publishes. The app build's viewport-fit=cover is what lets the WebView go edge to edge.
+    SystemBars: {
+      insetsHandling: "css",
+      initialViewportFitValueHint: "cover",
+      style: "DEFAULT",
+    },
+  },
 };
 
 export default config;

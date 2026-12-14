@@ -15,7 +15,10 @@ A personal Android app for the fork, built with Capacitor around the fork's own 
 
 - **Downloads into the app**: a foreground service downloads books and audio into app storage with a progress notification and Cancel all. Transfers resume after interruptions and wait for the server instead of failing. The Downloads tab shows storage used, reading and listening sections, search and sorting.
 - **App navigation**: bottom tabs for Home, Library, Search, Downloads and More, with full-screen readers.
-- **Audiobooks** keep playing in the background through a Media3 foreground service with notification, lock-screen and headset controls, audio focus and a sleep timer.
+- **Audiobooks** play natively (ExoPlayer in a Media3 library service): with the screen off or the app closed, from downloaded files without the server, with notification, lock-screen, headset and car controls, a native sleep timer (duration or end of chapter) and speeds up to 4x. The player sends your place to the server once a minute and at once on pause or seek, and keeps it while offline until the server is back.
+- **Android Auto** lists Continue listening and Downloaded audiobooks, plays them with chapter and speed controls, and accepts voice requests.
+- **Home-screen widget** shows the book in progress with its cover and progress. Tapping it opens the book where you left off; Listen starts audio without opening the app.
+- **Edge to edge**: the app draws under the status and navigation bars, the status bar icons follow the theme, and readers hide the system bars while reading (swipe from the edge to see them).
 - **Text recognition** (ML Kit, bundled Latin model) reads photographed pages for the page scan.
 - **Save file to device**: the book page's secondary action saves the original file to the Downloads folder; images from Year in Review open the share sheet.
 - **Share or "Open with"** ebooks, comics and audiobooks from other apps to upload them to the Library Dock.
@@ -38,4 +41,6 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 cd android; .\gradlew.bat assembleDebug
 ```
 
-The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it with `adb install -r` or copy it to the phone. Rebuild the client and run `npx cap sync android` again after changing anything in `client/`.
+Use `.\gradlew.bat assembleRelease` for a release build (`android/app/build/outputs/apk/release/app-release.apk`): it is shrunk with R8. To sign it with your own key, create one with `keytool -genkeypair -v -keystore bookorbitpp-release.jks -alias bookorbitpp -keyalg RSA -keysize 4096 -validity 10000` in `mobile/android/` and describe it in `mobile/android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); both are kept out of git. Without that file the release build is signed with the debug key, so it installs over a debug build. Switching to your own key later needs one uninstall, because Android only updates an app signed with the same key.
+
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it with `adb install -r` or copy it to the phone. Rebuild the client and run `npx cap sync android` again after changing anything in `client/`.
