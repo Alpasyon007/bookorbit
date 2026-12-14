@@ -15,17 +15,19 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.webkit.WebViewFeature;
 import app.bookorbitpp.android.R;
+import app.bookorbitpp.android.net.ServerConnection;
 import com.getcapacitor.Bridge;
 import java.util.Locale;
 
 /**
- * Keeps an OIDC sign-in inside the app. Capacitor sends every navigation off the server to the system
+ * Keeps an OIDC sign-in inside the app. Capacitor sends every navigation off the app to the system
  * browser, where the provider's redirect back to the server lands without the PKCE verifier the
- * web client left in the WebView's session storage. Here a navigation that is an authorization
- * request for this server stays in the WebView, and so does the rest of the provider's flow until it
- * returns to the server.
+ * bundled client left in the WebView's session storage. Here a navigation that is an authorization
+ * request returning to this server stays in the WebView, and so does the rest of the provider's flow
+ * until it returns; the server's callback page is then opened on the app origin instead (see
+ * {@code ShellWebViewClient}), where that session storage lives.
  *
- * Capacitor only exposes its bridge to the server's origin (web message listener and document-start
+ * Capacitor only exposes its bridge to the app origin (web message listener and document-start
  * script), so the provider's pages never reach the native plugins; on a WebView too old for that, the
  * old behaviour stays. Providers that refuse embedded WebViews (Google) and anyone who prefers it get
  * the flow in a Custom Tab instead; the browser copy of the server's callback page then hands the
@@ -41,7 +43,8 @@ public final class SignInFlow implements SignInBar.Actions {
 
     private final AppCompatActivity activity;
     private final Bridge bridge;
-    private final String server;
+    private final ServerConnection connection;
+    private final String appOrigin;
     private final SignInBar bar;
     private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
         @Override
@@ -53,10 +56,11 @@ public final class SignInFlow implements SignInBar.Actions {
     private String startUrl;
     private long activeUntil;
 
-    public SignInFlow(AppCompatActivity activity, Bridge bridge, String server) {
+    public SignInFlow(AppCompatActivity activity, Bridge bridge, ServerConnection connection, String appOrigin) {
         this.activity = activity;
         this.bridge = bridge;
-        this.server = server;
+        this.connection = connection;
+        this.appOrigin = appOrigin;
         this.bar = new SignInBar(activity, bridge.getWebView(), this);
         activity.getOnBackPressedDispatcher().addCallback(activity, back);
     }
@@ -67,12 +71,12 @@ public final class SignInFlow implements SignInBar.Actions {
         String scheme = url.getScheme() == null ? "" : url.getScheme().toLowerCase(Locale.ROOT);
         if (!scheme.equals("http") && !scheme.equals("https")) return null;
         String raw = url.toString();
-        if (SignInUrls.isSameOrigin(raw, server)) {
+        if (isHome(raw)) {
             if (isActive()) end();
             return null;
         }
         if (!isActive()) {
-            if (!request.isForMainFrame() || !SignInUrls.isSignInRequest(raw, server) || !bridgeIsolated()) return null;
+            if (!request.isForMainFrame() || !returnsHome(raw) || !bridgeIsolated()) return null;
             startUrl = raw;
         }
         activeUntil = SystemClock.elapsedRealtime() + IDLE_TIMEOUT_MS;
@@ -89,7 +93,7 @@ public final class SignInFlow implements SignInBar.Actions {
             if (bar.isShowing()) end();
             return;
         }
-        if (SignInUrls.isSameOrigin(url, server)) end();
+        if (isHome(url)) end();
         else show(Uri.parse(url).getHost());
     }
 
@@ -102,7 +106,7 @@ public final class SignInFlow implements SignInBar.Actions {
         }
         if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return true;
         boolean expected = takeHandoff();
-        String target = SignInUrls.resumeUrl(server, data.getEncodedQuery());
+        String target = SignInUrls.resumeUrl(appOrigin, data.getEncodedQuery());
         if (expected && target != null) bridge.getWebView().loadUrl(target);
         else Toast.makeText(activity, R.string.signin_resume_unexpected, Toast.LENGTH_LONG).show();
         return true;
@@ -114,10 +118,10 @@ public final class SignInFlow implements SignInBar.Actions {
         end();
         if (url == null) return;
         // Also reached from inside a navigation callback, where starting another navigation is unsafe.
-        bridge.getWebView().post(this::returnToServerPage);
+        bridge.getWebView().post(this::returnToApp);
         prefs()
             .edit()
-            .putString(KEY_HANDOFF_SERVER, server)
+            .putString(KEY_HANDOFF_SERVER, currentServer())
             .putLong(KEY_HANDOFF_UNTIL, System.currentTimeMillis() + HANDOFF_TTL_MS)
             .apply();
         try {
@@ -131,11 +135,27 @@ public final class SignInFlow implements SignInBar.Actions {
     @Override
     public void cancel() {
         end();
-        returnToServerPage();
+        returnToApp();
     }
 
     private boolean isActive() {
         return startUrl != null && SystemClock.elapsedRealtime() < activeUntil;
+    }
+
+    /** The app's own pages and the server's: a sign-in that reaches either has ended. */
+    private boolean isHome(String url) {
+        String server = connection.origin();
+        return SignInUrls.isSameOrigin(url, appOrigin) || (server != null && SignInUrls.isSameOrigin(url, server));
+    }
+
+    private boolean returnsHome(String url) {
+        String server = connection.origin();
+        return (server != null && SignInUrls.isSignInRequest(url, server)) || SignInUrls.isSignInRequest(url, appOrigin);
+    }
+
+    private String currentServer() {
+        String server = connection.origin();
+        return server == null ? "" : server;
     }
 
     private void show(String host) {
@@ -157,22 +177,22 @@ public final class SignInFlow implements SignInBar.Actions {
     }
 
     /** Back to the page the sign-in started from (login or account settings), keeping its session storage. */
-    private void returnToServerPage() {
+    private void returnToApp() {
         WebView web = bridge.getWebView();
         WebBackForwardList history = web.copyBackForwardList();
         for (int index = history.getCurrentIndex(); index >= 0; index--) {
-            if (SignInUrls.isSameOrigin(history.getItemAtIndex(index).getUrl(), server)) {
+            if (SignInUrls.isSameOrigin(history.getItemAtIndex(index).getUrl(), appOrigin)) {
                 if (index != history.getCurrentIndex()) web.goBackOrForward(index - history.getCurrentIndex());
                 return;
             }
         }
-        web.loadUrl(server);
+        web.loadUrl(appOrigin + "/");
     }
 
     private boolean takeHandoff() {
         SharedPreferences prefs = prefs();
         boolean pending =
-            server.equals(prefs.getString(KEY_HANDOFF_SERVER, null)) && System.currentTimeMillis() < prefs.getLong(KEY_HANDOFF_UNTIL, 0);
+            currentServer().equals(prefs.getString(KEY_HANDOFF_SERVER, null)) && System.currentTimeMillis() < prefs.getLong(KEY_HANDOFF_UNTIL, 0);
         prefs.edit().remove(KEY_HANDOFF_SERVER).remove(KEY_HANDOFF_UNTIL).apply();
         return pending;
     }

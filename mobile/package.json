@@ -6,6 +6,7 @@
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@12.23.0",
   "scripts": {
+    "build:web": "pnpm --dir ../client run build:app",
     "sync": "cap sync android",
     "open": "cap open android"
   },

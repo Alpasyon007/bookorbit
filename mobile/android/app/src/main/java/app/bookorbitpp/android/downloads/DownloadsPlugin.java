@@ -4,6 +4,7 @@ import android.net.Uri;
 import android.util.Base64;
 import android.webkit.URLUtil;
 import app.bookorbitpp.android.FileNames;
+import app.bookorbitpp.android.net.ServerConnection;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -117,7 +118,8 @@ public class DownloadsPlugin extends Plugin {
 
     @PluginMethod
     public void enqueue(PluginCall call) {
-        String url = call.getString("url");
+        // The page's own `/api` links point at the bundled app's origin; the system downloader needs the server.
+        String url = ServerConnection.get(getContext()).resolveAppUrl(call.getString("url"));
         String scheme = url == null ? null : Uri.parse(url).getScheme();
         if (scheme == null || !(scheme.toLowerCase(Locale.ROOT).equals("http") || scheme.toLowerCase(Locale.ROOT).equals("https"))) {
             call.reject("Only http and https URLs can be downloaded");

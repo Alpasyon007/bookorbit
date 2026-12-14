@@ -1,1 +1,3 @@
 node_modules/
+# Built from client/ by `pnpm build:web`
+www/

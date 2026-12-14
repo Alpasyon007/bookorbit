@@ -7,7 +7,8 @@ import android.webkit.DownloadListener;
 import android.webkit.URLUtil;
 import android.webkit.WebView;
 import app.bookorbitpp.android.FileNames;
-import app.bookorbitpp.android.signin.SignInUrls;
+import app.bookorbitpp.android.net.AppUrls;
+import app.bookorbitpp.android.net.ServerConnection;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -17,8 +18,9 @@ import org.json.JSONObject;
 
 /**
  * The WebView ignores downloads unless someone listens. http(s) files go to the system
- * DownloadManager with the session cookies; data: URLs are decoded here; a blob: URL can only be read
- * by the page that made it, so the web client's download helper is asked to send it over.
+ * DownloadManager with the session cookies, from the server: the app origin's {@code /api} exists
+ * only inside the WebView. data: URLs are decoded here; a blob: URL can only be read by the page that
+ * made it, so the web client's download helper is asked to send it over.
  */
 public final class WebDownloads implements DownloadListener {
 
@@ -27,14 +29,16 @@ public final class WebDownloads implements DownloadListener {
     private final Activity activity;
     private final WebView webView;
     private final StorageAccess storage;
-    private final String server;
+    private final ServerConnection connection;
+    private final String appOrigin;
     private final Executor io = Executors.newSingleThreadExecutor();
 
-    public WebDownloads(Activity activity, WebView webView, StorageAccess storage, String server) {
+    public WebDownloads(Activity activity, WebView webView, StorageAccess storage, ServerConnection connection, String appOrigin) {
         this.activity = activity;
         this.webView = webView;
         this.storage = storage;
-        this.server = server;
+        this.connection = connection;
+        this.appOrigin = appOrigin;
     }
 
     @Override
@@ -49,13 +53,19 @@ public final class WebDownloads implements DownloadListener {
     }
 
     private void enqueue(String url, String userAgent, String contentDisposition, String mimeType) {
+        String target = AppUrls.toServerUrl(url, appOrigin, connection.origin());
+        // Bundled files and API links without a server have nowhere to be downloaded from.
+        if (target == null || AppUrls.sameOrigin(target, appOrigin)) {
+            DownloadNotices.failed(activity);
+            return;
+        }
         String suggested = FileNames.fromContentDisposition(contentDisposition);
-        if (suggested == null) suggested = URLUtil.guessFileName(url, contentDisposition, mimeType);
+        if (suggested == null) suggested = URLUtil.guessFileName(target, contentDisposition, mimeType);
         String name = PublicDownloads.withExtension(FileNames.sanitize(suggested, DEFAULT_NAME), mimeType);
         storage.whenWritable(
             () -> {
                 try {
-                    PublicDownloads.enqueue(activity, url, name, mimeType, userAgent);
+                    PublicDownloads.enqueue(activity, target, name, mimeType, userAgent);
                     DownloadNotices.started(activity, name);
                 } catch (RuntimeException refused) {
                     DownloadNotices.failed(activity);
@@ -66,7 +76,7 @@ public final class WebDownloads implements DownloadListener {
     }
 
     private void handToPage(String url) {
-        if (server == null || !SignInUrls.isSameOrigin(webView.getUrl(), server)) {
+        if (!AppUrls.sameOrigin(webView.getUrl(), appOrigin)) {
             DownloadNotices.failed(activity);
             return;
         }

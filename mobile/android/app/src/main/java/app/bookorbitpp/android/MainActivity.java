@@ -1,11 +1,8 @@
 package app.bookorbitpp.android;
 
-import android.content.Context;
 import android.content.Intent;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
 import android.os.Bundle;
+import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.core.splashscreen.SplashScreen;
 import app.bookorbitpp.android.audio.AudioPlaybackPlugin;
@@ -13,41 +10,76 @@ import app.bookorbitpp.android.downloads.DownloadsPlugin;
 import app.bookorbitpp.android.downloads.StorageAccess;
 import app.bookorbitpp.android.downloads.WebDownloads;
 import app.bookorbitpp.android.files.SharedFilesPlugin;
+import app.bookorbitpp.android.net.ApiProxy;
+import app.bookorbitpp.android.net.AppGlobalsScript;
+import app.bookorbitpp.android.net.HttpPlugin;
+import app.bookorbitpp.android.net.ServerConnection;
+import app.bookorbitpp.android.net.StashStore;
+import app.bookorbitpp.android.net.WebViewCookieHandler;
+import app.bookorbitpp.android.offline.OfflineModule;
+import app.bookorbitpp.android.offline.OfflinePlugin;
 import app.bookorbitpp.android.share.SharePlugin;
 import app.bookorbitpp.android.signin.SignInFlow;
 import app.bookorbitpp.android.text.TextRecognitionPlugin;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.CapConfig;
 
+/** The bundled web client at the local origin; its {@code /api} calls are answered natively, from downloads or the server. */
 public class MainActivity extends BridgeActivity implements StorageAccess.Host {
-
-    /** The server's service worker answers this from its cached app shell, so it opens without a connection. */
-    private static final String OFFLINE_START_PATH = "/downloads?bookorbit-offline=1";
 
     // Registers an activity result launcher, which has to happen before the activity starts.
     private final StorageAccess storage = new StorageAccess(this);
+    private final Runnable serverChanged = () -> runOnUiThread(this::refreshGlobals);
+    private ServerConnection connection;
+    private String appOrigin;
+    private AppGlobalsScript globals;
     private SignInFlow signIn;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
+        OfflineModule.install(this);
+        connection = ServerConnection.get(this);
+        config = CapConfig.loadDefault(this);
+        appOrigin = config.getAndroidScheme() + "://" + config.getHostname();
+        connection.setAppOrigin(appOrigin);
         registerPlugin(ServerConfigPlugin.class);
+        registerPlugin(HttpPlugin.class);
+        registerPlugin(OfflinePlugin.class);
         registerPlugin(AudioPlaybackPlugin.class);
         registerPlugin(TextRecognitionPlugin.class);
         registerPlugin(SharePlugin.class);
         registerPlugin(DownloadsPlugin.class);
         registerPlugin(SharedFilesPlugin.class);
-        // Without a saved server the bundled connect screen loads instead.
-        String server = ServerStore.current(this);
-        if (server != null) config = ServerStore.configFor(this, server, isOffline() ? OFFLINE_START_PATH : null);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // No WebView on this device: Capacitor shows its own notice and there is nothing to wire up.
         if (bridge == null) return;
-        bridge.getWebView().setDownloadListener(new WebDownloads(this, bridge.getWebView(), storage, server));
-        if (server == null) return;
-        signIn = new SignInFlow(this, bridge, server);
-        bridge.setWebViewClient(new ShellWebViewClient(bridge, signIn));
+        // Capacitor's cookie plugin installed its own handler while the bridge loaded.
+        WebViewCookieHandler.install();
+        WebView webView = bridge.getWebView();
+        connection.setUserAgent(webView.getSettings().getUserAgentString());
+        webView.setDownloadListener(new WebDownloads(this, webView, storage, connection, appOrigin));
+        signIn = new SignInFlow(this, bridge, connection, appOrigin);
+        ApiProxy proxy = new ApiProxy(connection, StashStore.shared(getCacheDir()));
+        bridge.setWebViewClient(new ShellWebViewClient(bridge, signIn, proxy, connection, globals, appOrigin));
+        connection.addServerChangeListener(serverChanged);
         if (signIn.handleIntent(getIntent())) setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
+    }
+
+    /** The bridge loads the app as soon as it exists, so the global goes in first. */
+    @Override
+    protected void load() {
+        WebView webView = findViewById(com.getcapacitor.android.R.id.webview);
+        globals = new AppGlobalsScript(webView, connection, appOrigin, ServerConnection.appVersion(this));
+        globals.install();
+        super.load();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (connection != null) connection.probeSoon();
     }
 
     @Override
@@ -56,16 +88,18 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host {
         if (signIn != null) signIn.handleIntent(intent);
     }
 
-    private boolean isOffline() {
-        ConnectivityManager connectivity = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-        Network network = connectivity == null ? null : connectivity.getActiveNetwork();
-        NetworkCapabilities capabilities = network == null ? null : connectivity.getNetworkCapabilities(network);
-        // INTERNET, not VALIDATED: a server on a LAN without internet access is still reachable.
-        return capabilities == null || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+    @Override
+    public void onDestroy() {
+        if (connection != null) connection.removeServerChangeListener(serverChanged);
+        super.onDestroy();
     }
 
     @Override
     public StorageAccess storageAccess() {
         return storage;
+    }
+
+    private void refreshGlobals() {
+        if (globals != null && !isDestroyed()) globals.install();
     }
 }

@@ -2,50 +2,51 @@ package app.bookorbitpp.android;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import com.getcapacitor.CapConfig;
+import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
-/** The server the shell opens, chosen on the connect screen, plus a short list of recent ones. */
-final class ServerStore {
+/** The chosen server, a short list of recent ones, and the instance id each address answered with. */
+public final class ServerStore {
 
     private static final String PREFS = "bookorbitpp.server";
     private static final String KEY_CURRENT = "current";
     private static final String KEY_RECENT = "recent";
+    private static final String KEY_INSTANCE_IDS = "instanceIds";
     private static final int MAX_RECENT = 5;
 
     private ServerStore() {}
 
-    static String current(Context context) {
+    @Nullable
+    public static String current(Context context) {
         return prefs(context).getString(KEY_CURRENT, null);
     }
 
-    static List<String> recent(Context context) {
+    public static List<String> recent(Context context) {
         List<String> servers = new ArrayList<>();
         try {
             JSONArray stored = new JSONArray(prefs(context).getString(KEY_RECENT, "[]"));
             for (int i = 0; i < stored.length(); i++) servers.add(stored.getString(i));
         } catch (JSONException ignored) {
-            // A damaged list only loses the shortcuts; the connect screen still works.
+            // A damaged list only loses the shortcuts.
         }
         return servers;
     }
 
-    static void select(Context context, String url) {
+    public static synchronized void select(Context context, String url, @Nullable String instanceId) {
         List<String> servers = recent(context);
         servers.remove(url);
         servers.add(0, url);
         while (servers.size() > MAX_RECENT) servers.remove(servers.size() - 1);
-        prefs(context).edit().putString(KEY_CURRENT, url).putString(KEY_RECENT, new JSONArray(servers).toString()).commit();
+        SharedPreferences.Editor editor = prefs(context).edit().putString(KEY_CURRENT, url).putString(KEY_RECENT, new JSONArray(servers).toString());
+        if (instanceId != null) editor.putString(KEY_INSTANCE_IDS, withInstanceId(context, url, instanceId));
+        editor.commit();
     }
 
-    static void clearCurrent(Context context) {
-        prefs(context).edit().remove(KEY_CURRENT).commit();
-    }
-
-    static void forget(Context context, String url) {
+    public static synchronized void forget(Context context, String url) {
         List<String> servers = recent(context);
         servers.remove(url);
         SharedPreferences.Editor editor = prefs(context).edit().putString(KEY_RECENT, new JSONArray(servers).toString());
@@ -53,19 +54,33 @@ final class ServerStore {
         editor.commit();
     }
 
-    /** Opens the server's own web client, so sign-in and cookies stay same-origin and plugins stay available. */
-    static CapConfig configFor(Context context, String url) {
-        return configFor(context, url, null);
+    @Nullable
+    public static String instanceId(Context context, @Nullable String url) {
+        if (url == null) return null;
+        String id = instanceIds(context).optString(url, "");
+        return id.isEmpty() ? null : id;
     }
 
-    /** {@code startPath} opens a page other than the root, such as the offline Downloads page. */
-    static CapConfig configFor(Context context, String url, String startPath) {
-        return new CapConfig.Builder(context)
-            .setServerUrl(url)
-            .setStartPath(startPath)
-            .setErrorPath("offline.html")
-            .setAppendedUserAgentString("BookOrbitPP-Android")
-            .create();
+    public static synchronized void setInstanceId(Context context, String url, String instanceId) {
+        prefs(context).edit().putString(KEY_INSTANCE_IDS, withInstanceId(context, url, instanceId)).commit();
+    }
+
+    private static String withInstanceId(Context context, String url, String instanceId) {
+        JSONObject ids = instanceIds(context);
+        try {
+            ids.put(url, instanceId);
+        } catch (JSONException ignored) {
+            // A null key is the only failure, and url is never null here.
+        }
+        return ids.toString();
+    }
+
+    private static JSONObject instanceIds(Context context) {
+        try {
+            return new JSONObject(prefs(context).getString(KEY_INSTANCE_IDS, "{}"));
+        } catch (JSONException damaged) {
+            return new JSONObject();
+        }
     }
 
     private static SharedPreferences prefs(Context context) {
