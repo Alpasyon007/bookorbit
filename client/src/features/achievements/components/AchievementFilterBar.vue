@@ -59,5 +59,8 @@ function pillClass(filter: FilterState): string {
         </div>
       </div>
     </template>
+    <template v-if="$slots.actions" #actions>
+      <slot name="actions" />
+    </template>
   </PageTitleRow>
 </template>

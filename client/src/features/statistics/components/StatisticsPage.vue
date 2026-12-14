@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { BarChart3, Check, ChevronDown, GripVertical, Settings2 } from '@lucide/vue'
+import { BarChart3, CalendarDays, Check, ChevronDown, GripVertical, Settings2 } from '@lucide/vue'
 import { VueDraggable } from 'vue-draggable-plus'
 
 import type { ChartConfigEntry, StatisticsChartId } from '@bookorbit/types'
@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { STATISTICS_CHART_META } from '../statistics-chart-meta'
+import { ACTIVITY_ROUTE_NAME } from '../routes'
 import { useStatisticsConfig } from '../composables/useStatisticsConfig'
 import StatisticsGrid from './StatisticsGrid.vue'
 import StatisticsSummaryCard from './StatisticsSummaryCard.vue'
@@ -38,6 +39,7 @@ const route = useRoute()
 const router = useRouter()
 const { libraries, fetchLibraries } = useLibraries()
 const configOpen = ref(false)
+const activityLink = computed(() => (router.hasRoute(ACTIVITY_ROUTE_NAME) ? { name: ACTIVITY_ROUTE_NAME } : null))
 
 type StatisticsTab = 'library' | 'user'
 
@@ -210,6 +212,15 @@ function setTab(tab: StatisticsTab) {
               </button>
             </PopoverContent>
           </Popover>
+
+          <RouterLink
+            v-if="activityLink"
+            :to="activityLink"
+            class="bg-muted text-foreground hover:bg-muted/70 flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors"
+          >
+            <CalendarDays class="size-3.5" />
+            {{ t('bookorbitpp.activity.openActivity') }}
+          </RouterLink>
 
           <button
             class="bg-muted text-foreground hover:bg-muted/70 flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors"

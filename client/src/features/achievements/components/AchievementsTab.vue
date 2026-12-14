@@ -12,6 +12,7 @@ import { hintKeyOf } from '../lib/achievement-hints'
 import AchievementDetailSheet from './AchievementDetailSheet.vue'
 import AchievementFilterBar from './AchievementFilterBar.vue'
 import AchievementRecordBook from './AchievementRecordBook.vue'
+import AchievementResetButton from './AchievementResetButton.vue'
 import AchievementShelf from './AchievementShelf.vue'
 import AchievementShowcase from './AchievementShowcase.vue'
 
@@ -83,7 +84,11 @@ function handleClose(): void {
       :total-available="totalAvailable"
       :counts="counts"
       @change="handleFilterChange"
-    />
+    >
+      <template #actions>
+        <AchievementResetButton @reset="handleRetry" />
+      </template>
+    </AchievementFilterBar>
 
     <div v-if="loading" class="flex items-center justify-center py-16" role="status" :aria-label="t('achievements.loading')">
       <Loader2 class="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
