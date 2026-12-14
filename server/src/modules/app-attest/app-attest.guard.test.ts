@@ -195,4 +195,31 @@ describe('AppAttestGuard', () => {
     expect(() => guard.canActivate(contextFor(keyUser))).toThrow('API keys cannot use this route');
     expect(verifyRequest).not.toHaveBeenCalled();
   });
+
+  describe('with the fork switch opening attested routes to sessions', () => {
+    const opened = (verifyRequest = vi.fn()) => ({
+      guard: new AppAttestGuard({ verifyRequest, opensToSessions: () => true } as never),
+      verifyRequest,
+    });
+
+    it('accepts a signed-in session without an assertion', () => {
+      const { guard, verifyRequest } = opened();
+      expect(guard.canActivate(contextFor({ id: 7 }))).toBe(true);
+      expect(verifyRequest).not.toHaveBeenCalled();
+    });
+
+    it('still verifies a request that carries an assertion', () => {
+      const { guard, verifyRequest } = opened();
+      const context = {
+        switchToHttp: () => ({ getRequest: () => ({ user: { id: 7 }, method: 'GET', url: '/probe', headers: { [APP_ATTEST_HEADERS.keyId]: 'k' } }) }),
+      } as unknown as ExecutionContext;
+      expect(guard.canActivate(context)).toBe(true);
+      expect(verifyRequest).toHaveBeenCalledOnce();
+    });
+
+    it('still refuses an API key', () => {
+      const { guard } = opened();
+      expect(() => guard.canActivate(contextFor({ id: 7, credential: { kind: 'api_key', keyId: 3 } }))).toThrow('API keys cannot use this route');
+    });
+  });
 });

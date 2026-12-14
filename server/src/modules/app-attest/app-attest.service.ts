@@ -73,6 +73,10 @@ export class AppAttestService {
     return this.policy.acceptUnsigned === true;
   }
 
+  opensToSessions(): boolean {
+    return this.policy.openToSessions === true;
+  }
+
   issueChallenge(user: RequestUser): { challenge: string; expiresAt: string } {
     const challenge = randomBytes(32).toString('base64url');
     const expiresAt = this.store.addChallenge(challenge, user.id);

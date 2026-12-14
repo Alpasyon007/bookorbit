@@ -50,6 +50,11 @@ export interface AppAttestPolicy {
    * production server.
    */
   acceptUnsigned?: boolean;
+  /**
+   * Fork switch: every attested route also accepts a signed-in session that sends no assertion, so
+   * the web client and the fork's own app can use them. API keys stay refused.
+   */
+  openToSessions?: boolean;
 }
 
 export function appAttestPolicy(nodeEnv: string): AppAttestPolicy {
