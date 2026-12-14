@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- BookOrbit++ brand: deep violet night, cream pages, amber orbit. -->
+    <color name="brand_night">#2B1B4F</color>
+    <color name="brand_page">#FFF4DC</color>
+    <color name="brand_orbit">#FFB547</color>
+    <color name="signin_bar_background">#2B1B4F</color>
+    <color name="signin_bar_text">#FFFFFF</color>
+    <color name="signin_bar_action">#FFB547</color>
+</resources>

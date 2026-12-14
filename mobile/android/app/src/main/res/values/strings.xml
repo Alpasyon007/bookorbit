@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BookOrbit++</string>
+    <string name="title_activity_main">BookOrbit++</string>
+    <string name="package_name">app.bookorbitpp.android</string>
+    <string name="custom_url_scheme">app.bookorbitpp.android</string>
+    <string name="share_target_label">Upload to BookOrbit++</string>
+
+    <!-- Sign-in with an identity provider inside the app. -->
+    <string name="signin_bar_host">Signing in at %1$s</string>
+    <string name="signin_bar_browser">Use browser</string>
+    <string name="signin_bar_cancel">Cancel sign-in</string>
+    <string name="signin_continue_in_browser">Complete the sign-in on the browser page, then tap Continue in BookOrbit++.</string>
+    <string name="signin_no_browser">No browser is installed to finish this sign-in.</string>
+    <string name="signin_resume_unexpected">This sign-in link has expired. Start the sign-in again from the app.</string>
+
+    <!-- Downloads. -->
+    <string name="download_started">Downloading %1$s</string>
+    <string name="download_saved">Saved %1$s to Downloads</string>
+    <string name="download_saved_detail">Saved to Downloads. Tap to open.</string>
+    <string name="download_failed">The download could not be saved.</string>
+    <string name="download_channel">Downloads</string>
+</resources>

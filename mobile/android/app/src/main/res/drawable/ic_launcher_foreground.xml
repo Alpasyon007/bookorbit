@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BookOrbit++ mark: an open book circled by an orbit, with "++" above. Kept inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Orbit, back half: passes behind the book. -->
+    <group android:rotation="-18" android:pivotX="54" android:pivotY="58">
+        <path
+            android:pathData="M25,58 A29,10.5 0 0,1 83,58"
+            android:strokeColor="@color/brand_orbit"
+            android:strokeAlpha="0.55"
+            android:strokeWidth="3"
+            android:strokeLineCap="round" />
+    </group>
+    <path
+        android:fillColor="@color/brand_page"
+        android:pathData="M53,46 C47,41.5 38,40.5 31,42 L31,70 C38,68.6 47,69.6 53,74 Z" />
+    <path
+        android:fillColor="@color/brand_page"
+        android:pathData="M55,46 C61,41.5 70,40.5 77,42 L77,70 C70,68.6 61,69.6 55,74 Z" />
+    <path
+        android:pathData="M35,50.5 C39.5,49.6 44.5,50 49.5,52.5 M35,56.5 C39.5,55.6 44.5,56 49.5,58.5 M35,62.5 C39.5,61.6 44.5,62 49.5,64.5 M73,50.5 C68.5,49.6 63.5,50 58.5,52.5 M73,56.5 C68.5,55.6 63.5,56 58.5,58.5 M73,62.5 C68.5,61.6 63.5,62 58.5,64.5"
+        android:strokeColor="@color/brand_night"
+        android:strokeAlpha="0.35"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round" />
+    <!-- Orbit, front half, and the moon riding it. -->
+    <group android:rotation="-18" android:pivotX="54" android:pivotY="58">
+        <path
+            android:pathData="M83,58 A29,10.5 0 0,1 25,58"
+            android:strokeColor="@color/brand_orbit"
+            android:strokeWidth="3"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="@color/brand_orbit"
+            android:pathData="M71.2,65.4 a3.3,3.3 0 1,0 6.6,0 a3.3,3.3 0 1,0 -6.6,0" />
+    </group>
+    <path
+        android:fillColor="@color/brand_orbit"
+        android:pathData="M45.7,25.5 h2.6 v3.2 h3.2 v2.6 h-3.2 v3.2 h-2.6 v-3.2 h-3.2 v-2.6 h3.2 z M59.7,25.5 h2.6 v3.2 h3.2 v2.6 h-3.2 v3.2 h-2.6 v-3.2 h-3.2 v-2.6 h3.2 z" />
+</vector>
