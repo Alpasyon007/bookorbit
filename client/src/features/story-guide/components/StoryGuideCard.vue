@@ -32,6 +32,7 @@ import {
 import { formatPercent } from '@/i18n/formatters'
 import { useStoryGuideImport } from '../composables/useStoryGuideImport'
 import { useStoryGuideStatus } from '../composables/useStoryGuideStatus'
+import StoryGuideOpenFromBook from '../reader/components/StoryGuideOpenFromBook.vue'
 import { storyGuideConfirmation, type StoryGuideConfirmation, type StoryGuideConfirmationChoice } from '../lib/story-guide-confirmation'
 import {
   storyGuideActionLabel,
@@ -246,6 +247,7 @@ function handleCloseConfirmation() {
           <StoryGuideOrigin v-if="builtFrom" class="block" :from="builtFrom" />
           <p v-if="importedLine" data-testid="story-guide-imported">{{ importedLine }}</p>
         </div>
+        <StoryGuideOpenFromBook v-if="status?.guide && fileId !== null" :book-id="bookId" :file-id="fileId" />
       </div>
       <DropdownMenu v-if="presentation.menu.length > 0 || builtModels.length > 0">
         <DropdownMenuTrigger as-child>

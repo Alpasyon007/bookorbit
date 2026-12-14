@@ -1,4 +1,5 @@
 import type { RefreshResponse } from '@bookorbit/types'
+import { noteAppRouteRefusal } from '@/features/native/app-route-notice'
 import { i18n } from '@/i18n'
 
 /**
@@ -203,6 +204,7 @@ export async function api(input: RequestInfo | URL, init?: RequestInit & { _isRe
   const { _isRetry: _, ...rest } = init ?? {}
   if (!isRetry) await ensureFreshToken()
   const res = await rawFetch(input, rest)
+  noteAppRouteRefusal(res)
 
   if (res.status !== 401) return res
   _sawAuthFailure = true
