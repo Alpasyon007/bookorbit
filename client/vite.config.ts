@@ -12,11 +12,16 @@ const apiAgent = new Agent({ keepAlive: true })
 /** Lets a second dev client point at a throwaway API instance, so restart testing leaves the main stack alone. */
 const apiTarget = process.env.BOOKORBIT_API_TARGET ?? 'http://localhost:6262'
 const offlineShellUrl = '__bookorbit_offline_shell'
+/** Cache Storage as the service worker sees it: the offline route handlers below run there, not in Node. */
+declare const caches: {
+  match(request: string, options?: { cacheName?: string; ignoreSearch?: boolean; ignoreVary?: boolean }): Promise<Response | undefined>
+}
 const localeCatalogModule = /[\\/]src[\\/]locales[\\/]([A-Za-z-]+)\.json(?:\?.*)?$/
 
 // https://vite.dev/config/
 export default defineConfig({
   define: {
+    __FORK_BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
     __INTLIFY_PROD_DEVTOOLS__: false,
     __VUE_I18N_FULL_INSTALL__: true,
     __VUE_I18N_LEGACY_API__: false,
@@ -104,7 +109,83 @@ export default defineConfig({
           }),
         ],
         navigateFallback: null,
+        // The offline routes come first: Workbox uses the first route that matches. Handlers are
+        // copied into the service worker as source text, so they repeat the cache name rather than
+        // import it (src/features/offline/lib/offline-urls.ts).
         runtimeCaching: [
+          {
+            // The Android shell's offline page opens `/downloads?bookorbit-offline=1`. The cached shell
+            // answers first, so the Downloads page opens even while the server sends an error page.
+            urlPattern: ({ request, url }) => request.mode === 'navigate' && url.searchParams.has('bookorbit-offline'),
+            handler: async ({ request }) => (await caches.match('/__bookorbit_offline_shell', { ignoreSearch: true })) ?? fetch(request),
+          },
+          {
+            // Downloaded files, comic pages and audiobook tracks, served from the device even online.
+            // Built by hand, not CacheFirst: that strategy tees every network response it does not
+            // store, which would hold whole streamed audiobooks in memory.
+            urlPattern:
+              /\/api\/v1\/(?:books\/files\/\d+\/serve|(?:cbz|djvu)\/files\/\d+\/pages\/\d+|audiobooks\/\d+\/assets\/[^/?#]+\/content)(?:\?[^#]*)?$/,
+            handler: async ({ request }) => {
+              const cached = await caches.match(request.url, { cacheName: 'bookorbit-offline-v1', ignoreVary: true })
+              if (!cached) return fetch(request)
+              const range = /^bytes=(\d*)-(\d*)$/.exec((request.headers.get('Range') ?? '').trim())
+              if (!range || (range[1] === '' && range[2] === '')) return cached
+              const blob = await cached.blob()
+              const size = blob.size
+              const start = range[1] === '' ? Math.max(0, size - Number(range[2])) : Number(range[1])
+              const end = range[1] === '' || range[2] === '' ? size - 1 : Math.min(Number(range[2]), size - 1)
+              if (start >= size || start > end) {
+                return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } })
+              }
+              return new Response(blob.slice(start, end + 1), {
+                status: 206,
+                headers: {
+                  'Content-Type': cached.headers.get('Content-Type') ?? 'application/octet-stream',
+                  'Content-Range': `bytes ${start}-${end}/${size}`,
+                  'Content-Length': String(end - start + 1),
+                  'Accept-Ranges': 'bytes',
+                },
+              })
+            },
+          },
+          {
+            // What the readers ask for before a downloaded book opens: the network when it answers,
+            // the copy saved with the download when it cannot.
+            urlPattern:
+              /\/api\/v1\/(?:books\/\d+|epub\/\d+\/(?:info|media-overlay)|(?:cbz|djvu)\/files\/\d+\/pages|audiobooks\/\d+\/(?:manifest|playback-state|bookmarks))(?:\?[^#]*)?$/,
+            handler: async ({ request }) => {
+              const saved = () => caches.match(request.url, { cacheName: 'bookorbit-offline-v1', ignoreVary: true })
+              try {
+                const response = await fetch(request)
+                if (response.status < 500) return response
+                return (await saved()) ?? response
+              } catch (error) {
+                const cached = await saved()
+                if (cached) return cached
+                throw error
+              }
+            },
+          },
+          {
+            // Not precached (stale copies broke Firefox, #575), but kept from the network for offline EPUBs.
+            urlPattern: /\/assets\/foliate\/[\w/-]+\.js$/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'foliate-assets',
+              expiration: { maxEntries: 40 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // The PDF engine, fetched on first use; content-hashed, so a cached copy is never stale.
+            urlPattern: /\/assets\/[^/]+\.wasm$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'reader-wasm',
+              expiration: { maxEntries: 4 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             // Page loads must hit the network first: an edge auth proxy (e.g. Cloudflare Access) needs to
             // see every navigation to redirect an expired session to its login page. Serving the precached
