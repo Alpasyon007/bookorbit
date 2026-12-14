@@ -20,4 +20,17 @@
     <string name="download_saved_detail">Saved to Downloads. Tap to open.</string>
     <string name="download_failed">The download could not be saved.</string>
     <string name="download_channel">Downloads</string>
+    <string name="offline_channel">Offline downloads</string>
+    <string name="offline_cancel_all">Cancel all</string>
+    <string name="offline_preparing">Preparing downloads</string>
+    <plurals name="offline_downloading_books">
+        <item quantity="one">Downloading %d book</item>
+        <item quantity="other">Downloading %d books</item>
+    </plurals>
+    <string name="offline_waiting">Waiting for the server</string>
+    <string name="offline_bytes_progress">%1$s of %2$s</string>
+    <plurals name="offline_files_progress">
+        <item quantity="one">%1$d of %2$d file</item>
+        <item quantity="other">%1$d of %2$d files</item>
+    </plurals>
 </resources>

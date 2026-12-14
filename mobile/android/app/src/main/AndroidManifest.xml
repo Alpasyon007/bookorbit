@@ -13,6 +13,7 @@
     <!-- Audiobook playback in the background: media foreground service, its notification, and CPU/Wi-Fi locks while playing. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Downloads into the public Downloads folder; Android 10+ uses MediaStore and DownloadManager, which need no permission. -->
@@ -127,6 +128,12 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Book and audio downloads into app storage: keeps transfers running in the background. -->
+        <service
+            android:name=".offline.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Learns which app the share sheet handed an image to. -->
         <receiver
