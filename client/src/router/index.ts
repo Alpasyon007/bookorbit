@@ -19,6 +19,7 @@ import { i18n } from '@/i18n'
 import { cameraScanRoutes } from '@/features/camera-scan/routes'
 import { notebookRoutes } from '@/features/notebook/routes'
 import { offlineRoutes } from '@/features/offline/routes'
+import { appShellRoutes } from '@/features/app-shell/routes'
 import { activityRoutes } from '@/features/statistics/routes'
 import { yearReviewRoutes } from '@/features/year-review/routes'
 import { registerAuthGuard } from './guards/auth.guard'
@@ -154,7 +155,7 @@ export const routes: RouteRecordRaw[] = [
         path: '',
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
-        meta: { titleRow: true, title: () => t('titles.dashboard') },
+        meta: { titleRow: true, offlineFallback: 'home', title: () => t('titles.dashboard') },
       },
       {
         path: '/settings',
@@ -660,11 +661,12 @@ export const routes: RouteRecordRaw[] = [
       ...activityRoutes,
       ...cameraScanRoutes,
       ...offlineRoutes,
+      ...appShellRoutes,
       {
         path: '/libraries',
         name: 'libraries',
         component: () => import('@/features/library/views/LibrariesView.vue'),
-        meta: { titleRow: true, title: () => t('titles.libraries') },
+        meta: { titleRow: true, offlineFallback: 'library', title: () => t('titles.libraries') },
       },
       {
         path: '/smart-scopes',
@@ -682,7 +684,7 @@ export const routes: RouteRecordRaw[] = [
         path: '/library/:id',
         name: 'library',
         component: () => import('@/views/HomeView.vue'),
-        meta: { titleRow: true, title: (to) => fallbackById('titles.library', numericParam(to, 'id')) },
+        meta: { titleRow: true, offlineFallback: 'library', title: (to) => fallbackById('titles.library', numericParam(to, 'id')) },
       },
       {
         path: '/smart-scope/:id',
@@ -836,6 +838,7 @@ export const routes: RouteRecordRaw[] = [
         name: 'book-detail',
         component: () => import('@/views/BookDetailView.vue'),
         meta: {
+          offlineCapable: true,
           title: (to) => fallbackById('titles.book', numericParam(to, 'bookId')),
         },
         beforeEnter: (to) => {

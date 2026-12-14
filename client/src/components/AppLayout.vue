@@ -8,6 +8,13 @@ import CommandPalette from '@/features/command-palette/components/CommandPalette
 import AchievementCelebrationHost from '@/features/achievements/components/AchievementCelebrationHost.vue'
 import NativeSharedFilesDialog from '@/features/native/NativeSharedFilesDialog.vue'
 import BookMetadataFetchWidget from '@/features/book-metadata-fetch/components/BookMetadataFetchWidget.vue'
+import AppTabBar from '@/features/app-shell/components/AppTabBar.vue'
+import { useAppShell } from '@/features/app-shell/composables/useAppShell'
+import { startAppShellSync } from '@/features/app-shell/composables/useAppShellNav'
+import '@/features/app-shell/app-shell.css'
+import OfflineBanner from '@/features/offline/components/OfflineBanner.vue'
+import OfflinePageGate from '@/features/offline/components/OfflinePageGate.vue'
+import { useOfflineMode } from '@/features/offline/composables/useOfflineMode'
 import { useAppStyleScope } from '@/composables/useAppStyleScope'
 import { useShellGlowAnchor } from '@/composables/useShellGlowAnchor'
 import { useShellServices } from '@/composables/useShellServices'
@@ -15,13 +22,23 @@ import { useCustomPatchSettings } from '@/features/custom-patches/composables/us
 import { useThemeStore } from '@/stores/theme'
 
 const route = useRoute()
+const offlineMode = useOfflineMode()
+// In the app, a page that needs the server gives way to its offline stand-in instead of failing.
+const pageOffline = computed(() => offlineMode.isApp && offlineMode.offline.value && !offlineMode.routeWorksOffline(route))
 const themeStore = useThemeStore()
 useAppStyleScope()
 useShellServices()
 useCustomPatchSettings()
 
+/** The Android app swaps the sidebar for bottom tabs; it stays one or the other for the page's life. */
+const { active: appShell } = useAppShell()
+// The sidebar normally keeps its lists and badges in sync; with no sidebar the shell does it.
+if (appShell) startAppShellSync()
+
 const shellGlow = ref<HTMLElement | null>(null)
 useShellGlowAnchor(shellGlow)
+
+const scrollArea = ref<HTMLElement | null>(null)
 
 const BOOK_ROUTE_NAMES = new Set(['book-detail'])
 
@@ -57,35 +74,50 @@ const viewKey = computed(() => {
   if (name.startsWith('tools-')) return 'tools'
   return route.path
 })
+
+const shellRoot = appShell ? 'div' : SidebarProvider
+const shellRootClass = appShell ? 'app-shell flex h-dvh flex-col overflow-hidden' : 'app-shell min-h-svh'
+const insetClass = appShell
+  ? 'app-shell-inset relative flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent pt-(--app-safe-top) ps-(--app-safe-left) pe-(--app-safe-right)'
+  : 'app-shell-inset flex flex-col h-svh overflow-hidden relative bg-transparent pb-(--shell-gap)'
+const scrollClass = appShell
+  ? 'app-shell-scroll ps-(--shell-content-gutter) pe-(--shell-gap) pt-(--shell-gap) pb-(--shell-gap) flex-1 overflow-y-auto overflow-x-hidden relative bg-transparent'
+  : 'app-shell-scroll ps-(--shell-content-gutter) pe-(--shell-gap) pt-(--shell-gap) flex-1 overflow-y-auto overflow-x-hidden relative scroll-smooth bg-transparent'
+const pageTransition = appShell ? 'app-page' : 'page'
+
+function handleTabReselect() {
+  scrollArea.value?.scrollTo({ top: 0, behavior: 'smooth' })
+}
 </script>
 
 <template>
-  <SidebarProvider class="app-shell min-h-svh" :class="themeStore.appliedBackgroundClass">
-    <AppSidebar />
-    <SidebarInset class="app-shell-inset flex flex-col h-svh overflow-hidden relative bg-transparent pb-(--shell-gap)">
+  <component :is="shellRoot" :class="[shellRootClass, themeStore.appliedBackgroundClass]">
+    <AppSidebar v-if="!appShell" />
+    <SidebarInset :class="insetClass">
       <div ref="shellGlow" aria-hidden="true" class="shell-glow" />
       <!-- No global header: the sidebar holds the shell controls. Phones get a slim bar only on
            pages that do not open with their own title row. -->
       <MobileShellBar />
+      <OfflineBanner />
 
       <!-- Independent View Area: every page scrolls here, without a document-level scrollbar. -->
-      <div
-        class="app-shell-scroll ps-(--shell-content-gutter) pe-(--shell-gap) pt-(--shell-gap) flex-1 overflow-y-auto overflow-x-hidden relative scroll-smooth bg-transparent"
-      >
+      <div ref="scrollArea" :class="scrollClass">
         <router-view v-slot="{ Component }">
-          <Transition name="page" mode="out-in">
+          <Transition :name="pageTransition" mode="out-in">
             <KeepAlive :include="GRID_VIEW_NAMES" :max="10">
-              <component :is="Component" :key="viewKey" />
+              <OfflinePageGate v-if="pageOffline" :key="`offline:${viewKey}`" />
+              <component :is="Component" v-else :key="viewKey" />
             </KeepAlive>
           </Transition>
         </router-view>
       </div>
     </SidebarInset>
+    <AppTabBar v-if="appShell" @reselect="handleTabReselect" />
     <BookMetadataFetchWidget :hide-book-card="route.name === 'settings-metadata-auto-fetch'" />
     <CommandPalette />
     <AchievementCelebrationHost />
     <NativeSharedFilesDialog />
-  </SidebarProvider>
+  </component>
 </template>
 
 <style scoped>

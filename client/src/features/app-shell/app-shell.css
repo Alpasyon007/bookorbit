@@ -1,0 +1,56 @@
+/* BookOrbit++ app shell. Everything here is scoped to html[data-app-shell], which only the bundled
+   Android app sets, so the browser layouts are untouched. */
+
+/* Capacitor's SystemBars plugin publishes --safe-area-inset-* when it handles insets in CSS; env() covers
+   WebViews that report them natively. With the plugin's default native handling both stay 0. */
+html[data-app-shell] {
+  --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --app-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --app-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --app-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --app-tabbar-height: 0px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-app-shell][data-app-tabbar] {
+  --app-tabbar-height: calc(3.5rem + 1px + var(--app-safe-bottom));
+}
+
+/* The shell itself never rubber-bands or pulls to refresh; the page list still stretches at its own edges. */
+html[data-app-shell],
+html[data-app-shell] body {
+  overscroll-behavior: none;
+}
+
+html[data-app-shell] .app-shell-scroll {
+  overscroll-behavior-y: contain;
+}
+
+/* Bars and menus are controls, not text: no selection, no long-press callout. */
+html[data-app-shell] .app-chrome {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Floating players sit at `bottom: 1rem` and the like; a bottom margin lifts a fixed box by that much,
+   so they clear the tab bar without knowing it exists. */
+html[data-app-shell] .app-tabbar-clear,
+html[data-app-shell] .tts-mini-player {
+  margin-bottom: var(--app-tabbar-height);
+}
+
+/* Tab switches swap pages at once and fade the new one in, with no blank frame between them. */
+.app-page-enter-active {
+  transition: opacity 140ms ease-out;
+}
+
+.app-page-enter-from {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-page-enter-active {
+    transition: none;
+  }
+}
