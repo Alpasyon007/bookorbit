@@ -1,3 +1,7 @@
+import { api } from '@/lib/api'
+import type { NativeOfflinePlugin } from '@/features/native/offline-plugin'
+import { nativeOfflineStore } from './offline-native'
+import { downloadIdsHolding } from './offline-records'
 import { OFFLINE_CACHE } from './offline-urls'
 
 /** The bytes of downloaded books, keyed by the URL the reader requests them from. */
@@ -9,9 +13,13 @@ export interface OfflineCacheStore {
 
 export type OfflineSupport = 'ok' | 'insecure' | 'unsupported'
 
-/** Cache Storage, IndexedDB and service workers all need a secure origin; a plain `http://` LAN address has none. */
+/**
+ * Cache Storage, IndexedDB and service workers all need a secure origin; a plain `http://` LAN address
+ * has none. The Android app keeps downloads in its own storage, so any server address works there.
+ */
 export function offlineSupport(): OfflineSupport {
   if (typeof window === 'undefined') return 'unsupported'
+  if (nativeOfflineStore()) return 'ok'
   if (window.isSecureContext === false) return 'insecure'
   if (typeof caches === 'undefined' || typeof indexedDB === 'undefined') return 'unsupported'
   return 'ok'
@@ -43,10 +51,33 @@ export function createMemoryCache(): OfflineCacheStore & { keys(): string[] } {
   }
 }
 
+/**
+ * The app's stored files, reached through the same `/api` URLs: its proxy answers a stored URL from
+ * disk. A JSON snapshot is linked to the downloads that hold its URL; files are only removed with
+ * their download.
+ */
+export function createNativeProxyStore(plugin: NativeOfflinePlugin): OfflineCacheStore {
+  return {
+    match: async (url) => {
+      if (!(await plugin.has({ url })).stored) return undefined
+      const response = await api(url)
+      return response.ok ? response : undefined
+    },
+    put: async (url, response) => {
+      const body = await response.text()
+      const ids = await downloadIdsHolding(url)
+      await Promise.all(ids.map((id) => plugin.putJson({ id, url, body })))
+    },
+    delete: async () => false,
+  }
+}
+
 let override: OfflineCacheStore | null | undefined
 
 export function offlineCache(): OfflineCacheStore | null {
   if (override !== undefined) return override
+  const plugin = nativeOfflineStore()
+  if (plugin) return createNativeProxyStore(plugin)
   return typeof caches === 'undefined' ? null : createCacheStorageStore()
 }
 

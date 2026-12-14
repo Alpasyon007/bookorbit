@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { CircleCheck, Download, LoaderCircle } from '@lucide/vue'
+import { CircleAlert, CircleCheck, CloudOff, Download, LoaderCircle, Pause } from '@lucide/vue'
 import { READER_OPENABLE_FORMATS, type BookDetail } from '@bookorbit/types'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { Button } from '@/components/ui/button'
@@ -18,10 +18,11 @@ import {
 import { bookFormatEntries, formatKeyName } from '@/features/book/lib/book-formats'
 import { formatBytes } from '@/lib/formatting'
 import { useOfflineDownloads } from '../composables/useOfflineDownloads'
+import { useOfflineMode } from '../composables/useOfflineMode'
 import { useOfflineSync } from '../composables/useOfflineSync'
 import { offlineKindOf } from '../lib/offline-download'
 import { downloadPercent } from '../lib/offline-display'
-import type { OfflineDownloadRecord } from '../lib/offline-records'
+import { isInFlight, type OfflineDownloadRecord } from '../lib/offline-records'
 
 const props = defineProps<{ book: BookDetail }>()
 
@@ -38,6 +39,7 @@ const { t } = useI18n()
 const router = useRouter()
 const downloads = useOfflineDownloads()
 const { records, progress } = downloads
+const { offline } = useOfflineMode()
 useOfflineSync()
 
 const support = downloads.support()
@@ -66,34 +68,62 @@ const entries = computed<Entry[]>(() =>
     }),
 )
 
-const inFlight = computed(() => entries.value.find((entry) => entry.record?.status === 'queued' || entry.record?.status === 'downloading') ?? null)
+const inFlight = computed(() => entries.value.find((entry) => isInFlight(entry.record?.status))?.record ?? null)
 const anyComplete = computed(() => entries.value.some((entry) => entry.record?.status === 'complete'))
+const anyFailed = computed(() => entries.value.some((entry) => entry.record?.status === 'failed'))
+/** One format and nothing stored yet: a tap downloads straight away. */
+const directEntry = computed(() => (entries.value.length === 1 && !entries.value[0]!.record ? entries.value[0]! : null))
+const inFlightPercent = computed(() => (inFlight.value ? downloadPercent(inFlight.value, progress.value[inFlight.value.id]) : 0))
+
 const triggerLabel = computed(() => {
-  const running = inFlight.value?.record
-  if (running) return t('bookorbitpp.offline.button.downloading', { percent: downloadPercent(running, progress.value[running.id]) })
-  return anyComplete.value ? t('bookorbitpp.offline.button.downloaded') : t('bookorbitpp.offline.button.download')
+  const running = inFlight.value
+  if (running) {
+    if (running.status === 'downloading') return t('bookorbitpp.offline.button.downloading', { percent: inFlightPercent.value })
+    return t(`bookorbitpp.offline.status.${running.status}`)
+  }
+  if (anyComplete.value) return t('bookorbitpp.offline.button.downloaded')
+  if (anyFailed.value) return t('bookorbitpp.offline.status.failed')
+  return t('bookorbitpp.offline.button.download')
 })
-const unavailableReason = computed(() => (support === 'ok' ? null : t(`bookorbitpp.offline.toast.${support}`)))
+const unavailableReason = computed(() => {
+  if (support !== 'ok') return t(`bookorbitpp.offline.toast.${support}`)
+  if (offline.value && !entries.value.some((entry) => entry.record)) return t('bookorbitpp.offline.mode.needsServer')
+  return null
+})
 const removalDescription = computed(() => t('bookorbitpp.offline.confirmRemove.description', { title: props.book.title ?? '' }))
 
 function entryAction(entry: Entry): string {
   const status = entry.record?.status
-  if (status === 'queued' || status === 'downloading') return t('bookorbitpp.offline.actions.cancel')
+  if (isInFlight(status)) return t('bookorbitpp.offline.actions.cancel')
   if (status === 'complete') return t('bookorbitpp.offline.actions.remove')
+  if (status === 'failed') return t('bookorbitpp.offline.button.retryFormat', { format: entry.label })
   return t('bookorbitpp.offline.button.downloadFormat', { format: entry.label })
 }
 
 function entryDetail(entry: Entry): string {
   const record = entry.record
   if (record?.status === 'downloading') return `${downloadPercent(record, progress.value[record.id])}%`
+  if (record && isInFlight(record.status)) return t(`bookorbitpp.offline.status.${record.status}`)
   if (record?.status === 'complete') return t('bookorbitpp.offline.status.complete')
   if (record?.status === 'failed' && record.failure) return t(`bookorbitpp.offline.failure.${record.failure}`)
   return entry.sizeBytes > 0 ? formatBytes(entry.sizeBytes) : ''
 }
 
+/** Starting a download plans it with the server; cancelling and removing work offline too. */
+function entryDisabled(entry: Entry): boolean {
+  return offline.value && (!entry.record || entry.record.status === 'failed')
+}
+
+async function start(entry: Entry) {
+  const result =
+    entry.record?.status === 'failed' ? await downloads.retryDownload(entry.record) : await downloads.startDownload(props.book.id, entry.fileId)
+  if (result === 'started') toast.success(t('bookorbitpp.offline.toast.started', { title: props.book.title ?? '' }))
+  else toast.error(t(`bookorbitpp.offline.toast.${result}`))
+}
+
 async function handleEntrySelect(entry: Entry) {
   const record = entry.record
-  if (record?.status === 'queued' || record?.status === 'downloading') {
+  if (record && isInFlight(record.status)) {
     await downloads.cancelDownload(record.id)
     return
   }
@@ -101,9 +131,11 @@ async function handleEntrySelect(entry: Entry) {
     pendingRemoval.value = entry
     return
   }
-  const result = await downloads.startDownload(props.book.id, entry.fileId)
-  if (result === 'started') toast.success(t('bookorbitpp.offline.toast.started', { title: props.book.title ?? '' }))
-  else toast.error(t(`bookorbitpp.offline.toast.${result}`))
+  await start(entry)
+}
+
+async function handleDirectDownload() {
+  if (directEntry.value) await start(directEntry.value)
 }
 
 function handleOpenDownloads() {
@@ -130,17 +162,34 @@ async function handleRemoveConfirm() {
 
 <template>
   <template v-if="entries.length > 0">
-    <Button v-if="unavailableReason" variant="outline" size="sm" disabled :title="unavailableReason">
+    <Button v-if="unavailableReason" variant="outline" size="sm" disabled :title="unavailableReason" :aria-label="unavailableReason">
+      <CloudOff v-if="offline" aria-hidden="true" />
+      <Download v-else aria-hidden="true" />
+      <span>{{ t('bookorbitpp.offline.button.download') }}</span>
+    </Button>
+    <Button v-else-if="directEntry" variant="outline" size="sm" data-test="offline-download-direct" @click="handleDirectDownload">
       <Download aria-hidden="true" />
       <span>{{ t('bookorbitpp.offline.button.download') }}</span>
     </Button>
     <DropdownMenu v-else>
       <DropdownMenuTrigger as-child>
-        <Button variant="outline" size="sm" :aria-label="t('bookorbitpp.offline.button.menuLabel')">
-          <LoaderCircle v-if="inFlight" class="animate-spin" aria-hidden="true" />
+        <Button variant="outline" size="sm" class="relative overflow-hidden" :aria-label="t('bookorbitpp.offline.button.menuLabel')">
+          <LoaderCircle v-if="inFlight?.status === 'downloading' || inFlight?.status === 'queued'" class="animate-spin" aria-hidden="true" />
+          <Pause v-else-if="inFlight" aria-hidden="true" />
           <CircleCheck v-else-if="anyComplete" class="text-primary" aria-hidden="true" />
+          <CircleAlert v-else-if="anyFailed" class="text-destructive" aria-hidden="true" />
           <Download v-else aria-hidden="true" />
           <span>{{ triggerLabel }}</span>
+          <span
+            v-if="inFlight"
+            class="absolute inset-x-0 bottom-0 h-0.5 bg-muted"
+            role="progressbar"
+            :aria-valuenow="inFlightPercent"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <span class="block h-full bg-primary transition-[width] duration-300" :style="{ width: `${inFlightPercent}%` }" />
+          </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="min-w-60">
@@ -149,6 +198,7 @@ async function handleRemoveConfirm() {
           v-for="entry in entries"
           :key="entry.key"
           class="flex items-center justify-between gap-3"
+          :disabled="entryDisabled(entry)"
           @select="handleEntrySelect(entry)"
         >
           <span>{{ entryAction(entry) }}</span>

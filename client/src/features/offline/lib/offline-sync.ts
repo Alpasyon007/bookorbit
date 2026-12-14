@@ -1,10 +1,10 @@
 import type { AudiobookPlaybackState, ReadingProgressWriteResponse } from '@bookorbit/types'
 import { api } from '@/lib/api'
-import { writeCachedJson } from './offline-cache'
-import { isNetworkFailure, isServerUnavailable } from './offline-network'
+import { isNetworkFailure, isOfflineAnswer, isServerUnavailable } from './offline-network'
+import { rememberAudioState, rememberFileProgress } from './offline-progress'
 import { listQueuedOps, rememberServerMarkId, removeQueuedOp, resolveMarkId, type MarkKind, type OfflineOp, type QueuedOp } from './offline-queue'
 import { signedInOfflineUserId } from './offline-user'
-import { audiobookStateUrl, fileProgressUrl } from './offline-urls'
+import { audiobookStateUrl } from './offline-urls'
 
 type Sender = (path: string, init?: RequestInit) => Promise<Response>
 
@@ -31,7 +31,7 @@ function json(method: string, body: unknown): RequestInit {
 
 function settle(response: Response): Outcome {
   // A 4xx will not change on a second try (the book or the mark is gone, or access was revoked).
-  return isServerUnavailable(response.status) ? 'retry' : 'sent'
+  return isServerUnavailable(response.status) || isOfflineAnswer(response) ? 'retry' : 'sent'
 }
 
 function markPath(mark: MarkKind, bookId: number, id?: number): string {
@@ -44,17 +44,18 @@ function markPath(mark: MarkKind, bookId: number, id?: number): string {
 
 async function sendProgress(send: Sender, op: Extract<OfflineOp, { type: 'progress' }>): Promise<Outcome> {
   const response = await send('/api/v1/reading-progress', { ...json('PUT', { writes: [op.write] }) })
-  if (response.ok) {
+  if (response.ok && !isOfflineAnswer(response)) {
     const body = (await response.json().catch(() => null)) as ReadingProgressWriteResponse | null
     const progress = body?.results?.[0]?.progress
-    if (progress) await writeCachedJson(fileProgressUrl(op.fileId), { items: [progress] }).catch(() => {})
+    if (progress) await rememberFileProgress(progress).catch(() => {})
   }
   return settle(response)
 }
 
 async function readAudioState(send: Sender, bookId: number): Promise<AudiobookPlaybackState | null | 'retry'> {
   const response = await send(audiobookStateUrl(bookId))
-  if (isServerUnavailable(response.status)) return 'retry'
+  // The device's own stored state is not the server's: comparing against it would drop the write.
+  if (isServerUnavailable(response.status) || isOfflineAnswer(response)) return 'retry'
   if (!response.ok) return null
   return ((await response.json().catch(() => null)) as AudiobookPlaybackState | null) ?? null
 }
@@ -77,9 +78,9 @@ async function sendAudioPosition(send: Sender, op: Extract<OfflineOp, { type: 'a
       }),
     )
     if (response.status === 409) continue
-    if (response.ok) {
-      const saved = await response.json().catch(() => null)
-      if (saved) await writeCachedJson(audiobookStateUrl(op.bookId), saved).catch(() => {})
+    if (response.ok && !isOfflineAnswer(response)) {
+      const saved = (await response.json().catch(() => null)) as AudiobookPlaybackState | null
+      await rememberAudioState(op.bookId, saved).catch(() => {})
     }
     return settle(response)
   }

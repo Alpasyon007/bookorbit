@@ -61,6 +61,7 @@ import { STATUS_ICONS, STATUS_COLORS, useBookStatus } from '@/features/book/comp
 import BookDownloadButton from '@/features/book/components/BookDownloadButton.vue'
 // BookOrbit++ offline downloads and the audiobook Up Next queue
 import OfflineDownloadButton from '@/features/offline/components/OfflineDownloadButton.vue'
+import { useOfflineMode } from '@/features/offline/composables/useOfflineMode'
 import AddToUpNextButton from '@/features/reader/audiobook/AddToUpNextButton.vue'
 import type { UpNextItem } from '@/features/reader/audiobook/composables/useUpNext'
 import DiscoverRow from '@/features/book/components/detail/DiscoverRow.vue'
@@ -153,6 +154,8 @@ const emit = defineEmits<{ saved: [BookDetail]; moved: []; merged: [BookMergedEv
 const { t } = useI18n()
 const router = useRouter()
 const { user } = useAuth()
+// BookOrbit++: offline, the page shows the downloaded copy's details and drops what needs the server.
+const { offline } = useOfflineMode()
 
 const addToCollectionOpen = ref(false)
 const moveToLibraryOpen = ref(false)
@@ -1736,7 +1739,7 @@ watch(
           </div>
 
           <div class="flex gap-2">
-            <div v-if="hasPermission('library_download')" class="flex-1">
+            <div v-if="hasPermission('library_download') && !offline" class="flex-1">
               <BookDownloadButton :files="book.files" :book-id="book.id" :format-priority="book.formatPriority" />
             </div>
             <button
@@ -2569,7 +2572,7 @@ watch(
     </div>
 
     <!-- Discovery shelf -->
-    <div data-test="discovery-shelf" class="min-w-0 @min-[46rem]/book-detail:col-span-3 @min-[46rem]/book-detail:row-start-2">
+    <div v-if="!offline" data-test="discovery-shelf" class="min-w-0 @min-[46rem]/book-detail:col-span-3 @min-[46rem]/book-detail:row-start-2">
       <DiscoverRow
         ref="discoverRow"
         class="h-full"

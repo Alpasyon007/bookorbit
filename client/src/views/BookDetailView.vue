@@ -21,6 +21,8 @@ import { useCoverTint } from '@/features/book/composables/useCoverTint'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import { prefetchPdfReader } from '@/features/reader/pdf-v4/prefetch-pdf-reader'
+import OfflineUnavailable from '@/features/offline/components/OfflineUnavailable.vue'
+import { useOfflineMode } from '@/features/offline/composables/useOfflineMode'
 
 const loadReadingLogTab = () => import('@/features/book/components/detail/tabs/ReadingLogTab.vue')
 const loadHighlightsTab = () => import('@/features/book/components/detail/tabs/HighlightsTab.vue')
@@ -161,6 +163,12 @@ watch(mergedInto, (targetBookId) => {
 
 watch(bookId, (id) => fetch(id), { immediate: true })
 
+// BookOrbit++: offline, a downloaded book opens from its stored copy; any other book waits for the server.
+const { offline } = useOfflineMode()
+watch(offline, (isOffline) => {
+  if (!isOffline && !detail.value && !loading.value) void fetch(bookId.value)
+})
+
 // Read opens from here, so a book with a PDF warms the PDF reader; no other page pays for it.
 watch(detail, (book) => {
   if (book?.files?.some((file) => file.format?.toLowerCase() === 'pdf')) prefetchPdfReader()
@@ -296,6 +304,10 @@ function onChaptersChanged() {
 
       <div v-else-if="notFound" key="not-found">
         <EntityNotFound :entity="t('views.entity.book')" />
+      </div>
+
+      <div v-else-if="offline" key="offline">
+        <OfflineUnavailable />
       </div>
     </Transition>
   </BookDetailLayout>

@@ -14,4 +14,10 @@ export const offlineRoutes: RouteRecordRaw[] = [
     component: () => import('./views/DownloadsView.vue'),
     meta: { titleRow: true, offlineCapable: true, title: () => t('bookorbitpp.offline.title') },
   },
+  {
+    path: 'downloads/library',
+    name: 'offline-library',
+    component: () => import('./views/OfflineLibraryView.vue'),
+    meta: { titleRow: true, offlineCapable: true, title: () => t('bookorbitpp.offline.library.title') },
+  },
 ]

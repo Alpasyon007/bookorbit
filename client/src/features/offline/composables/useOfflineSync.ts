@@ -2,7 +2,10 @@ import { effectScope, readonly, ref, watch } from 'vue'
 import { onAuthRecovered } from '@/lib/api'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { flushOfflineQueue } from '../lib/offline-sync'
+import { noServerChosen } from '../lib/offline-native'
+import { pullDownloadedPositions } from '../lib/offline-positions'
 import { listQueuedOps, onOfflineQueueChange } from '../lib/offline-queue'
+import { onServerBack } from '../lib/offline-reachability'
 import { offlineUserId, rememberOfflineUser, signedInOfflineUserId } from '../lib/offline-user'
 
 const RETRY_EVERY_MS = 60_000
@@ -23,8 +26,12 @@ async function countPending() {
   }
 }
 
-async function syncNow(): Promise<void> {
-  if (signedInOfflineUserId() === null || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
+/**
+ * Sends what waits first, then brings downloaded books' positions up to date, so a position made
+ * here offline reaches the server before the server's is read back.
+ */
+async function syncNow(options: { pullPositions?: boolean } = {}): Promise<void> {
+  if (signedInOfflineUserId() === null || noServerChosen() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
   syncing.value = true
   try {
     const summary = await flushOfflineQueue()
@@ -33,6 +40,11 @@ async function syncNow(): Promise<void> {
     syncing.value = false
     await countPending()
   }
+  await pullDownloadedPositions({ force: options.pullPositions === true }).catch(() => 0)
+}
+
+function syncAndPull() {
+  void syncNow({ pullPositions: true })
 }
 
 function scheduleSoon() {
@@ -45,8 +57,8 @@ function scheduleSoon() {
 
 /**
  * Sends writes made offline once the server and the session are back: on sign-in, when the
- * browser reports a connection, after a session recovers, and every minute while any wait.
- * Safe to call from every page that needs it; it starts once.
+ * browser reports a connection, when the app finds its server again, after a session recovers,
+ * and every minute while any wait. Safe to call from every page that needs it; it starts once.
  */
 export function startOfflineSync(): void {
   if (started || typeof window === 'undefined') return
@@ -59,13 +71,14 @@ export function startOfflineSync(): void {
       (id) => {
         rememberOfflineUser(id)
         void countPending()
-        if (id !== null) void syncNow()
+        if (id !== null) syncAndPull()
       },
       { immediate: true },
     )
   })
-  window.addEventListener('online', () => void syncNow())
-  onAuthRecovered(() => void syncNow())
+  window.addEventListener('online', syncAndPull)
+  onServerBack(syncAndPull)
+  onAuthRecovered(syncAndPull)
   onOfflineQueueChange(() => {
     void countPending()
     scheduleSoon()
@@ -77,5 +90,5 @@ export function startOfflineSync(): void {
 
 export function useOfflineSync() {
   startOfflineSync()
-  return { pendingCount: readonly(pendingCount), syncing: readonly(syncing), lastSyncedAt: readonly(lastSyncedAt), syncNow }
+  return { pendingCount: readonly(pendingCount), syncing: readonly(syncing), lastSyncedAt: readonly(lastSyncedAt), syncNow: () => syncNow() }
 }

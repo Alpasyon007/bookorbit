@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   deleteDownload: vi.fn<(id: string) => Promise<void>>(),
   retryDownload: vi.fn<(record: unknown) => Promise<string>>(),
   cancelDownload: vi.fn<(id: string) => Promise<void>>(),
+  cancelAllDownloads: vi.fn<() => Promise<void>>(),
+  removeGroup: vi.fn<(group: string) => Promise<void>>(),
   syncNow: vi.fn<() => Promise<void>>(),
   toastSuccess: vi.fn<(message: string) => void>(),
   toastError: vi.fn<(message: string) => void>(),
@@ -25,25 +27,30 @@ vi.mock('vue-sonner', () => ({ toast: { success: mocks.toastSuccess, error: mock
 
 const records = ref<OfflineDownloadRecord[]>([])
 const pendingCount = ref(0)
+const offline = ref(false)
 
 vi.mock('../composables/useOfflineDownloads', () => ({
+  groupOf: (kind: string) => (kind === 'audiobook' ? 'listening' : 'reading'),
   useOfflineDownloads: () => ({
     records,
     progress: ref({}),
     loaded: ref(true),
-    estimate: ref({ usage: 1024, quota: 4096 }),
     persisted: ref(true),
-    storageUsed: ref(2048),
+    storage: ref({ usedBytes: 3072, freeBytes: 1024, readingBytes: 2048, listeningBytes: 1024 }),
+    native: false,
     refreshEstimate: vi.fn<() => Promise<void>>(),
     support: () => mocks.support,
     deleteDownload: mocks.deleteDownload,
     retryDownload: mocks.retryDownload,
     cancelDownload: mocks.cancelDownload,
+    cancelAllDownloads: mocks.cancelAllDownloads,
+    removeGroup: mocks.removeGroup,
   }),
 }))
 vi.mock('../composables/useOfflineSync', () => ({
   useOfflineSync: () => ({ pendingCount, syncing: ref(false), syncNow: mocks.syncNow }),
 }))
+vi.mock('../composables/useOfflineMode', () => ({ useOfflineMode: () => ({ offline }) }))
 vi.mock('../composables/useOfflineCover', () => ({ useOfflineCover: () => ref(null) }))
 
 import DownloadsView from '../views/DownloadsView.vue'
@@ -57,7 +64,8 @@ const PageTitleRowStub = {
 const ConfirmDialogStub = {
   props: ['open', 'title'],
   emits: ['confirm', 'cancel'],
-  template: '<div v-if="open" data-testid="confirm"><button data-testid="confirm-yes" @click="$emit(\'confirm\')">yes</button></div>',
+  template:
+    '<div v-if="open" data-testid="confirm"><span>{{ title }}</span><button data-testid="confirm-yes" @click="$emit(\'confirm\')">yes</button></div>',
 }
 
 function makeRecord(overrides: Partial<OfflineDownloadRecord> = {}): OfflineDownloadRecord {
@@ -69,7 +77,7 @@ function makeRecord(overrides: Partial<OfflineDownloadRecord> = {}): OfflineDown
     format: 'epub',
     kind: 'ebook',
     title: 'Dune',
-    authors: [],
+    authors: ['Frank Herbert'],
     seriesName: null,
     coverUrl: null,
     pageSource: null,
@@ -93,10 +101,15 @@ function mountView() {
   })
 }
 
+function titlesIn(wrapper: ReturnType<typeof mountView>, section: string): string[] {
+  return wrapper.findAll(`[data-section="${section}"] li p.font-semibold`).map((node) => node.text())
+}
+
 describe('DownloadsView', () => {
   beforeEach(() => {
     records.value = []
     pendingCount.value = 0
+    offline.value = false
     Object.keys(mocks.query).forEach((key) => delete mocks.query[key])
     mocks.support = 'ok'
     vi.clearAllMocks()
@@ -106,6 +119,7 @@ describe('DownloadsView', () => {
     const wrapper = mountView()
 
     expect(wrapper.text()).toContain('bookorbitpp.offline.emptyTitle')
+    expect(wrapper.find('[data-test="download-storage"]').exists()).toBe(false)
   })
 
   it('opens a downloaded book in its reader', async () => {
@@ -115,6 +129,59 @@ describe('DownloadsView', () => {
     await wrapper.get('li button').trigger('click')
 
     expect(mocks.push).toHaveBeenCalledWith({ name: 'reader', params: { bookId: 5, fileId: 9 }, query: { format: 'epub' } })
+  })
+
+  it('splits reading and listening, sorted by reading progress, with incoming downloads apart', () => {
+    records.value = [
+      makeRecord({ id: '1:1', title: 'Unopened', progress: null }),
+      makeRecord({ id: '2:2', title: 'Halfway', progress: 50 }),
+      makeRecord({ id: '3:3', title: 'Started', progress: 10 }),
+      makeRecord({ id: '4:4', title: 'Heard', kind: 'audiobook', format: 'm4b' }),
+      makeRecord({ id: '6:6', title: 'Arriving', status: 'downloading' }),
+    ]
+    const wrapper = mountView()
+
+    expect(titlesIn(wrapper, 'reading')).toEqual(['Halfway', 'Started', 'Unopened'])
+    expect(titlesIn(wrapper, 'listening')).toEqual(['Heard'])
+    expect(titlesIn(wrapper, 'incoming')).toEqual(['Arriving'])
+    expect(wrapper.find('[data-test="download-storage"]').exists()).toBe(true)
+  })
+
+  it('searches downloaded titles, authors and series offline', async () => {
+    records.value = [makeRecord({ id: '1:1', title: 'Dune' }), makeRecord({ id: '2:2', title: 'Emma', authors: ['Jane Austen'] })]
+    const wrapper = mountView()
+
+    await wrapper.get('[data-test="download-search"]').setValue('austen')
+    expect(titlesIn(wrapper, 'reading')).toEqual(['Emma'])
+
+    await wrapper.get('[data-test="download-search"]').setValue('nothing like it')
+    expect(wrapper.text()).toContain('bookorbitpp.offline.search.noMatch')
+  })
+
+  it('cancels every incoming download after confirmation', async () => {
+    records.value = [makeRecord({ id: '1:1', status: 'downloading' }), makeRecord({ id: '2:2', status: 'waiting' })]
+    mocks.cancelAllDownloads.mockResolvedValue(undefined)
+    const wrapper = mountView()
+
+    await wrapper.get('[data-section="incoming"] [data-test="section-bulk"]').trigger('click')
+    expect(wrapper.text()).toContain('bookorbitpp.offline.confirmCancelAll.title')
+    await wrapper.get('[data-testid="confirm-yes"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.cancelAllDownloads).toHaveBeenCalledOnce()
+    expect(mocks.toastSuccess).toHaveBeenCalled()
+  })
+
+  it('removes listening files without touching reading files', async () => {
+    records.value = [makeRecord({ id: '1:1' }), makeRecord({ id: '4:4', kind: 'audiobook', format: 'm4b' })]
+    mocks.removeGroup.mockResolvedValue(undefined)
+    const wrapper = mountView()
+
+    await wrapper.get('[data-section="listening"] [data-test="section-bulk"]').trigger('click')
+    await wrapper.get('[data-testid="confirm-yes"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.removeGroup).toHaveBeenCalledExactlyOnceWith('listening')
   })
 
   it('removes a download after confirmation', async () => {
@@ -140,6 +207,13 @@ describe('DownloadsView', () => {
     await wrapper.get('header button').trigger('click')
 
     expect(mocks.syncNow).toHaveBeenCalled()
+  })
+
+  it('says it works offline while the server is away', () => {
+    offline.value = true
+    const wrapper = mountView()
+
+    expect(wrapper.text()).toContain('bookorbitpp.offline.offlineNotice')
   })
 
   it('says why downloads cannot work on a plain http server', () => {

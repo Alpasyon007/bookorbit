@@ -36,7 +36,7 @@ import { createCoverFillArtworkUrl } from '@/features/book/lib/cover-fill-artwor
 import type { NativeAudioCommand } from '@/features/native/nativeAudioPlayback'
 import { readCachedJson } from '@/features/offline/lib/offline-cache'
 import { getOfflineAssetObjectUrl } from '@/features/offline/lib/offline-files'
-import { isNetworkFailure } from '@/features/offline/lib/offline-network'
+import { isNetworkFailure, isServerUnavailable } from '@/features/offline/lib/offline-network'
 import { onOfflineSynced } from '@/features/offline/lib/offline-sync'
 import { audiobookAssetUrl, audiobookManifestUrl, bookDetailUrl } from '@/features/offline/lib/offline-urls'
 import AudiobookUpNextPanel from './AudiobookUpNextPanel.vue'
@@ -227,13 +227,17 @@ const stopOfflineSynced = onOfflineSynced((summary) => {
 
 /** The server's answer, or offline where no service worker answers, the copy saved with the download. */
 async function loadJson<T>(url: string): Promise<T> {
+  let response: Response
   try {
-    return (await (await api(url)).json()) as T
+    response = await api(url)
   } catch (error) {
     const saved = isNetworkFailure(error) ? await readCachedJson<T>(url) : null
     if (saved) return saved
     throw error
   }
+  if (response.ok) return (await response.json()) as T
+  // The app answers 503 for a book it has not stored while the server is away.
+  throw new Error(isServerUnavailable(response.status) ? t('errors.network') : t('reader.audiobook.loadError'))
 }
 
 const localTracks = new Map<string, string>()

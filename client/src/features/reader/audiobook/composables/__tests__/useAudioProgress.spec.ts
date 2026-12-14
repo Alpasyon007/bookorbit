@@ -7,9 +7,13 @@ vi.mock('@/lib/api', () => ({ api: apiMock }))
 
 const offline = vi.hoisted(() => ({
   queueAudioPosition: vi.fn<(write: Record<string, unknown>) => Promise<boolean>>(),
+  rememberAudioState: vi.fn<(bookId: number, state: unknown) => Promise<void>>(),
   readCachedJson: vi.fn<(url: string) => Promise<unknown>>(),
 }))
-vi.mock('@/features/offline/lib/offline-progress', () => ({ queueAudioPosition: offline.queueAudioPosition }))
+vi.mock('@/features/offline/lib/offline-progress', () => ({
+  queueAudioPosition: offline.queueAudioPosition,
+  rememberAudioState: offline.rememberAudioState,
+}))
 vi.mock('@/features/offline/lib/offline-cache', () => ({ readCachedJson: offline.readCachedJson }))
 
 const ASSET_ID = 'aud_00000000-0000-4000-8000-000000000001'
@@ -57,6 +61,7 @@ describe('useAudioProgress', () => {
     apiMock.mockReset()
     offline.queueAudioPosition.mockReset().mockResolvedValue(false)
     offline.readCachedJson.mockReset().mockResolvedValue(null)
+    offline.rememberAudioState.mockReset().mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -141,6 +146,29 @@ describe('useAudioProgress', () => {
     expect(progress.resumeAssetId.value).toBe(ASSET_ID)
     expect(progress.resumePosition.value).toBe(7)
     expect(progress.revision.value).toBe(4)
+  })
+
+  it('queues a position the app answers 503 for while its server is away', async () => {
+    apiMock.mockResolvedValue(response(503))
+    offline.queueAudioPosition.mockResolvedValue(true)
+    const { progress } = setup()
+
+    progress.update(ASSET_ID, 5)
+    await vi.advanceTimersByTimeAsync(20_000)
+
+    expect(puts()).toHaveLength(1)
+    expect(offline.queueAudioPosition).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the state the server saved with a downloaded book', async () => {
+    const saved = serverState({ revision: 2 })
+    apiMock.mockResolvedValue(response(200, saved))
+    const { progress } = setup()
+
+    progress.update(ASSET_ID, 5)
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(offline.rememberAudioState).toHaveBeenCalledWith(1, saved)
   })
 
   it('retries a server error but drops a write the server rejects with 400', async () => {

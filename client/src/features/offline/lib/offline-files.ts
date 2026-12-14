@@ -1,4 +1,5 @@
 import { offlineCache, readCachedJson } from './offline-cache'
+import { nativeOfflineStore } from './offline-native'
 import { findCompleteDownload, type OfflineDownloadRecord } from './offline-records'
 import { offlineUserId } from './offline-user'
 import { comicPageUrl, epubEntryPrefix, epubInfoUrl, fileServeUrl, type PageSource } from './offline-urls'
@@ -76,12 +77,20 @@ export async function openOfflineEpub(bookId: number, fileId: number): Promise<O
 
 /**
  * Object URLs for every downloaded page of a comic or DjVu file. The blobs come from Cache Storage,
- * which keeps them on disk, so this holds handles rather than the images themselves.
+ * which keeps them on disk, so this holds handles rather than the images themselves. In the app the
+ * pages' own URLs; revoking them is a no-op.
  */
 export async function openOfflinePages(source: PageSource, fileId: number): Promise<{ pageCount: number; urls: string[] } | null> {
   const record = await offlineCopyOf(fileId)
+  if (!record?.pageCount) return null
+  const native = nativeOfflineStore()
+  // The app answers the page URLs themselves from its storage, so there is nothing to copy into memory.
+  if (native)
+    return (await isStoredNatively(comicPageUrl(source, fileId, 0)))
+      ? { pageCount: record.pageCount, urls: pageUrls(source, fileId, record.pageCount) }
+      : null
   const cache = offlineCache()
-  if (!record?.pageCount || !cache) return null
+  if (!cache) return null
   const urls: string[] = []
   const BATCH = 16
   try {
@@ -103,11 +112,25 @@ export async function openOfflinePages(source: PageSource, fileId: number): Prom
   return { pageCount: record.pageCount, urls }
 }
 
+function pageUrls(source: PageSource, fileId: number, pageCount: number): string[] {
+  return Array.from({ length: pageCount }, (_, index) => comicPageUrl(source, fileId, index))
+}
+
+async function isStoredNatively(url: string): Promise<boolean> {
+  try {
+    return (await nativeOfflineStore()?.has({ url }))?.stored === true
+  } catch {
+    return false
+  }
+}
+
 /**
  * A playable URL for a downloaded audiobook track: a disk-backed blob, so seeking reads only what
- * it needs. Null when the track is not downloaded. The caller revokes it.
+ * it needs. In the app, the track's own URL, which its storage answers with ranges. Null when the
+ * track is not downloaded. The caller revokes it (a no-op for a plain URL).
  */
 export async function getOfflineAssetObjectUrl(assetUrl: string): Promise<string | null> {
+  if (nativeOfflineStore()) return (await isStoredNatively(assetUrl)) ? assetUrl : null
   try {
     const response = await offlineCache()?.match(assetUrl)
     return response ? URL.createObjectURL(await response.blob()) : null

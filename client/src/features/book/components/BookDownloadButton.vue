@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ChevronDown, Download } from '@lucide/vue'
+import { ChevronDown, Download, FileDown } from '@lucide/vue'
 import { isAudioFormat } from '@bookorbit/types'
 import type { BookDetailFile } from '@bookorbit/types'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -10,8 +10,14 @@ import { fileFormatKey, rankedContentFiles } from '@/features/book/lib/book-form
 import { useBookDownload } from '@/features/book/composables/useBookDownload'
 import { useI18n } from 'vue-i18n'
 import { formatBytes as formatFileSize } from '@/lib/formatting'
+import { isBundledApp } from '@/features/native/net/server-origin'
 
 const { t } = useI18n()
+
+// BookOrbit++: in the app, "Download" keeps a book inside the app; this one saves the file to the phone.
+const inApp = isBundledApp()
+const actionLabel = computed(() => (inApp ? t('bookorbitpp.offline.button.saveToDevice') : t('book.download.action')))
+const triggerIcon = inApp ? FileDown : Download
 
 const props = defineProps<{
   files: BookDetailFile[]
@@ -78,13 +84,13 @@ function handleExportPrimary() {
       <button
         class="flex w-full items-center justify-center h-9 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors disabled:opacity-50"
         :disabled="!primaryFile || isDownloading"
-        :aria-label="t('book.download.action')"
+        :aria-label="actionLabel"
         @click="handleSingleDownload"
       >
-        <Download class="size-3.5" />
+        <component :is="triggerIcon" class="size-3.5" />
       </button>
     </TooltipTrigger>
-    <TooltipContent>{{ t('book.download.action') }}</TooltipContent>
+    <TooltipContent>{{ actionLabel }}</TooltipContent>
   </Tooltip>
 
   <Popover v-else>
@@ -92,10 +98,10 @@ function handleExportPrimary() {
       <button
         class="flex w-full items-center justify-center gap-1.5 h-9 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors disabled:opacity-50"
         :disabled="!primaryFile || isDownloading"
-        :title="t('book.download.action')"
-        :aria-label="t('book.download.action')"
+        :title="actionLabel"
+        :aria-label="actionLabel"
       >
-        <Download class="size-3.5" />
+        <component :is="triggerIcon" class="size-3.5" />
         <ChevronDown class="size-3" />
       </button>
     </PopoverTrigger>

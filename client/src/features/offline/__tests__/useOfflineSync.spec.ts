@@ -19,6 +19,7 @@ vi.mock('../lib/offline-sync', () => ({ flushOfflineQueue: mocks.flush }))
 
 import { createMemoryBackend, setOfflineBackendForTests } from '../lib/offline-db'
 import { offlineUserId, signedInOfflineUserId } from '../lib/offline-user'
+import { startReachability } from '../lib/offline-reachability'
 import { useOfflineSync } from '../composables/useOfflineSync'
 
 describe('useOfflineSync', () => {
@@ -42,5 +43,29 @@ describe('useOfflineSync', () => {
     await nextTick()
     expect(signedInOfflineUserId()).toBeNull()
     expect(offlineUserId()).toBe(12)
+  })
+
+  it('sends waiting writes when the app finds its server again', async () => {
+    user.value = { id: 12 }
+    await nextTick()
+    await vi.waitFor(() => expect(mocks.flush).toHaveBeenCalled())
+    mocks.flush.mockClear()
+    let report: (event: { reachable: boolean }) => void = () => {}
+    const plugin = {
+      get: async () => ({ reachable: false }),
+      addListener: async (_event: string, listener: (event: { reachable: boolean }) => void) => {
+        report = listener
+        return { remove: async () => {} }
+      },
+    }
+    ;(window as unknown as Record<string, unknown>).Capacitor = { isNativePlatform: () => true, Plugins: { ServerConfig: plugin } }
+    startReachability()
+    await vi.waitFor(() => expect(report).not.toBeNull())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    report({ reachable: true })
+
+    await vi.waitFor(() => expect(mocks.flush).toHaveBeenCalledTimes(1))
+    delete (window as unknown as Record<string, unknown>).Capacitor
   })
 })

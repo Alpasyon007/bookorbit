@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, watch } from 'vue'
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useChangePasswordDialog } from '@/composables/useChangePasswordDialog'
 import ChangePasswordDialog from '@/features/auth/ChangePasswordDialog.vue'
@@ -18,10 +18,14 @@ import StoryGuideBuildDialog from '@/features/story-guide/components/StoryGuideB
 import { useReadAloudMenuRequest } from '@/features/read-aloud/composables/useReadAloudMenuRequest'
 import { useStoryGuideBuildRequest } from '@/features/story-guide/composables/useStoryGuideBuildRequest'
 import { startOfflineSync } from '@/features/offline/composables/useOfflineSync'
+import { startOfflineMode } from '@/features/offline/composables/useOfflineMode'
+import { startDownloadsBadge } from '@/features/offline/composables/useDownloadsBadge'
+import { isBundledApp } from '@/features/native/net/server-origin'
 
 const ReadAloudMenuDialog = defineAsyncComponent(() => import('@/features/read-aloud/components/ReadAloudMenuDialog.vue'))
 
-const TOASTER_BOTTOM = 'max(16px, var(--tts-mini-player-clearance, 0px), var(--chapter-save-bar-clearance, 0px))'
+const TOASTER_BOTTOM =
+  'max(16px, calc(16px + var(--app-tabbar-height, 0px)), var(--tts-mini-player-clearance, 0px), var(--chapter-save-bar-clearance, 0px))'
 const TOASTER_OFFSET = { right: '16px', bottom: TOASTER_BOTTOM }
 const TOASTER_MOBILE_OFFSET = { ...TOASTER_OFFSET, left: '16px' }
 
@@ -36,6 +40,12 @@ const { unreachable: serverUnreachable } = useSessionBootstrap()
 const { popupOpen, evaluate, syncPopup } = useWhatsNew()
 
 startOfflineSync()
+startOfflineMode()
+startDownloadsBadge()
+
+// BookOrbit++: the Android app keeps working without its server (downloads, offline banner,
+// per-page "not available offline"), so only a browser is stopped by the reconnect page.
+const showReconnectScreen = computed(() => serverUnreachable.value && !route.meta.offlineCapable && !isBundledApp())
 
 watch(
   () => user.value,
@@ -58,7 +68,7 @@ watch(
 
 <template>
   <TooltipProvider :delay-duration="0">
-    <ServerReconnectScreen v-if="serverUnreachable && !route.meta.offlineCapable" />
+    <ServerReconnectScreen v-if="showReconnectScreen" />
     <router-view v-slot="{ Component, route: activeRoute }">
       <Transition name="page" mode="out-in">
         <component :is="Component" :key="resolveRouteViewKey(activeRoute)" />
@@ -74,8 +84,8 @@ watch(
     />
     <ReadAloudMenuDialog v-if="readAloudMenuRequest" :key="readAloudMenuRequest.bookId" :request="readAloudMenuRequest" @close="closeReadAloudMenu" />
     <LegalNotices />
-    <TtsMiniPlayer />
-    <MediaOverlayMiniPlayer />
+    <TtsMiniPlayer class="app-tabbar-clear" />
+    <MediaOverlayMiniPlayer class="app-tabbar-clear" />
     <Toaster rich-colors position="bottom-right" :visible-toasts="5" :gap="8" :offset="TOASTER_OFFSET" :mobile-offset="TOASTER_MOBILE_OFFSET" />
   </TooltipProvider>
 </template>

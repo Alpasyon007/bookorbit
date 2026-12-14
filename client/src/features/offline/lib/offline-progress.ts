@@ -1,8 +1,9 @@
-import type { ReadingProgressEntry, ReadingProgressListResponse, ReadingProgressWrite } from '@bookorbit/types'
+import type { AudiobookPlaybackState, ReadingProgressEntry, ReadingProgressListResponse, ReadingProgressWrite } from '@bookorbit/types'
 import { flattenReadingProgress, type FlatReadingProgress } from '@/lib/reading-progress'
 import { readCachedJson, writeCachedJson } from './offline-cache'
 import { serverNowIso } from './offline-network'
 import { enqueueOfflineOp, listQueuedOps } from './offline-queue'
+import { downloadIdsHolding, saveDownloadPosition } from './offline-records'
 import { offlineUserId } from './offline-user'
 import { audiobookStateUrl, fileProgressUrl } from './offline-urls'
 
@@ -12,7 +13,9 @@ export async function queueProgressWrite(write: ReadingProgressWrite): Promise<b
   if (userId === null) return false
   try {
     // Stamped with when the reader moved: a position another device saves later still wins.
-    await enqueueOfflineOp(userId, { type: 'progress', fileId: write.fileId, write: { ...write, editedAt: write.editedAt ?? serverNowIso() } })
+    const editedAt = write.editedAt ?? serverNowIso()
+    await enqueueOfflineOp(userId, { type: 'progress', fileId: write.fileId, write: { ...write, editedAt } })
+    await saveDownloadPosition({ fileId: write.fileId }, { progress: write.percentage, at: editedAt })
     return true
   } catch {
     return false
@@ -83,6 +86,23 @@ export async function rememberFileProgress(entry: ReadingProgressEntry): Promise
   } catch {
     // The download's own copy stays; it is only older.
   }
+  await saveDownloadPosition({ fileId: entry.fileId }, { progress: entry.percentage, at: entry.updatedAt })
+}
+
+/**
+ * Keeps a downloaded audiobook's resume point current from what the server answered, so it
+ * reopens there offline. Books that are not downloaded keep nothing.
+ */
+export async function rememberAudioState(bookId: number, state: AudiobookPlaybackState | null): Promise<void> {
+  if (!state) return
+  const url = audiobookStateUrl(bookId)
+  if ((await downloadIdsHolding(url)).length === 0) return
+  try {
+    await writeCachedJson(url, state)
+  } catch {
+    // The download's own copy stays; it is only older.
+  }
+  await saveDownloadPosition({ audiobookId: bookId }, { progress: state.percentage, at: state.capturedAt })
 }
 
 export interface AudioPositionWrite {
@@ -116,6 +136,7 @@ export async function queueAudioPosition(write: AudioPositionWrite): Promise<boo
         ...(percentage === undefined ? {} : { percentage }),
       })
     }
+    await saveDownloadPosition({ audiobookId: write.bookId }, { progress: percentage, at: write.capturedAt })
     return true
   } catch {
     return false

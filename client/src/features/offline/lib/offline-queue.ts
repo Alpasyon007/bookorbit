@@ -1,5 +1,6 @@
 import type { ReadingProgressWrite } from '@bookorbit/types'
 import { offlineDb } from './offline-db'
+import { currentInstanceId, isCurrentInstance } from './offline-native'
 
 export type MarkKind = 'bookmark' | 'annotation' | 'audio-bookmark'
 
@@ -32,6 +33,8 @@ export type OfflineOp =
 export interface QueuedOp {
   seq?: number
   userId: number
+  /** In the app, the server the write is for: user ids of two servers can match. */
+  instanceId?: string | null
   createdAt: string
   op: OfflineOp
 }
@@ -51,7 +54,7 @@ function notify() {
 
 export async function listQueuedOps(userId?: number | null): Promise<QueuedOp[]> {
   const all = await offlineDb().getAll<QueuedOp>('queue')
-  return all.filter((entry) => userId == null || entry.userId === userId).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
+  return all.filter((entry) => (userId == null || entry.userId === userId) && isCurrentInstance(entry)).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
 }
 
 export async function removeQueuedOp(seq: number): Promise<void> {
@@ -117,7 +120,7 @@ export async function enqueueOfflineOp(userId: number, op: OfflineOp): Promise<v
     }
   }
 
-  await db.put('queue', { userId, createdAt: new Date().toISOString(), op } satisfies QueuedOp)
+  await db.put('queue', { userId, instanceId: currentInstanceId(), createdAt: new Date().toISOString(), op } satisfies QueuedOp)
   notify()
 }
 

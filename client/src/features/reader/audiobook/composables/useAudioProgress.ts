@@ -3,8 +3,8 @@ import type { AudiobookManifestAsset, AudiobookPlaybackState } from '@bookorbit/
 import { api } from '@/lib/api'
 import { createUuid } from '@/lib/uuid'
 import { readCachedJson } from '@/features/offline/lib/offline-cache'
-import { isNetworkFailure } from '@/features/offline/lib/offline-network'
-import { queueAudioPosition } from '@/features/offline/lib/offline-progress'
+import { isNetworkFailure, isOfflineAnswer, isServerUnavailable } from '@/features/offline/lib/offline-network'
+import { queueAudioPosition, rememberAudioState } from '@/features/offline/lib/offline-progress'
 import { audiobookStateUrl } from '@/features/offline/lib/offline-urls'
 
 const SAVE_THROTTLE_MS = 5_000
@@ -62,7 +62,10 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
     // "load attempted" from "load not yet called".
     loaded.value = true
     if (!res.ok) return
-    applyState(await res.json())
+    const state = (await res.json()) as AudiobookPlaybackState | null
+    applyState(state)
+    // A downloaded book keeps the newest place heard on any device, for the next time it opens offline.
+    if (!isOfflineAnswer(res)) void rememberAudioState(bookId, state).catch(() => {})
   }
 
   function scheduleFlush() {
@@ -93,6 +96,17 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
     return typeof durationMs === 'number' ? Math.min(write.positionMs, durationMs) : write.positionMs
   }
 
+  function queueOffline(write: PendingWrite, manifestRevision: string): Promise<boolean> {
+    return queueAudioPosition({
+      bookId,
+      assetId: write.assetId,
+      positionMs: clampToAsset(write),
+      capturedAt: write.capturedAt,
+      operationId: write.operationId,
+      manifestRevision,
+    })
+  }
+
   async function flushIfDirty() {
     if (!unref(trackingEnabled)) return
     const write = pending
@@ -116,8 +130,10 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
         body,
       })
       if (res.ok) {
-        applyState(await res.json())
+        const state = (await res.json()) as AudiobookPlaybackState | null
+        applyState(state)
         settle(write)
+        void rememberAudioState(bookId, state).catch(() => {})
       } else if (res.status === 409) {
         const current = await api(url)
         if (!current.ok) return
@@ -127,23 +143,16 @@ export function useAudioProgress(bookId: number, options: AudioProgressOptions) 
       } else if (res.status === 412) {
         staleManifestRevision = manifestRevision
         options.onManifestStale?.()
-      } else if (res.status < 500 && res.status !== 429) {
+      } else if (isServerUnavailable(res.status)) {
+        // The app's proxy answers 503 with no server: the position waits on the device like a dropped connection.
+        if (await queueOffline(write, manifestRevision)) settle(write)
+      } else {
         settle(write)
       }
     } catch (error) {
       // Offline: the device queue sends the position once the server is back. When it cannot hold
       // it, the write stays here and is retried with the same operationId.
-      if (isNetworkFailure(error)) {
-        const queued = await queueAudioPosition({
-          bookId,
-          assetId: write.assetId,
-          positionMs: clampToAsset(write),
-          capturedAt: write.capturedAt,
-          operationId: write.operationId,
-          manifestRevision,
-        })
-        if (queued) settle(write)
-      }
+      if (isNetworkFailure(error) && (await queueOffline(write, manifestRevision))) settle(write)
     } finally {
       saving = false
       if (pending !== null && unref(options.manifestRevision) !== staleManifestRevision) scheduleFlush()

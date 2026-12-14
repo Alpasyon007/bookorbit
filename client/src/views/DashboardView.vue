@@ -17,7 +17,10 @@ import { SHELF_LAYOUT, useDashboardConfig } from '@/features/dashboard/composabl
 import { useDashboardLabels } from '@/features/dashboard/composables/useDashboardLabels'
 import { useOnboardingTour } from '@/features/onboarding/composables/useOnboardingTour'
 import { useSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
+import OfflineHomeSection from '@/features/offline/components/OfflineHomeSection.vue'
+import { isBundledApp } from '@/features/native/net/server-origin'
 
+const showDownloadsShelf = isBundledApp()
 const { t } = useI18n()
 const { hasPermission } = usePermissions()
 const { user } = useAuth()
@@ -137,6 +140,7 @@ onUnmounted(() => {
             </button>
           </template>
         </PageTitleRow>
+        <OfflineHomeSection v-if="showDownloadsShelf" />
         <div v-if="libraryState === 'loading'" role="status" class="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
           <Loader2 :size="18" class="animate-spin" aria-hidden="true" />
           <span>{{ t('common.loading') }}</span>

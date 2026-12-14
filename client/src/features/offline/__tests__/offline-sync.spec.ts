@@ -5,6 +5,7 @@ vi.mock('@/lib/api', () => ({ api: vi.fn<(input: RequestInfo | URL, init?: Reque
 import { createMemoryCache, readCachedJson, setOfflineCacheForTests } from '../lib/offline-cache'
 import { createMemoryBackend, setOfflineBackendForTests } from '../lib/offline-db'
 import { enqueueOfflineOp, listQueuedOps, resolveMarkId } from '../lib/offline-queue'
+import { getDownloadRecord, saveDownloadRecord, type OfflineDownloadRecord } from '../lib/offline-records'
 import { flushOfflineQueue, onOfflineSynced, type SyncSummary } from '../lib/offline-sync'
 import { rememberOfflineUser } from '../lib/offline-user'
 
@@ -12,6 +13,32 @@ const USER = 7
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function audiobookRecord(): OfflineDownloadRecord {
+  return {
+    id: '5:50',
+    userId: USER,
+    bookId: 5,
+    fileId: 50,
+    format: 'm4b',
+    kind: 'audiobook',
+    title: 'Dune',
+    authors: [],
+    seriesName: null,
+    coverUrl: null,
+    pageSource: null,
+    pageCount: null,
+    urls: ['/api/v1/audiobooks/5/playback-state'],
+    bytesDone: 1,
+    bytesTotal: 1,
+    itemsDone: 1,
+    itemsTotal: 1,
+    status: 'complete',
+    failure: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    completedAt: '2026-01-01T00:00:00.000Z',
+  }
 }
 
 function bodyOf(call: unknown[]): unknown {
@@ -105,7 +132,27 @@ describe('flushOfflineQueue', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a position whose server check was answered from the device, not the server', async () => {
+    await enqueueOfflineOp(USER, {
+      type: 'audio-position',
+      bookId: 5,
+      assetId: 'aud_1',
+      positionMs: 1000,
+      capturedAt: '2026-01-01T00:00:00.000Z',
+      operationId: 'op',
+      manifestRevision: 'rev',
+    })
+    const stored = new Response(JSON.stringify({ capturedAt: '2026-01-01T00:00:00.000Z', revision: 4 }), {
+      headers: { 'Content-Type': 'application/json', 'X-BookOrbitPP-Offline': '1' },
+    })
+    const send = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>().mockResolvedValue(stored)
+
+    expect(await flushOfflineQueue(send)).toMatchObject({ sent: 0, remaining: 1 })
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   it('sends an audiobook position on top of the revision the server holds', async () => {
+    await saveDownloadRecord(audiobookRecord())
     await enqueueOfflineOp(USER, {
       type: 'audio-position',
       bookId: 5,
@@ -118,11 +165,12 @@ describe('flushOfflineQueue', () => {
     const send = vi
       .fn<(path: string, init?: RequestInit) => Promise<Response>>()
       .mockResolvedValueOnce(json({ capturedAt: '2026-01-02T00:00:00.000Z', revision: 4 }))
-      .mockResolvedValueOnce(json({ assetId: 'aud_1', positionMs: 1000, revision: 5 }))
+      .mockResolvedValueOnce(json({ assetId: 'aud_1', positionMs: 1000, percentage: 30, capturedAt: '2026-01-03T00:00:00.000Z', revision: 5 }))
 
     await flushOfflineQueue(send)
 
     expect(bodyOf(send.mock.calls[1]!)).toMatchObject({ assetId: 'aud_1', positionMs: 1000, baseRevision: 4, operationId: 'op' })
     expect(await readCachedJson('/api/v1/audiobooks/5/playback-state')).toMatchObject({ revision: 5 })
+    expect(await getDownloadRecord('5:50')).toMatchObject({ progress: 30, lastReadAt: '2026-01-03T00:00:00.000Z' })
   })
 })

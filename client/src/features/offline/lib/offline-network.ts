@@ -10,10 +10,21 @@ export function isServerUnavailable(status: number | undefined): boolean {
   return typeof status === 'number' && (status >= 500 || status === 408 || status === 429)
 }
 
+/**
+ * An answer from the device's stored copy rather than the server: the app's proxy marks one with
+ * `X-BookOrbitPP-Offline`, the browser's offline cache with `X-BookOrbit-Offline`. It says nothing
+ * about what the server holds now.
+ */
+export function isOfflineAnswer(response: Response | null | undefined): boolean {
+  const headers = response?.headers
+  if (!headers || typeof headers.get !== 'function') return false
+  return headers.get('X-BookOrbitPP-Offline') === '1' || headers.get('X-BookOrbit-Offline') === '1'
+}
+
 /** A write that should wait for the connection instead of being dropped. */
 export function shouldQueue(result: { error?: unknown; response?: Response | null }): boolean {
   if (result.error !== undefined) return isNetworkFailure(result.error)
-  return isServerUnavailable(result.response?.status)
+  return isServerUnavailable(result.response?.status) || isOfflineAnswer(result.response)
 }
 
 /** Keeps the gap between this device's clock and the server's, read from a response's `Date`. */
