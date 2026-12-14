@@ -14,6 +14,7 @@ import AnnotationGroupRule from './AnnotationGroupRule.vue'
 import { dayKey } from '../../lib/hub-groups'
 import type { StreamGroup, StreamViewOption } from '../../lib/stream-groups'
 import type { HubChip } from '../../lib/hub-chips'
+import { useAnnotationColorNames } from '../../composables/useAnnotationColorNames'
 
 const props = defineProps<{
   /** Already grouped by the page, which owns the axes it offers. */
@@ -74,6 +75,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const colorNames = useAnnotationColorNames()
 
 const groups = computed(() => props.groups)
 const isEmpty = computed(() => props.groups.every((group) => group.items.length === 0))
@@ -187,7 +189,7 @@ function handleClearFilters() {
           type="button"
           class="size-[15px] rounded-full border border-black/25 transition-transform hover:scale-110"
           :style="{ backgroundColor: color.hex }"
-          :aria-label="t('annotations.bulk.recolorTo', { color: color.label })"
+          :aria-label="t('annotations.bulk.recolorTo', { color: colorNames.displayName(color.hex, t) })"
           @click="emit('bulkColor', color.hex)"
         />
       </div>

@@ -5,7 +5,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { Highlighter } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-import { ANNOTATION_HIGHLIGHT_COLORS, type AnnotationHubItem, type AnnotationItem } from '@bookorbit/types'
+import type { AnnotationHubItem, AnnotationItem } from '@bookorbit/types'
 import { formatDate } from '@/i18n/formatters'
 import { downloadFromUrl } from '@/lib/download'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
@@ -26,6 +26,7 @@ import { useAnnotationImportRun } from '../composables/useAnnotationImportRun'
 import { useAnnotationsHub } from '../composables/useAnnotationsHub'
 import { useAnnotationsUrlSync } from '../composables/useAnnotationsUrlSync'
 import { useDensity } from '../composables/useDensity'
+import { useAnnotationColorNames } from '../composables/useAnnotationColorNames'
 import { annotationSourceKey } from '@/features/annotations/lib/source-label'
 
 const { t } = useI18n()
@@ -36,6 +37,7 @@ const { density } = useDensity()
 const { openHighlightsInPeek } = useDisplaySettings()
 const { isDemoRestrictedAccount } = usePermissions()
 const importRun = useAnnotationImportRun()
+const colorNames = useAnnotationColorNames()
 
 /**
  * The source margin only earns its column when there is room for it and a cursor to scan
@@ -69,7 +71,10 @@ const chips = computed(() =>
     },
     t,
     (value) => formatDate(new Date(`${value}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' }),
-  ),
+  ).map((chip) => {
+    const custom = chip.swatch ? colorNames.customName(chip.swatch) : null
+    return custom ? { ...chip, label: custom } : chip
+  }),
 )
 
 const viewOptions = computed(() => HUB_VIEW_KEYS.map((key) => ({ value: key, label: t(`annotations.hub.views.${key}`) })))
@@ -88,10 +93,9 @@ const groups = computed<StreamGroup[]>(() =>
       }
     }
     if (group.mode === 'color') {
-      const match = ANNOTATION_HIGHLIGHT_COLORS.find((color) => color.hex === group.key)
       return {
         key: group.key,
-        label: match ? t(`annotations.colors.${match.name}`) : group.key,
+        label: colorNames.displayName(group.key, t),
         swatch: group.key,
         count: group.items.length,
         items: group.items,

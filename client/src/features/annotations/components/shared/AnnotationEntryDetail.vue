@@ -7,6 +7,7 @@ import { ANNOTATION_HIGHLIGHT_COLORS, type AnnotationHubItem, type AnnotationIte
 import { Button } from '@/components/ui/button'
 import { copyToClipboard } from '@/lib/clipboard'
 import AnnotationSyncDetailPanel from '../AnnotationSyncDetailPanel.vue'
+import { useAnnotationColorNames } from '../../composables/useAnnotationColorNames'
 
 type DetailAnnotation = AnnotationItem | AnnotationHubItem
 
@@ -22,6 +23,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const colorNames = useAnnotationColorNames()
 
 const STYLES = computed(() => [
   { value: 'highlight', label: t('annotations.styles.highlight'), icon: Highlighter },
@@ -65,6 +67,10 @@ function handleTrash() {
 async function handleCopy() {
   const ok = await copyToClipboard(props.annotation.text)
   if (ok) toast.success(t('annotations.listItem.copied'))
+}
+
+function colorLabel(hex: string): string {
+  return colorNames.displayName(hex, t)
 }
 
 function handlePickColor(color: string) {
@@ -124,7 +130,8 @@ function handlePickStyle(style: string) {
           class="size-[18px] rounded-full border-2 transition-transform disabled:opacity-50"
           :class="color.hex === annotation.color ? 'scale-110 border-foreground' : 'border-transparent'"
           :style="{ backgroundColor: color.hex }"
-          :aria-label="color.label"
+          :aria-label="colorLabel(color.hex)"
+          :title="colorLabel(color.hex)"
           :aria-pressed="color.hex === annotation.color"
           @click="handlePickColor(color.hex)"
         />

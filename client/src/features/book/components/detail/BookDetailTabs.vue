@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { NotebookPen } from '@lucide/vue'
 import { normalizeBookDetailTab, type BookDetailTab } from '@/features/book/lib/book-detail-tabs'
+import { notebookBookLocation } from '@/features/notebook/lib/notebook-routes'
 
 const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean }>()
 const route = useRoute()
@@ -26,6 +28,9 @@ const tabs = computed<{ label: string; tab: BookDetailTab }[]>(() => {
   return result
 })
 
+// BookOrbit++: the book's notebook lives on its own page, so it is a link rather than a tab.
+const notebookLink = computed(() => notebookBookLocation(props.bookId))
+
 function navigate(tab: BookDetailTab) {
   router.push({ name: 'book-detail', params: { bookId: props.bookId }, query: { tab } })
 }
@@ -42,5 +47,13 @@ function navigate(tab: BookDetailTab) {
     >
       {{ tabItem.label }}
     </button>
+    <RouterLink
+      :to="notebookLink"
+      class="inline-flex h-full items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3.5 text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground sm:px-3 sm:text-sm sm:font-medium"
+      data-testid="book-notebook-link"
+    >
+      <NotebookPen :size="14" aria-hidden="true" />
+      {{ t('bookorbitpp.notebook.entryPoint') }}
+    </RouterLink>
   </div>
 </template>

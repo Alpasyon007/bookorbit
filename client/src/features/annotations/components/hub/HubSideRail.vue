@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { ChevronRight, Smartphone, Trash2, TriangleAlert } from '@lucide/vue'
-import { ANNOTATION_HIGHLIGHT_COLORS, type AnnotationHubOverview } from '@bookorbit/types'
+import { ChevronRight, Smartphone, Tag, Trash2, TriangleAlert } from '@lucide/vue'
+import type { AnnotationHubOverview } from '@bookorbit/types'
 import { formatNumber, formatRelativeFromNow } from '@/i18n/formatters'
 import AnnotationBookThumb from '../AnnotationBookThumb.vue'
 import AnnotationActivitySpark from '../shared/AnnotationActivitySpark.vue'
 import { annotationSourceKey } from '@/features/annotations/lib/source-label'
 import { koreaderOptionalDeviceLabel } from '@/features/koreader/lib/device-label'
+import AnnotationColorNamesDialog from '../AnnotationColorNamesDialog.vue'
+import { useAnnotationColorNames } from '../../composables/useAnnotationColorNames'
 
 const props = defineProps<{
   overview: AnnotationHubOverview
@@ -27,6 +29,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const colorNames = useAnnotationColorNames()
+const colorNamesOpen = ref(false)
 
 const COLOR_PREVIEW = 6
 
@@ -40,10 +44,23 @@ const colors = computed(() => props.overview.colorBreakdown.slice(0, COLOR_PREVI
 const overflowColors = computed(() => props.overview.colorBreakdown.length - colors.value.length)
 const topBookTitle = computed(() => props.overview.shelf[0]?.bookTitle ?? null)
 
+const breakdownColors = computed(() => props.overview.colorBreakdown.map((entry) => entry.color))
+
 function colorName(hex: string): string {
-  const match = ANNOTATION_HIGHLIGHT_COLORS.find((color) => color.hex === hex)
-  return match ? t(`annotations.colors.${match.name}`) : hex
+  return colorNames.displayName(hex, t)
 }
+
+function handleNameColors() {
+  colorNamesOpen.value = true
+}
+
+function handleCloseColorNames() {
+  colorNamesOpen.value = false
+}
+
+onMounted(() => {
+  void colorNames.load()
+})
 
 function deviceLabel(device: AnnotationHubOverview['devices'][number]): string {
   const source = t(annotationSourceKey(device.source))
@@ -93,7 +110,18 @@ function handleOpenTrash() {
       </section>
 
       <section v-if="colors.length > 0" class="flex-none border-b border-border px-3 pb-3 pt-2.5">
-        <h3 class="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{{ t('annotations.hub.colour') }}</h3>
+        <div class="mb-2 flex items-center gap-2">
+          <h3 class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{{ t('annotations.hub.colour') }}</h3>
+          <button
+            type="button"
+            class="ml-auto inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            data-testid="name-colors"
+            @click="handleNameColors"
+          >
+            <Tag :size="11" />
+            {{ t('bookorbitpp.notebook.colorNames.open') }}
+          </button>
+        </div>
         <div class="flex flex-wrap gap-1.5">
           <button
             v-for="entry in colors"
@@ -215,5 +243,6 @@ function handleOpenTrash() {
         </div>
       </section>
     </div>
+    <AnnotationColorNamesDialog :open="colorNamesOpen" :extra-colors="breakdownColors" @close="handleCloseColorNames" />
   </aside>
 </template>
