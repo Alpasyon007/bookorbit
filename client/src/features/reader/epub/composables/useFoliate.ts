@@ -33,6 +33,10 @@ export interface RelocateDetail {
 export interface FoliateRenderer {
   heads?: HTMLElement[]
   feet?: HTMLElement[]
+  /** The paginator's current page and page count within the section, blank edge pages included. */
+  page?: number
+  pages?: number
+  scrolled?: boolean
   setStyles?: (css: string) => void
   setAttribute: (name: string, value: string) => void
   removeAttribute: (name: string) => void

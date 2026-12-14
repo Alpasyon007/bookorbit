@@ -112,7 +112,44 @@ export interface EpubReaderSettings {
   footerDisplayMode: 0 | 1 | 2;
   // Fixed-layout EPUB spread handling. auto = respect book metadata; none = force one spine item per page.
   fixedLayoutSpread: "auto" | "none";
+  // What each side of the in-page footer shows. Absent sides follow the `footerDisplayMode` preset,
+  // so rows saved before these keys existed, and clients that only know the preset, keep working.
+  footerLeft?: PageFooterStat;
+  footerRight?: PageFooterStat;
+  // Hides the in-page footer entirely. Absent means shown.
+  footerHidden?: boolean;
 }
+
+/** What one side of the EPUB reader's in-page footer can show. */
+export const PAGE_FOOTER_STATS = [
+  "none",
+  "chapterPage",
+  "chapterPagesLeft",
+  "chapterTimeLeft",
+  "bookTimeLeft",
+  "bookPercent",
+  "chapterTitle",
+  "clock",
+  "bookPage",
+  "chapterNumber",
+  "sessionTime",
+] as const;
+
+export type PageFooterStat = (typeof PAGE_FOOTER_STATS)[number];
+
+export function isPageFooterStat(value: unknown): value is PageFooterStat {
+  return (PAGE_FOOTER_STATS as readonly unknown[]).includes(value);
+}
+
+/** The two sides each `footerDisplayMode` preset shows. */
+export const PAGE_FOOTER_PRESETS: Record<
+  EpubReaderSettings["footerDisplayMode"],
+  { left: PageFooterStat; right: PageFooterStat }
+> = {
+  0: { left: "bookPage", right: "bookPercent" },
+  1: { left: "sessionTime", right: "bookTimeLeft" },
+  2: { left: "chapterNumber", right: "chapterTimeLeft" },
+};
 
 export interface PdfReaderSettings {
   scrollMode: "vertical" | "horizontal" | "page";

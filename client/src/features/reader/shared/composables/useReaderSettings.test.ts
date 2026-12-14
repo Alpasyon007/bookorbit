@@ -151,6 +151,25 @@ describe('useReaderSettings - load() with valid localStorage epub delta', () => 
     expect(s.bookDelta.value).toEqual({ fontSize: 20 })
     expect(localStorage.getItem(`reader:book:${BOOK_FILE_ID}`)).toBe(JSON.stringify({ fontSize: 20 }))
   })
+
+  it('keeps valid page footer choices and drops unknown ones', async () => {
+    const raw = { fontSize: 20, footerLeft: 'chapterPagesLeft', footerRight: 'pagesLeft', footerHidden: 'no' }
+    localStorage.setItem(`reader:book:${BOOK_FILE_ID}`, JSON.stringify(raw))
+
+    const s = useReaderSettings(BOOK_FILE_ID, 'epub')
+    await s.load()
+
+    expect(s.bookDelta.value).toEqual({ fontSize: 20, footerLeft: 'chapterPagesLeft' })
+  })
+
+  it('keeps the page footer from the saved ebook defaults', async () => {
+    localStorage.setItem('reader:default:epub', JSON.stringify({ footerRight: 'clock', footerHidden: true }))
+
+    const s = useReaderSettings(BOOK_FILE_ID, 'epub')
+    await s.load()
+
+    expect(s.effective.value).toMatchObject({ footerRight: 'clock', footerHidden: true })
+  })
 })
 
 describe('useReaderSettings - load() with invalid localStorage value', () => {

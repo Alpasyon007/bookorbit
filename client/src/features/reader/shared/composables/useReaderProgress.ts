@@ -1,13 +1,25 @@
-import { computed, onUnmounted, ref, unref, type MaybeRef, type Ref } from 'vue'
+import { computed, onUnmounted, ref, toValue, unref, type MaybeRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { ReadingProgressWrite, ReadingProgressWriteResponse } from '@bookorbit/types'
+import { i18n } from '@/i18n'
 import { fetchFileProgress, saveReadingProgress, type FlatReadingProgress } from '@/lib/reading-progress'
 import { offlineCopyOf } from '@/features/offline/lib/offline-files'
 import { isNetworkFailure, isServerUnavailable, noteServerDate } from '@/features/offline/lib/offline-network'
 import { offlineFileProgress, queueProgressWrite, rememberFileProgress, withPendingProgress } from '@/features/offline/lib/offline-progress'
 import { flushOfflineQueue } from '@/features/offline/lib/offline-sync'
 import type { FoliateRenderer, RelocateDetail } from '../../epub/composables/useFoliate'
+import {
+  chapterPagesOf,
+  formatPageFooterStat,
+  isPresetPageFooter,
+  resolvePageFooter,
+  type FooterDisplayMode,
+  type PageFooterContext,
+  type PageFooterLayout,
+  type PageFooterTranslate,
+} from '../lib/page-footer'
 
-export type FooterDisplayMode = 0 | 1 | 2
+export type { FooterDisplayMode } from '../lib/page-footer'
+export { formatTimeRemaining } from '../lib/page-footer'
 
 export interface ReaderProgressOptions {
   trackingEnabled?: MaybeRef<boolean>
@@ -15,6 +27,10 @@ export interface ReaderProgressOptions {
   narrationSeconds?: (fragment: string, sectionIndex: number | null) => Promise<number | null>
   /** Told when a narration save was held back because another device sent the narration well behind it. */
   onNarrationMovedBack?: (position: NewerPosition) => void
+  /** What the in-page footer shows; without it the footer follows `footerMode`'s preset. */
+  pageFooter?: MaybeRefOrGetter<PageFooterLayout>
+  /** Told when the reader moves the footer to the next preset, so the choice can be saved. */
+  onFooterModeCycled?: (mode: FooterDisplayMode) => void
 }
 
 /** How far behind the sentence being saved another device must send narration for the save to wait. */
@@ -72,16 +88,6 @@ function positionStamp(data: Record<string, unknown>): number {
   return Math.max(text ?? 0, narration ?? 0)
 }
 
-export function formatTimeRemaining(minutes: number): string {
-  if (!Number.isFinite(minutes) || minutes < 0) return ''
-  if (minutes < 1) return '< 1 min'
-  if (minutes < 60) return `${Math.round(minutes)} min`
-  const hours = Math.floor(minutes / 60)
-  const remainder = Math.round(minutes % 60)
-  if (remainder === 0) return `${hours} hr`
-  return `${hours} hr ${remainder} min`
-}
-
 export function useReaderProgress(
   bookId: number,
   fileId: number,
@@ -116,6 +122,9 @@ export function useReaderProgress(
   const timeTotal = ref(0)
 
   const footerMode = ref<FooterDisplayMode>(initialFooterMode)
+  const footerLayout = computed<PageFooterLayout>(() =>
+    options.pageFooter ? toValue(options.pageFooter) : resolvePageFooter({ footerDisplayMode: footerMode.value }),
+  )
   const trackingEnabled = options.trackingEnabled ?? true
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -400,28 +409,30 @@ export function useReaderProgress(
 
   function cycleFooterMode() {
     footerMode.value = ((footerMode.value + 1) % 3) as FooterDisplayMode
+    options.onFooterModeCycled?.(footerMode.value)
   }
 
-  function buildFooterContent(mode: FooterDisplayMode): { left: string; right: string } {
-    const pct = Math.round(fraction.value * 100)
-
-    switch (mode) {
-      case 0: {
-        const left = locationTotal.value > 0 ? `Page ${locationCurrent.value + 1} of ${locationTotal.value}` : ''
-        return { left, right: `${pct}%` }
-      }
-      case 1: {
-        const elapsed = elapsedMinutes.value
-        const left = elapsed > 0 ? `Reading: ${elapsed}m` : 'Reading: < 1m'
-        const right = timeTotal.value > 0 ? `${formatTimeRemaining(timeTotal.value)} left` : `${pct}%`
-        return { left, right }
-      }
-      case 2: {
-        const left = sectionTotal.value > 0 ? `Ch. ${sectionCurrent.value + 1} of ${sectionTotal.value}` : ''
-        const right = timeSection.value > 0 ? `${formatTimeRemaining(timeSection.value)} left in ch.` : `${pct}%`
-        return { left, right }
-      }
+  function footerContext(renderer: FoliateRenderer): PageFooterContext {
+    return {
+      fraction: fraction.value,
+      chapterTitle: chapterTitle.value,
+      ...chapterPagesOf(renderer),
+      locationCurrent: locationCurrent.value,
+      locationTotal: locationTotal.value,
+      sectionCurrent: sectionCurrent.value,
+      sectionTotal: sectionTotal.value,
+      timeSection: timeSection.value,
+      timeTotal: timeTotal.value,
+      elapsedMinutes: elapsedMinutes.value,
+      now: new Date(),
     }
+  }
+
+  function buildFooterContent(renderer: FoliateRenderer): { left: string; right: string } {
+    const layout = footerLayout.value
+    const ctx = footerContext(renderer)
+    const t = i18n.global.t as unknown as PageFooterTranslate
+    return { left: formatPageFooterStat(layout.left, ctx, t), right: formatPageFooterStat(layout.right, ctx, t) }
   }
 
   function updateHeadsFeet(renderer: FoliateRenderer, theme: { fg: string; bg: string }) {
@@ -432,7 +443,7 @@ export function useReaderProgress(
     const DEFAULT_FONT_SIZE = '0.875rem'
 
     const buildStyle = () => {
-      const base = `width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: ${DEFAULT_FONT_SIZE}; font-family: inherit;`
+      const base = `width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: ${DEFAULT_FONT_SIZE}; font-family: inherit;`
       return `${base} color: ${theme.fg};`
     }
 
@@ -466,46 +477,51 @@ export function useReaderProgress(
 
     if (!renderer.feet?.length) return
 
-    const { left, right } = buildFooterContent(footerMode.value)
+    if (footerLayout.value.hidden) {
+      renderer.feet.forEach((footEl: HTMLElement) => footEl?.replaceChildren())
+      return
+    }
+
+    const { left, right } = buildFooterContent(renderer)
     const totalCols = renderer.feet.length
+    // A tap on the footer moves through the presets; once the reader picks the sides themselves a
+    // stray tap near the page edge must not throw that choice away.
+    const tapCycles = isPresetPageFooter(footerLayout.value, footerMode.value)
+
+    const sideSpan = (text: string, align: 'left' | 'right') => {
+      const span = document.createElement('span')
+      span.textContent = text
+      span.style.textAlign = align
+      span.style.minWidth = '0'
+      span.style.overflow = 'hidden'
+      span.style.textOverflow = 'ellipsis'
+      span.style.whiteSpace = 'nowrap'
+      return span
+    }
 
     renderer.feet.forEach((footEl: HTMLElement, index: number) => {
       if (!footEl) return
       const div = document.createElement('div')
       div.style.cssText = style
-      div.style.cursor = 'pointer'
-      div.addEventListener('click', (e) => {
-        e.stopPropagation()
-        cycleFooterMode()
-        updateHeadsFeet(renderer, theme)
-      })
+      if (tapCycles) {
+        div.style.cursor = 'pointer'
+        div.addEventListener('click', (e) => {
+          e.stopPropagation()
+          cycleFooterMode()
+          updateHeadsFeet(renderer, theme)
+        })
+      }
 
       if (isSingleColumn) {
-        const leftSpan = document.createElement('span')
-        leftSpan.textContent = left
-        leftSpan.style.textAlign = 'left'
-
-        const rightSpan = document.createElement('span')
-        rightSpan.textContent = right
-        rightSpan.style.textAlign = 'right'
-
-        div.appendChild(leftSpan)
-        div.appendChild(rightSpan)
+        div.appendChild(sideSpan(left, 'left'))
+        div.appendChild(sideSpan(right, 'right'))
       } else {
         if (index === 0) {
-          const leftSpan = document.createElement('span')
-          leftSpan.textContent = left
-          leftSpan.style.textAlign = 'left'
-          div.appendChild(leftSpan)
+          div.appendChild(sideSpan(left, 'left'))
           div.appendChild(document.createElement('span'))
         } else if (index === totalCols - 1) {
-          const spacer = document.createElement('span')
-          div.appendChild(spacer)
-
-          const rightSpan = document.createElement('span')
-          rightSpan.textContent = right
-          rightSpan.style.textAlign = 'right'
-          div.appendChild(rightSpan)
+          div.appendChild(document.createElement('span'))
+          div.appendChild(sideSpan(right, 'right'))
         }
       }
 
@@ -537,6 +553,7 @@ export function useReaderProgress(
     timeSection,
     timeTotal,
     footerMode,
+    footerLayout,
     load,
     checkForNewerPosition,
     adoptNewerPosition,

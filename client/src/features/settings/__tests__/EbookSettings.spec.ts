@@ -149,4 +149,48 @@ describe('EbookSettings', () => {
       fontStyle: 'italic',
     })
   })
+
+  describe('page footer', () => {
+    function selectByLabel(wrapper: ReturnType<typeof mount>, labelText: string) {
+      const label = wrapper.findAll('label').find((candidate) => candidate.text() === labelText)
+      return wrapper.get(`select[id="${label?.attributes('for')}"]`)
+    }
+
+    beforeEach(() => {
+      delete readerSettingsMock.effective.value.footerLeft
+      delete readerSettingsMock.effective.value.footerRight
+      delete readerSettingsMock.effective.value.footerHidden
+    })
+
+    it('shows the sides the saved preset resolves to', async () => {
+      const wrapper = mount(EbookSettings, { props: { embedded: true } })
+      await flushPromises()
+
+      expect((selectByLabel(wrapper, 'Left side').element as HTMLSelectElement).value).toBe('bookPage')
+      expect((selectByLabel(wrapper, 'Right side').element as HTMLSelectElement).value).toBe('bookPercent')
+    })
+
+    it('saves each side and the footer switch as ebook defaults', async () => {
+      const wrapper = mount(EbookSettings, { props: { embedded: true } })
+      await flushPromises()
+
+      await selectByLabel(wrapper, 'Left side').setValue('chapterPagesLeft')
+      await selectByLabel(wrapper, 'Right side').setValue('clock')
+      const footerSwitch = wrapper.get('[data-testid="ebook-page-footer-settings"] [role="switch"]')
+      await footerSwitch.trigger('click')
+
+      expect(readerSettingsMock.update).toHaveBeenCalledWith({ footerLeft: 'chapterPagesLeft' })
+      expect(readerSettingsMock.update).toHaveBeenCalledWith({ footerRight: 'clock' })
+      expect(readerSettingsMock.update).toHaveBeenCalledWith({ footerHidden: true })
+    })
+
+    it('keeps the side pickers out of reach while the footer is hidden', async () => {
+      readerSettingsMock.effective.value.footerHidden = true
+      const wrapper = mount(EbookSettings, { props: { embedded: true } })
+      await flushPromises()
+
+      expect(selectByLabel(wrapper, 'Left side').attributes('disabled')).toBeDefined()
+      expect(selectByLabel(wrapper, 'Right side').attributes('disabled')).toBeDefined()
+    })
+  })
 })

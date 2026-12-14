@@ -1,7 +1,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
+import { i18n } from '@/i18n'
 import { formatTimeRemaining, useReaderProgress } from '../useReaderProgress'
-import type { RelocateDetail } from '../../../epub/composables/useFoliate'
+import type { PageFooterLayout } from '../../lib/page-footer'
+import type { FoliateRenderer, RelocateDetail } from '../../../epub/composables/useFoliate'
 
 const apiMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>())
 vi.mock('@/lib/api', () => ({ api: apiMock }))
@@ -267,5 +269,110 @@ describe('useReaderProgress', () => {
     expect(apiMock).not.toHaveBeenCalled()
 
     vi.useRealTimers()
+  })
+
+  describe('page footer', () => {
+    const theme = { fg: '#111', bg: '#fff' }
+
+    function makeRenderer(columns = 1, page = 3, pages = 14) {
+      const make = () => Array.from({ length: columns }, () => document.createElement('div'))
+      return {
+        heads: make(),
+        feet: make(),
+        page,
+        pages,
+        setAttribute: vi.fn<() => void>(),
+        removeAttribute: vi.fn<() => void>(),
+      } as unknown as FoliateRenderer & {
+        feet: HTMLElement[]
+      }
+    }
+
+    function footerTexts(renderer: { feet: HTMLElement[] }) {
+      return renderer.feet.map((foot) => Array.from(foot.querySelectorAll('span')).map((span) => span.textContent))
+    }
+
+    beforeEach(() => {
+      i18n.global.locale.value = 'en'
+    })
+
+    it('draws the preset sides when no layout is given', () => {
+      const progress = useReaderProgress(1, 1, elapsedMinutes, 0)
+      progress.onRelocate(makeDetail())
+      const renderer = makeRenderer()
+
+      progress.updateHeadsFeet(renderer, theme)
+
+      expect(footerTexts(renderer)).toEqual([['Page 36 of 100', '35%']])
+    })
+
+    it('draws the sides the reader chose, counting pages within the chapter', () => {
+      const layout = ref<PageFooterLayout>({ hidden: false, left: 'chapterPagesLeft', right: 'chapterTitle' })
+      const progress = useReaderProgress(1, 1, elapsedMinutes, 0, { pageFooter: layout })
+      progress.onRelocate(makeDetail())
+      const renderer = makeRenderer(1, 3, 14)
+
+      progress.updateHeadsFeet(renderer, theme)
+      expect(footerTexts(renderer)).toEqual([['9 pages left in chapter', 'Chapter 3']])
+
+      layout.value = { hidden: false, left: 'none', right: 'chapterPage' }
+      progress.updateHeadsFeet(renderer, theme)
+      expect(footerTexts(renderer)).toEqual([['', '3 of 12 in chapter']])
+    })
+
+    it('splits the sides over the first and last column of a spread', () => {
+      const progress = useReaderProgress(1, 1, elapsedMinutes, 2)
+      progress.onRelocate(makeDetail())
+      const renderer = makeRenderer(2)
+
+      progress.updateHeadsFeet(renderer, theme)
+
+      expect(footerTexts(renderer)).toEqual([
+        ['Chapter 3 of 10', ''],
+        ['', '13 min left in chapter'],
+      ])
+    })
+
+    it('leaves the footer empty when the reader hid it', () => {
+      const progress = useReaderProgress(1, 1, elapsedMinutes, 0, { pageFooter: { hidden: true, left: 'clock', right: 'bookPercent' } })
+      progress.onRelocate(makeDetail())
+      const renderer = makeRenderer()
+
+      progress.updateHeadsFeet(renderer, theme)
+
+      expect(renderer.feet[0]?.childElementCount).toBe(0)
+    })
+
+    it('moves to the next preset on a tap and reports it', () => {
+      const onFooterModeCycled = vi.fn<(mode: 0 | 1 | 2) => void>()
+      const progress = useReaderProgress(1, 1, elapsedMinutes, 0, { onFooterModeCycled })
+      progress.onRelocate(makeDetail())
+      const renderer = makeRenderer()
+      progress.updateHeadsFeet(renderer, theme)
+
+      const footer = renderer.feet[0]!.firstElementChild as HTMLElement
+      footer.click()
+
+      expect(onFooterModeCycled).toHaveBeenCalledWith(1)
+      expect(progress.footerMode.value).toBe(1)
+      expect(footerTexts(renderer)[0]?.[0]).toBe('Reading: < 1 min')
+    })
+
+    it('ignores a tap once the reader picked the sides themselves', () => {
+      const onFooterModeCycled = vi.fn<(mode: 0 | 1 | 2) => void>()
+      const progress = useReaderProgress(1, 1, elapsedMinutes, 0, {
+        pageFooter: { hidden: false, left: 'clock', right: 'chapterPagesLeft' },
+        onFooterModeCycled,
+      })
+      progress.onRelocate(makeDetail())
+      const renderer = makeRenderer()
+      progress.updateHeadsFeet(renderer, theme)
+
+      const footer = renderer.feet[0]!.firstElementChild as HTMLElement
+      footer.click()
+
+      expect(onFooterModeCycled).not.toHaveBeenCalled()
+      expect(progress.footerMode.value).toBe(0)
+    })
   })
 })

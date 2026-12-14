@@ -13,6 +13,7 @@ import {
   EPUB_WORD_SPACING_MAX,
   EPUB_WORD_SPACING_MIN,
   isCustomFontCssFamily,
+  isPageFooterStat,
   type FontNamedInstance,
   type FontVariant,
 } from '@bookorbit/types'
@@ -41,6 +42,12 @@ import { builtInVariants, closestVariant, familyVariants, fontVariantLabel, isSa
 import ReaderRangeField from '@/features/reader/shared/components/ReaderRangeField.vue'
 import ReaderSegmentedControl from '@/features/reader/shared/components/ReaderSegmentedControl.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
+import {
+  PAGE_FOOTER_STAT_OPTIONS,
+  pageFooterStatLabelKey,
+  type PageFooterLayout,
+  type PageFooterSettings,
+} from '@/features/reader/shared/lib/page-footer'
 
 const { t } = useI18n()
 
@@ -51,6 +58,8 @@ const props = defineProps<{
   canReset?: boolean
   toolbarPinnedByDefault: boolean
   toolbarPinned: boolean
+  /** The in-page footer as it resolves now; the section is left out when the reader has none to offer. */
+  pageFooter?: PageFooterLayout
 }>()
 
 const emit = defineEmits<{
@@ -58,6 +67,7 @@ const emit = defineEmits<{
   reset: []
   'update:toolbarPinnedByDefault': [pinned: boolean]
   toggleToolbarPin: []
+  updatePageFooter: [patch: Partial<PageFooterSettings>]
 }>()
 
 const COLUMN_MIN = 1
@@ -71,6 +81,26 @@ const toolbarPinLabelId = useId()
 const toolbarPinHintId = useId()
 const justifyLabelId = `reader-justify-${useId()}`
 const hyphenationLabelId = `reader-hyphenation-${useId()}`
+const footerShowLabelId = useId()
+const footerShowHintId = useId()
+const footerLeftId = useId()
+const footerRightId = useId()
+
+const footerStatOptions = computed(() => PAGE_FOOTER_STAT_OPTIONS.map((stat) => ({ value: stat, label: t(pageFooterStatLabelKey(stat)) })))
+
+function setFooterShown(shown: boolean) {
+  emit('updatePageFooter', { footerHidden: !shown })
+}
+
+function setFooterLeft(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  if (isPageFooterStat(value)) emit('updatePageFooter', { footerLeft: value })
+}
+
+function setFooterRight(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  if (isPageFooterStat(value)) emit('updatePageFooter', { footerRight: value })
+}
 
 function onContentScroll() {
   isScrolled.value = (contentRef.value?.scrollTop ?? 0) > 0
@@ -389,6 +419,8 @@ function variantLabel(variant: FontNamedInstance): string {
 const groupLabelClass = 'mb-2 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
 const stepperButtonClass =
   'flex h-10 flex-1 items-center justify-center rounded-lg border border-border font-serif text-foreground transition-colors hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent'
+const footerSelectClass =
+  'h-10 w-full min-w-0 rounded-lg border border-border bg-card px-2 text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55'
 const cardBaseClass =
   'group rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/55 focus-visible:ring-offset-1 focus-visible:ring-offset-card'
 </script>
@@ -638,6 +670,38 @@ const cardBaseClass =
             :aria-label="t('reader.settings.readingFlow')"
             @update:model-value="setFlow"
           />
+        </div>
+
+        <div v-if="pageFooter" class="border-b border-border px-4 py-3.5" data-testid="reader-page-footer-settings">
+          <p :class="groupLabelClass">{{ t('bookorbitpp.readerChrome.footer.title') }}</p>
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p :id="footerShowLabelId" class="text-[13px] font-medium text-foreground">{{ t('bookorbitpp.readerChrome.footer.show') }}</p>
+              <p :id="footerShowHintId" class="mt-0.5 text-xs text-muted-foreground">
+                {{ t(state.flow === 'scrolled' ? 'bookorbitpp.readerChrome.footer.scrolledHint' : 'bookorbitpp.readerChrome.footer.appliesToAll') }}
+              </p>
+            </div>
+            <ToggleSwitch
+              :model-value="!pageFooter.hidden"
+              :aria-labelledby="footerShowLabelId"
+              :aria-describedby="footerShowHintId"
+              @update:model-value="setFooterShown"
+            />
+          </div>
+          <div v-if="!pageFooter.hidden" class="mt-3 grid grid-cols-2 gap-2">
+            <div class="flex min-w-0 flex-col gap-1">
+              <label :for="footerLeftId" class="text-xs text-muted-foreground">{{ t('bookorbitpp.readerChrome.footer.left') }}</label>
+              <select :id="footerLeftId" :value="pageFooter.left" :class="footerSelectClass" @change="setFooterLeft">
+                <option v-for="option in footerStatOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </div>
+            <div class="flex min-w-0 flex-col gap-1">
+              <label :for="footerRightId" class="text-xs text-muted-foreground">{{ t('bookorbitpp.readerChrome.footer.right') }}</label>
+              <select :id="footerRightId" :value="pageFooter.right" :class="footerSelectClass" @change="setFooterRight">
+                <option v-for="option in footerStatOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <details class="group/adv">

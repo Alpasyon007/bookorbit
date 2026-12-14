@@ -126,7 +126,9 @@ function handleToggleCompanion() {
 </script>
 
 <template>
-  <header class="relative z-50 flex h-11 shrink-0 items-center gap-1 border-b border-border bg-background/95 px-2 backdrop-blur-md sm:px-3">
+  <header
+    class="relative z-50 box-content flex h-11 shrink-0 items-center gap-1 border-b border-border bg-background/95 px-2 pt-(--app-safe-top) backdrop-blur-md sm:px-3"
+  >
     <div class="flex shrink-0 items-center gap-1">
       <Tooltip>
         <TooltipTrigger as-child>
@@ -331,13 +333,23 @@ function handleToggleCompanion() {
             <Pin v-else :size="15" />
             {{ props.headerPinned ? t('reader.pdf.toolbar.unpinHeaderShort') : t('reader.pdf.toolbar.pinHeaderShort') }}
           </button>
+          <button
+            v-if="props.companionAvailable"
+            class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs hover:bg-muted"
+            :class="props.companionOpen ? 'bg-muted text-foreground' : ''"
+            :aria-pressed="props.companionOpen"
+            data-testid="pdf-menu-companion"
+            @click="handleToggleCompanion"
+          >
+            <MessagesSquare :size="15" /> {{ t('bookorbitpp.readingCompanion.open') }}
+          </button>
         </DropdownMenuContent>
       </DropdownMenu>
 
       <Tooltip v-if="props.companionAvailable">
         <TooltipTrigger as-child>
           <button
-            class="viewer-btn"
+            class="viewer-btn hidden md:flex"
             :class="props.companionOpen ? '!bg-muted !text-primary' : ''"
             :aria-label="t('bookorbitpp.readingCompanion.open')"
             :aria-pressed="props.companionOpen"

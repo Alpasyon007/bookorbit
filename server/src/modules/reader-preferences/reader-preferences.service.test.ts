@@ -511,6 +511,69 @@ describe('ReaderPreferencesService', () => {
       await expect(service.upsertDefault(1, 'epub', withoutFooterMode)).rejects.toThrow(BadRequestException);
     });
 
+    it('accepts a full epub default without the optional page footer keys', async () => {
+      await service.upsertDefault(1, 'epub', validEpubDefaults);
+
+      const saved = mockRepo.upsertDefault.mock.calls[0]?.[2] as Record<string, unknown>;
+      expect(saved).not.toHaveProperty('footerLeft');
+      expect(saved).not.toHaveProperty('footerRight');
+      expect(saved).not.toHaveProperty('footerHidden');
+    });
+
+    it('accepts a full epub default carrying page footer sides and visibility', async () => {
+      await service.upsertDefault(1, 'epub', {
+        ...validEpubDefaults,
+        footerLeft: 'chapterPagesLeft',
+        footerRight: 'clock',
+        footerHidden: true,
+      });
+
+      expect(mockRepo.upsertDefault).toHaveBeenCalledWith(
+        1,
+        'epub',
+        expect.objectContaining({ footerLeft: 'chapterPagesLeft', footerRight: 'clock', footerHidden: true }),
+      );
+    });
+
+    it.each(['none', 'chapterPage', 'chapterPagesLeft', 'chapterTimeLeft', 'bookTimeLeft', 'bookPercent', 'chapterTitle', 'clock'])(
+      'accepts the page footer stat %s on a per-book delta',
+      async (stat) => {
+        const user = makeUser();
+        mockBookService.verifyFileAccess.mockResolvedValueOnce({ format: 'epub' });
+
+        await service.patchPreference(user, 30, { footerLeft: stat });
+
+        expect(mockRepo.patchPreference).toHaveBeenCalledWith(7, 30, { footerLeft: stat }, []);
+      },
+    );
+
+    it.each([
+      ['footerLeft', 'pagesLeft'],
+      ['footerRight', 3],
+      ['footerHidden', 'yes'],
+    ])('rejects the page footer setting %s=%s', async (field, value) => {
+      const user = makeUser();
+      mockBookService.verifyFileAccess.mockResolvedValueOnce({ format: 'epub' });
+
+      await expect(service.patchPreference(user, 31, { [field]: value })).rejects.toThrow(BadRequestException);
+      expect(mockRepo.patchPreference).not.toHaveBeenCalled();
+    });
+
+    it('patches the epub defaults with only the page footer keys sent', async () => {
+      await service.patchDefault(9, 'epub', { footerRight: 'chapterTitle', footerHidden: false });
+
+      expect(mockRepo.patchDefault).toHaveBeenCalledWith(9, 'epub', EPUB_READER_DEFAULTS, { footerRight: 'chapterTitle', footerHidden: false });
+    });
+
+    it('lets a per-book delta drop a page footer side through "unset"', async () => {
+      const user = makeUser();
+      mockBookService.verifyFileAccess.mockResolvedValueOnce({ format: 'epub' });
+
+      await service.patchPreference(user, 32, undefined, ['footerLeft', 'footerHidden']);
+
+      expect(mockRepo.patchPreference).toHaveBeenCalledWith(7, 32, {}, ['footerLeft', 'footerHidden']);
+    });
+
     it('requires fixedLayoutSpread when saving full epub defaults', async () => {
       const withoutSpread = { ...validEpubDefaults };
       delete (withoutSpread as Record<string, unknown>).fixedLayoutSpread;

@@ -35,6 +35,7 @@ import { DEFAULT_WIDE_PAGE_RATIO_THRESHOLD, createCbzSpreadLayout } from './lib/
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import ReaderSettingsSheet from '@/features/reader/shared/components/ReaderSettingsSheet.vue'
+import ReaderOverflowMenu, { type ReaderMenuAction } from '@/features/reader/shared/components/ReaderOverflowMenu.vue'
 import CbzSettingsPanel from './components/CbzSettingsPanel.vue'
 import NextIssueCard from './components/NextIssueCard.vue'
 import DjvuTextSheet from '../djvu/DjvuTextSheet.vue'
@@ -67,7 +68,7 @@ const router = useRouter()
 const trackingEnabled = computed(() => !props.peekMode)
 
 const { headerVisible, footerVisible, isPinned, handleMiddleTap, togglePinned, showHeader, showFooter, setVisibilityLock } = useVisibility()
-const { isFullscreen, toggleFullscreen } = useFullscreen()
+const { isFullscreen, toggleFullscreen } = useFullscreen(undefined, { controlsVisible: headerVisible })
 
 const { onActivity, elapsedMinutes } = useReadingSession(
   props.fileId,
@@ -275,11 +276,18 @@ function onControlsBlur(event: FocusEvent) {
   const next = event.relatedTarget
   if (!(next instanceof HTMLElement && next.closest('[data-reader-controls]'))) controlsFocused.value = false
 }
-watch([showSettings, showPageText, controlsFocused, notesHoldControls, companion.open], ([settings, text, focused, notes, companionOpen]) => {
-  setVisibilityLock(settings || text || focused || notes || companionOpen)
-  // The floating notes panel sits between the two bars, so it holds both on screen.
-  if (focused || notes) footerVisible.value = true
-})
+const headerMenuOpen = ref(false)
+function setHeaderMenuOpen(open: boolean) {
+  headerMenuOpen.value = open
+}
+watch(
+  [showSettings, showPageText, controlsFocused, notesHoldControls, companion.open, headerMenuOpen],
+  ([settings, text, focused, notes, companionOpen, menuOpen]) => {
+    setVisibilityLock(settings || text || focused || notes || companionOpen || menuOpen)
+    // The floating notes panel sits between the two bars, so it holds both on screen.
+    if (focused || notes) footerVisible.value = true
+  },
+)
 
 // The settings surface is one panel in two containers: an anchored popover where there
 // is room beside the page, a bottom sheet where the thumb is and the page must stay visible.
@@ -534,6 +542,37 @@ const notesButtonLabel = computed(() => {
   const count = notesHere.value.length
   if (count === 0) return t('reader.cbz.notes.button')
   return t(visiblePages.value.length > 1 ? 'reader.cbz.notes.buttonOnPages' : 'reader.cbz.notes.buttonOnPage', { count })
+})
+
+/** Phones keep back, the title and settings on the bar; every other control waits in one menu. */
+const compactMenuActions = computed<ReaderMenuAction[]>(() => {
+  const actions: ReaderMenuAction[] = []
+  if (notesAvailable.value) {
+    actions.push({ id: 'notes', label: notesButtonLabel.value, icon: StickyNote, pressed: notesPanelOpen.value, opensPanel: true, run: toggleNotes })
+  }
+  actions.push(
+    { id: 'fullscreen', label: fullscreenLabel.value, icon: isFullscreen.value ? Minimize : Maximize, run: toggleFullscreen },
+    {
+      id: 'pin',
+      label: t(isPinned.value ? 'reader.pageImages.unpin' : 'reader.pageImages.pin'),
+      icon: isPinned.value ? PinOff : Pin,
+      run: togglePinned,
+    },
+  )
+  if (props.source === 'djvu') {
+    actions.push({ id: 'pageText', label: t('reader.djvu.pageText'), icon: FileText, opensPanel: true, run: openPageText })
+  }
+  if (companion.available.value) {
+    actions.push({
+      id: 'companion',
+      label: t('bookorbitpp.readingCompanion.open'),
+      icon: MessagesSquare,
+      pressed: companion.open.value,
+      opensPanel: true,
+      run: toggleCompanion,
+    })
+  }
+  return actions
 })
 
 function openAddNote() {
@@ -1114,7 +1153,7 @@ onUnmounted(() => {
       :class="headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'"
       :style="dockInsetStyle"
     >
-      <div class="h-12 flex items-center gap-1 px-3 bg-background/90 backdrop-blur-md border-b border-border">
+      <div class="box-content h-12 flex items-center gap-1 px-3 pt-(--app-safe-top) bg-background/90 backdrop-blur-md border-b border-border">
         <button
           class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
           :aria-label="t('common.back')"
@@ -1164,83 +1203,85 @@ onUnmounted(() => {
             <TooltipContent>{{ t('reader.cbz.zoomIn') }}</TooltipContent>
           </Tooltip>
         </div>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <button
-              ref="notesToggle"
-              type="button"
-              class="viewer-btn relative focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-              :class="notesPanelOpen ? '!bg-muted !text-primary' : ''"
-              :aria-label="notesButtonLabel"
-              :aria-expanded="notesPanelOpen"
-              :disabled="!notesAvailable"
-              data-testid="comic-notes-toggle"
-              @click="toggleNotes"
-            >
-              <StickyNote :size="15" />
-              <span
-                v-if="notesHereColor"
-                aria-hidden="true"
-                class="absolute end-1 top-1 size-2 rounded-full ring-2 ring-background"
-                :style="{ background: notesHereColor }"
-              />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{{ notesButtonLabel }}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <button
-              class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-              :aria-label="fullscreenLabel"
-              @click="toggleFullscreen"
-            >
-              <Minimize v-if="isFullscreen" :size="15" />
-              <Maximize v-else :size="15" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{{ fullscreenLabel }}</TooltipContent>
-        </Tooltip>
+        <template v-if="!isCompact">
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                ref="notesToggle"
+                type="button"
+                class="viewer-btn relative focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                :class="notesPanelOpen ? '!bg-muted !text-primary' : ''"
+                :aria-label="notesButtonLabel"
+                :aria-expanded="notesPanelOpen"
+                :disabled="!notesAvailable"
+                data-testid="comic-notes-toggle"
+                @click="toggleNotes"
+              >
+                <StickyNote :size="15" />
+                <span
+                  v-if="notesHereColor"
+                  aria-hidden="true"
+                  class="absolute end-1 top-1 size-2 rounded-full ring-2 ring-background"
+                  :style="{ background: notesHereColor }"
+                />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{{ notesButtonLabel }}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                :aria-label="fullscreenLabel"
+                @click="toggleFullscreen"
+              >
+                <Minimize v-if="isFullscreen" :size="15" />
+                <Maximize v-else :size="15" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{{ fullscreenLabel }}</TooltipContent>
+          </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <button
-              class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-              :class="isPinned ? '!bg-muted !text-primary' : ''"
-              :aria-label="t(isPinned ? 'reader.pageImages.unpin' : 'reader.pageImages.pin')"
-              @click="togglePinned"
-            >
-              <PinOff v-if="isPinned" :size="15" />
-              <Pin v-else :size="15" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{{ t(isPinned ? 'reader.pageImages.unpin' : 'reader.pageImages.pin') }}</TooltipContent>
-        </Tooltip>
-        <button
-          v-if="props.source === 'djvu'"
-          type="button"
-          class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-          :aria-label="t('reader.djvu.pageText')"
-          :title="t('reader.djvu.pageText')"
-          @click="openPageText"
-        >
-          <FileText :size="16" />
-        </button>
-        <Tooltip v-if="companion.available.value">
-          <TooltipTrigger as-child>
-            <button
-              type="button"
-              class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-              :class="companion.open.value ? '!bg-muted !text-primary' : ''"
-              :aria-label="t('bookorbitpp.readingCompanion.open')"
-              :aria-pressed="companion.open.value"
-              @click="toggleCompanion"
-            >
-              <MessagesSquare :size="15" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{{ t('bookorbitpp.readingCompanion.open') }}</TooltipContent>
-        </Tooltip>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                :class="isPinned ? '!bg-muted !text-primary' : ''"
+                :aria-label="t(isPinned ? 'reader.pageImages.unpin' : 'reader.pageImages.pin')"
+                @click="togglePinned"
+              >
+                <PinOff v-if="isPinned" :size="15" />
+                <Pin v-else :size="15" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{{ t(isPinned ? 'reader.pageImages.unpin' : 'reader.pageImages.pin') }}</TooltipContent>
+          </Tooltip>
+          <button
+            v-if="props.source === 'djvu'"
+            type="button"
+            class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+            :aria-label="t('reader.djvu.pageText')"
+            :title="t('reader.djvu.pageText')"
+            @click="openPageText"
+          >
+            <FileText :size="16" />
+          </button>
+          <Tooltip v-if="companion.available.value">
+            <TooltipTrigger as-child>
+              <button
+                type="button"
+                class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                :class="companion.open.value ? '!bg-muted !text-primary' : ''"
+                :aria-label="t('bookorbitpp.readingCompanion.open')"
+                :aria-pressed="companion.open.value"
+                @click="toggleCompanion"
+              >
+                <MessagesSquare :size="15" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{{ t('bookorbitpp.readingCompanion.open') }}</TooltipContent>
+          </Tooltip>
+        </template>
         <template v-if="isCompact">
           <button
             class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
@@ -1260,6 +1301,7 @@ onUnmounted(() => {
               @reset="resetBookViewSettings"
             />
           </ReaderSettingsSheet>
+          <ReaderOverflowMenu :actions="compactMenuActions" :indicator-color="notesHereColor" :icon-size="16" @update:open="setHeaderMenuOpen" />
         </template>
 
         <Popover v-else :open="showSettings" @update:open="onSettingsOpenChange">
@@ -1410,7 +1452,9 @@ onUnmounted(() => {
       :class="footerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'"
       :style="dockInsetStyle"
     >
-      <div class="h-12 sm:h-14 flex items-center gap-1.5 px-2 sm:gap-3 sm:px-4 bg-background/90 backdrop-blur-md border-t border-border">
+      <div
+        class="box-content h-12 sm:h-14 flex items-center gap-1.5 px-2 pb-(--app-safe-bottom) sm:gap-3 sm:px-4 bg-background/90 backdrop-blur-md border-t border-border"
+      >
         <div class="hidden sm:block">
           <Tooltip>
             <TooltipTrigger as-child>

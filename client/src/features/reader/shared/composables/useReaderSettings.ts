@@ -27,6 +27,7 @@ import {
   READER_GROUP_DEFAULTS,
   getFormatGroup,
   isCssFontWeight,
+  isPageFooterStat,
 } from '@bookorbit/types'
 
 // -- Shared localStorage helpers --
@@ -138,6 +139,15 @@ function sanitizeEpubPartialSettings(settings: unknown): Partial<EpubReaderSetti
   }
   if (settings.fixedLayoutSpread === 'auto' || settings.fixedLayoutSpread === 'none') {
     out.fixedLayoutSpread = settings.fixedLayoutSpread
+  }
+  if (isPageFooterStat(settings.footerLeft)) {
+    out.footerLeft = settings.footerLeft
+  }
+  if (isPageFooterStat(settings.footerRight)) {
+    out.footerRight = settings.footerRight
+  }
+  if (typeof settings.footerHidden === 'boolean') {
+    out.footerHidden = settings.footerHidden
   }
 
   return out

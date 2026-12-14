@@ -20608,6 +20608,7 @@
       }
     },
     "storyGuideReader": {
+      "openFromBook": "Open story guide",
       "title": "Story guide",
       "description": "People, places and terms from what you've read so far.",
       "close": "Close story guide",
@@ -21012,6 +21013,10 @@
       }
     },
     "nativeApp": {
+      "appRoutesRefused": {
+        "title": "Your server blocks app features",
+        "description": "Update the server to this BookOrbit++ build, or set FORK_OPEN_APP_ROUTES=true and restart it. Story guides, the notebook, Year in Review and other app features need it."
+      },
       "server": {
         "heading": "Connect to your server",
         "change": "Change",
@@ -21026,6 +21031,44 @@
           "invalid": "Enter a server address such as https://books.example.com",
           "unavailable": "Choosing a server only works inside the BookOrbit++ app.",
           "failed": "Could not connect to that server. Check the address and that the server is running."
+        }
+      }
+    },
+    "readerChrome": {
+      "header": {
+        "more": "More reader actions",
+        "bookmark": "Bookmark this page",
+        "tapZones": "Show tap zones"
+      },
+      "footer": {
+        "title": "Page footer",
+        "show": "Show page footer",
+        "showHint": "Reading details under the text when reading in pages.",
+        "left": "Left side",
+        "right": "Right side",
+        "appliesToAll": "Applies to every book.",
+        "scrolledHint": "The page footer appears when reading in pages.",
+        "stat": {
+          "none": "Nothing",
+          "chapterPage": "Page in chapter",
+          "chapterPagesLeft": "Pages left in chapter",
+          "chapterTimeLeft": "Time left in chapter",
+          "bookTimeLeft": "Time left in book",
+          "bookPercent": "Book percentage",
+          "chapterTitle": "Chapter title",
+          "clock": "Clock",
+          "bookPage": "Page in book",
+          "chapterNumber": "Chapter number",
+          "sessionTime": "Reading session time"
+        },
+        "value": {
+          "chapterPage": "{current} of {total} in chapter",
+          "chapterPagesLeft": "{count, plural, =0 {Last page in chapter} one {# page left in chapter} other {# pages left in chapter}}",
+          "chapterTimeLeft": "{time} left in chapter",
+          "bookTimeLeft": "{time} left in book",
+          "bookPage": "Page {current} of {total}",
+          "chapterNumber": "Chapter {current} of {total}",
+          "sessionTime": "Reading: {time}"
         }
       }
     }

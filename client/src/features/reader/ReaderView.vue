@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useLocalStorage } from '@vueuse/core'
+import { useIntervalFn, useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { useFoliate, type RelocateDetail } from './epub/composables/useFoliate'
 import { getSelectionAnchor, type SelectionDetail } from './epub/composables/useFoliateSelection'
 import { useReaderProgress, type NewerPosition } from './shared/composables/useReaderProgress'
+import {
+  pageFooterPresetSettings,
+  pageFooterUsesClock,
+  resolvePageFooter,
+  type FooterDisplayMode,
+  type PageFooterSettings,
+} from './shared/lib/page-footer'
 import { useReadingSession } from './shared/composables/useReadingSession'
 import { useReaderPageTitle } from './shared/composables/useReaderPageTitle'
 import { useReaderState } from './epub/composables/useReaderState'
@@ -70,6 +77,7 @@ import { createEpubTextSource } from '@/features/reading-companion/lib/epub-text
 import StoryGuideReaderPanel from '@/features/story-guide/reader/StoryGuideReaderPanel.vue'
 import type { StoryGuideReaderLocation } from '@/features/story-guide/reader/lib/story-guide-position'
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
+import { useReaderWidgetReport } from '@/features/native/widget/useReaderWidgetReport'
 
 const PdfV4ReaderView = defineAsyncComponent(() => import('./pdf-v4/PdfV4ReaderView.vue'))
 
@@ -107,6 +115,7 @@ const sidebarLocationMetaByCfi = ref<Record<string, { chapterTitle: string | nul
 let sidebarLocationResolveSeq = 0
 
 const bookSettings = useReaderSettings(fileId, fileFormat)
+const pageFooterLayout = computed(() => resolvePageFooter(bookSettings.effective.value as EpubReaderSettings))
 // False when overrideBookFormatting is off and the book has no per-book delta.
 // Prevents injecting any CSS so the book renders with its own embedded styles.
 const shouldApplyStyles = ref(true)
@@ -155,8 +164,11 @@ const progress = useReaderProgress(bookId, fileId, elapsedMinutes, 0, {
   trackingEnabled,
   narrationSeconds: narrationSecondsAt,
   onNarrationMovedBack: handleNarrationMovedBack,
+  pageFooter: pageFooterLayout,
+  onFooterModeCycled: handleFooterModeCycled,
 })
 const { cfi, chapterTitle, sectionIndex, totalSections, fraction, locationTotal, footerMode, cycleFooterMode, updateHeadsFeet } = progress
+useReaderWidgetReport({ bookId, fileId, fileFormat, detail: bookMeta, percentage: progress.percentage, enabled: trackingEnabled })
 
 const { user } = useAuth()
 const toolbarPinnedByDefault = useLocalStorage(
@@ -171,7 +183,28 @@ const showReaderHeader = computed(() => headerVisible.value && !showTapZones.val
 function setToolbarPinnedByDefault(pinned: boolean) {
   toolbarPinnedByDefault.value = pinned
 }
-const { toggleFullscreen } = useFullscreen()
+
+// The page footer is a reading preference rather than a look for one book, so it is saved on the
+// account's ebook defaults and follows the reader into every book.
+function updatePageFooter(patch: Partial<PageFooterSettings>) {
+  bookSettings.updateDefaultSettings(patch)
+}
+
+function handleFooterModeCycled(mode: FooterDisplayMode) {
+  updatePageFooter(pageFooterPresetSettings(mode))
+  // Older readers pinned the mode on the book itself, which would otherwise outrank the new default.
+  if ((bookSettings.bookDelta.value as Partial<EpubReaderSettings> | null)?.footerDisplayMode !== undefined) {
+    bookSettings.updateBookSettings({ footerDisplayMode: mode })
+  }
+}
+
+function refreshPageFooter() {
+  const renderer = getRenderer()
+  if (renderer) updateHeadsFeet(renderer, activeMode.value)
+}
+
+const footerClock = useIntervalFn(refreshPageFooter, 20_000, { immediate: false })
+const { toggleFullscreen } = useFullscreen(undefined, { controlsVisible: () => isSpecializedReader || showReaderHeader.value })
 
 useWakeLock()
 
@@ -1183,23 +1216,32 @@ async function resetSettings() {
   }
 }
 
+watch(() => {
+  const { hidden, left, right } = pageFooterLayout.value
+  return `${hidden}:${left}:${right}`
+}, refreshPageFooter)
+
 watch(
-  () => footerMode.value,
-  (mode) => {
-    bookSettings.updateBookSettings({ footerDisplayMode: mode })
-    const renderer = getRenderer()
-    if (renderer) {
-      updateHeadsFeet(renderer, activeMode.value)
-    }
+  () => pageFooterUsesClock(pageFooterLayout.value),
+  (showsClock) => {
+    if (showsClock) footerClock.resume()
+    else footerClock.pause()
   },
+  { immediate: true },
 )
 
 function setSettingsOpen(open: boolean) {
   showSettings.value = open
 }
 
-watch(showSettings, (open) => {
-  setVisibilityLock(open)
+const headerMenuOpen = ref(false)
+
+function setHeaderMenuOpen(open: boolean) {
+  headerMenuOpen.value = open
+}
+
+watch([showSettings, headerMenuOpen], ([settingsOpen, menuOpen]) => {
+  setVisibilityLock(settingsOpen || menuOpen)
 })
 
 watch(
@@ -1438,6 +1480,7 @@ onUnmounted(() => {
     <div class="relative isolate flex min-w-0 flex-1 flex-col">
       <ReaderHeader
         :chapterTitle="chapterTitle"
+        :book-title="bookMeta?.title ?? ''"
         :isBookmarked="bookmarks.isCurrentCfiBookmarked.value"
         :settings-open="showSettings"
         :footerMode="footerMode"
@@ -1455,6 +1498,7 @@ onUnmounted(() => {
         @toggleSearch="toggleSearch"
         @toggleBookmark="handleToggleBookmark"
         @update:settings-open="setSettingsOpen"
+        @update:menu-open="setHeaderMenuOpen"
         @toggleFullscreen="toggleFullscreen"
         @toggleHelp="toggleHelpModal"
         @cycleFooterMode="cycleFooterMode"
@@ -1477,7 +1521,9 @@ onUnmounted(() => {
             :can-reset="bookSettings.isCustomized.value"
             :toolbar-pinned-by-default="toolbarPinnedByDefault"
             :toolbar-pinned="isPinned"
+            :page-footer="pageFooterLayout"
             @update="applyUpdate"
+            @update-page-footer="updatePageFooter"
             @reset="resetSettings"
             @update:toolbar-pinned-by-default="setToolbarPinnedByDefault"
             @toggle-toolbar-pin="togglePinned"

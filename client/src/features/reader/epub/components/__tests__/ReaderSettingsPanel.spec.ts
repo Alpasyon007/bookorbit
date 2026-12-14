@@ -408,4 +408,67 @@ describe('ReaderSettingsPanel', () => {
       expect(wrapper.emitted('update')?.[0]).toEqual([{ fontFamily: userCss('Full') }])
     })
   })
+
+  describe('page footer', () => {
+    const shownFooter = { hidden: false, left: 'bookPage', right: 'bookPercent' } as const
+
+    function selectByLabel(wrapper: VueWrapper, labelText: string) {
+      const label = wrapper.findAll('label').find((candidate) => candidate.text() === labelText)
+      return wrapper.get(`select[id="${label?.attributes('for')}"]`)
+    }
+
+    it('is left out when the reader has no page footer to offer', () => {
+      expect(mountPanel().find('[data-testid="reader-page-footer-settings"]').exists()).toBe(false)
+    })
+
+    it('shows what each side shows, with every stat to choose from', () => {
+      const wrapper = mountPanel({ pageFooter: { hidden: false, left: 'chapterPagesLeft', right: 'clock' } })
+
+      const left = selectByLabel(wrapper, 'Left side')
+      expect((left.element as HTMLSelectElement).value).toBe('chapterPagesLeft')
+      expect((selectByLabel(wrapper, 'Right side').element as HTMLSelectElement).value).toBe('clock')
+      expect(left.findAll('option').map((option) => option.text())).toEqual(
+        expect.arrayContaining([
+          'Nothing',
+          'Page in chapter',
+          'Pages left in chapter',
+          'Time left in chapter',
+          'Time left in book',
+          'Book percentage',
+          'Chapter title',
+          'Clock',
+        ]),
+      )
+    })
+
+    it('saves the side the reader picks', async () => {
+      const wrapper = mountPanel({ pageFooter: shownFooter })
+
+      await selectByLabel(wrapper, 'Left side').setValue('chapterTimeLeft')
+      await selectByLabel(wrapper, 'Right side').setValue('none')
+
+      expect(wrapper.emitted('updatePageFooter')).toEqual([[{ footerLeft: 'chapterTimeLeft' }], [{ footerRight: 'none' }]])
+    })
+
+    it('hides the footer with its switch and drops the side pickers', async () => {
+      const wrapper = mountPanel({ pageFooter: shownFooter })
+
+      await switchByLabel(wrapper, 'Show page footer')?.trigger('click')
+      expect(wrapper.emitted('updatePageFooter')?.[0]).toEqual([{ footerHidden: true }])
+
+      await wrapper.setProps({ pageFooter: { ...shownFooter, hidden: true } })
+      expect(wrapper.findAll('select')).toHaveLength(0)
+      expect(switchByLabel(wrapper, 'Show page footer')?.attributes('aria-checked')).toBe('false')
+    })
+
+    it('explains that the footer only shows in page mode while scrolling', () => {
+      const wrapper = mountPanel({ state: makeState({ flow: 'scrolled' }), pageFooter: shownFooter })
+
+      expect(wrapper.get('[data-testid="reader-page-footer-settings"]').text()).toContain('The page footer appears when reading in pages.')
+    })
+
+    it('is not offered for fixed-layout books', () => {
+      expect(mountPanel({ isFixedLayout: true, pageFooter: shownFooter }).find('[data-testid="reader-page-footer-settings"]').exists()).toBe(false)
+    })
+  })
 })
