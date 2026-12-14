@@ -4,7 +4,7 @@ on:
   push:
     branches: ["codex/**", "custom/**", "BO-*-*"]
   pull_request:
-    branches: ["codex/custom-*", "custom/**"]
+    branches: ["custom/**"]
   workflow_dispatch:
   workflow_call:
     outputs:

@@ -4,12 +4,12 @@ This fork tracks upstream (`bookorbit/bookorbit`) stable releases and carries a 
 
 ## Branch model
 
-| Branch              | Purpose                                                                                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`              | Reserved for an upstream mirror. Fast-forward only; never add custom commits.                                                         |
-| `codex/custom-3.12` | Current patch queue: `v3.12.0` plus retained fork maintenance changes.                                                                |
-| `custom/3.6`        | Previous patch queue, preserved for reference.                                                                                        |
-| feature branch      | One patch, based on the current patch queue. Use `BO-<issue>-<description>` when linked to an issue, otherwise `codex/<description>`. |
+| Branch         | Purpose                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`         | Reserved for an upstream mirror. Fast-forward only; never add custom commits.                                                         |
+| `custom/3.12`  | Current patch queue: `v3.12.0` plus retained fork maintenance changes.                                                                |
+| `custom/3.6`   | Previous patch queue, preserved for reference.                                                                                        |
+| feature branch | One patch, based on the current patch queue. Use `BO-<issue>-<description>` when linked to an issue, otherwise `codex/<description>`. |
 
 The current stable base is official `v3.12.0` (`48148657b81194c82f5368d5b78a68339d5014cb`). The upgrade merges that tag into the retained custom patch history with `git merge --no-commit --no-ff v3.12.0`. Candidate release: `v3.12.0-custom.1`. The previous published release is `v3.11.0-custom.1`. The fork retains sidebar, Series Grid, cover-source, series-request and bulk Story Guide patches. See [PATCH_PLAN.md](PATCH_PLAN.md) for their boundaries and migration compatibility.
 
@@ -50,7 +50,7 @@ The workflow builds the app for **linux/amd64 only**. Publishing depends on the 
 
 ### Automated publishing gate
 
-`.github/workflows/fork-checks.yml` runs for `codex/**`, `custom/**` and `BO-*-*` branch pushes, PRs targeting a patch branch, and manual runs. `custom-image.yml` calls that same workflow when a custom release tag is pushed. A [local reusable workflow reference](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#calling-a-reusable-workflow) uses the caller's commit; every checkout explicitly uses `github.sha`.
+`.github/workflows/fork-checks.yml` runs for `custom/**`, `codex/**` and `BO-*-*` branch pushes, PRs targeting a patch branch, and manual runs. `custom-image.yml` calls that same workflow when a custom release tag is pushed. A [local reusable workflow reference](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#calling-a-reusable-workflow) uses the caller's commit; every checkout explicitly uses `github.sha`.
 
 The required checks are:
 
@@ -109,9 +109,9 @@ Also run the E2E suites relevant to the patch, selected from `scripts/e2e/suite-
 After the exact candidate passes verification, publish it with:
 
 ```bash
-git switch codex/custom-3.12
+git switch custom/3.12
 git tag -a v3.12.0-custom.1 -m "custom build 3.12.0-custom.1"
-git push origin codex/custom-3.12 v3.12.0-custom.1
+git push origin custom/3.12 v3.12.0-custom.1
 ```
 
 Once the candidate is published, deploy with `APP_IMAGE=ghcr.io/alpasyon007/bookorbit:3.12.0-custom.1` in the deployment environment, or pin the tested image digest. Do not use upstream image names for fork builds.
@@ -132,7 +132,7 @@ Only push the mirror after checking the fork's workflow state below. Do not depl
 ### Picking up a fix before the next stable release
 
 ```bash
-git switch codex/custom-3.12
+git switch custom/3.12
 git cherry-pick -x <sha-from-upstream-main>
 ```
 
@@ -143,7 +143,7 @@ git cherry-pick -x <sha-from-upstream-main>
 For this release the published custom history is preserved rather than replayed:
 
 ```bash
-git switch -c codex/custom-3.12 v3.11.0-custom.1
+git switch -c custom/3.12 v3.11.0-custom.1
 git merge --no-commit --no-ff v3.12.0
 # Resolve the reviewed hooks, run all gates, then commit the integration.
 ```
