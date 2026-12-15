@@ -2,6 +2,8 @@ import { PathModule } from '../path/path.module';
 import { Module, forwardRef } from '@nestjs/common';
 import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
 import { SeriesCatalogController } from './series-catalog.controller';
+import { RequestResearchController } from './request-research.controller';
+import { RequestResearchService } from './fulfillment/request-research.service';
 import { SetupOverviewModule } from '../setup-overview/setup-overview.module';
 
 import { AppSettingsModule } from '../app-settings/app-settings.module';
@@ -105,6 +107,7 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
   ],
   controllers: [
     SeriesCatalogController,
+    RequestResearchController,
     BookRequestController,
     BookRequestSelfFulfilController,
     BookRequestAdminController,
@@ -114,6 +117,7 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     IndexerManagerController,
   ],
   providers: [
+    RequestResearchService,
     BookRequestSetupFlow,
     BookRequestService,
     BookRequestRepository,

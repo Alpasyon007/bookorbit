@@ -26,6 +26,45 @@
     "apiKey": "read"
   },
   {
+    "file": "server/src/modules/book-request/request-research.controller.ts",
+    "className": "RequestResearchController",
+    "methodName": "getOptions",
+    "httpMethod": "GET",
+    "path": "/book-request-research/options",
+    "permissions": ["Permission.BookRequestAccess"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/book-request/request-research.controller.ts",
+    "className": "RequestResearchController",
+    "methodName": "searchMany",
+    "httpMethod": "POST",
+    "path": "/book-request-research/search",
+    "permissions": ["Permission.BookRequestAccess"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-request/request-research.controller.ts",
+    "className": "RequestResearchController",
+    "methodName": "search",
+    "httpMethod": "POST",
+    "path": "/book-request-research/:id/search",
+    "permissions": ["Permission.BookRequestAccess"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/cover/cover.controller.ts",
     "className": "CoverController",
     "methodName": "listCoverSources",

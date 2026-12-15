@@ -1,5 +1,5 @@
 {
-  "totalRoutes": 814,
+  "totalRoutes": 817,
   "byPermission": {
     "(none)": 299,
     "Permission.ManageMetadataConfig": 50,
@@ -25,7 +25,7 @@
     "Permission.HardcoverSync": 1,
     "Permission.ReadwiseSync": 1,
     "Permission.StorygraphSync": 1,
-    "Permission.BookRequestAccess": 38,
+    "Permission.BookRequestAccess": 41,
     "Permission.ManageBookRequests": 31,
     "Permission.BookRequestSelfFulfill": 19,
     "Permission.LibraryGenerateReadAloud": 16,

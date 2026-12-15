@@ -42,7 +42,15 @@ import { RequestAutomationSettingsService } from './request-automation-settings.
  * request was never in anybody's queue and its requester cannot open the picker, so a hand-back
  * nobody announces is a request that waits forever.
  */
-type AutomationTrigger = 'approval' | 'auto_approval' | 'retry' | 'periodic';
+type AutomationTrigger = 'approval' | 'auto_approval' | 'retry' | 'periodic' | 'manual' | 'manual_retry';
+
+/**
+ * A person asked for this pass: `manual` for a request that was approved, `manual_retry` for one
+ * that had failed. Neither the unattended switch nor the lifetime attempt budget applies to it.
+ */
+function isManualTrigger(trigger: AutomationTrigger): boolean {
+  return trigger === 'manual' || trigger === 'manual_retry';
+}
 
 /**
  * One sweep's worth of requests to look for again. A backlog is worked off over several ticks
@@ -116,6 +124,14 @@ export class RequestAutomationService implements OnModuleInit {
       const message = sanitizeLogValue(error instanceof Error ? error.message : String(error));
       this.logger.error(`[book_request.auto_grab] [fail] requestId=${requestId} error="${message}" - auto-grab attempt failed`);
     });
+  }
+
+  /**
+   * One pass a person asked for. Awaited, so the caller can queue passes one at a time, and given
+   * the settings to run under, so that person's floor or profile choice applies to this pass alone.
+   */
+  async runManualPass(requestId: number, handBackTo: 'approved' | 'failed', settings: BookRequestAutomationSettings): Promise<void> {
+    await this.runAttempt(requestId, handBackTo === 'failed' ? 'manual_retry' : 'manual', settings);
   }
 
   /**
@@ -215,6 +231,9 @@ export class RequestAutomationService implements OnModuleInit {
     if (!joined) return;
     const request = joined.request;
     if (!isGrabbableBookRequestStatus(request.status as BookRequestStatus)) return;
+    // `searching` is the claim the manual search queue takes before a pass it asked for runs. Only
+    // that pass may start from it, and that pass may start from nothing else.
+    if ((request.status === 'searching') !== isManualTrigger(trigger)) return;
     // A retired medium has nothing to search for; the request waits for a person to close it.
     if (!isBookRequestMediaKind(request.mediaKind)) return;
 
@@ -225,7 +244,7 @@ export class RequestAutomationService implements OnModuleInit {
 
     // After the guards, not before them: this writes a status, and `considerRequest` is fire and
     // forget, so a request cancelled in the meantime would otherwise be resurrected to `approved`.
-    if (!settings.autoGrabEnabled) {
+    if (!settings.autoGrabEnabled && !isManualTrigger(trigger)) {
       // An approver who just approved is about to open the picker, and stamping "automatic
       // grabbing is off" on every approval an operator never asked to automate is noise. An
       // auto-approved request has nobody behind it, so the same silence strands it.
@@ -248,7 +267,7 @@ export class RequestAutomationService implements OnModuleInit {
       return;
     }
 
-    const spent = await this.downloads.countAutomatedForRequest(requestId);
+    const spent = isManualTrigger(trigger) ? 0 : await this.downloads.countAutomatedForRequest(requestId);
     if (spent >= settings.maxAutoGrabAttempts) {
       this.logger.log(
         `[book_request.auto_grab] [end] requestId=${requestId} trigger=${trigger} attempts=${spent} limit=${settings.maxAutoGrabAttempts} - attempt limit reached, leaving it for an approver`,
@@ -526,7 +545,7 @@ export class RequestAutomationService implements OnModuleInit {
     // telling the approvers it needs a release would point them at work that is already over.
     const handedBack = await this.fulfillment.setRequestStatus(
       requestId,
-      trigger === 'retry' ? 'failed' : 'approved',
+      trigger === 'retry' || trigger === 'manual_retry' ? 'failed' : 'approved',
       handback.reason,
       { code: handback.code, meta: handback.meta },
       from,
