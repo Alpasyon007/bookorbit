@@ -80,3 +80,9 @@ html[data-app-shell] .tts-mini-player {
     transition: none;
   }
 }
+
+/* The page's top glow starts behind the status bar, so the bar reads as part of the page rather than a
+   strip above it. A relative offset leaves the bar's padding in place below it. */
+html[data-app-shell] .shell-glow {
+  top: calc(-1 * var(--app-safe-top));
+}

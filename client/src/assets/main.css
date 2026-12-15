@@ -371,6 +371,11 @@ html[data-glow='off'] .shell-glow {
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+
+  /* Styled scrollbars take layout width. The Android app keeps the system's overlay indicator,
+     which takes none and fades out, so every scrollbar style below stays out of it. */
+  :where(html:not([data-app-shell]), html:not([data-app-shell]) *) {
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 
@@ -428,23 +433,23 @@ html[data-glow='off'] .shell-glow {
   }
 
   /* Webkit scrollbar styles */
-  ::-webkit-scrollbar {
+  :where(html:not([data-app-shell]), html:not([data-app-shell]) *)::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
 
-  ::-webkit-scrollbar-track {
+  :where(html:not([data-app-shell]), html:not([data-app-shell]) *)::-webkit-scrollbar-track {
     background: transparent;
   }
 
-  ::-webkit-scrollbar-thumb {
+  :where(html:not([data-app-shell]), html:not([data-app-shell]) *)::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border: 2px solid transparent;
     background-clip: padding-box;
     border-radius: 10px;
   }
 
-  ::-webkit-scrollbar-thumb:hover {
+  :where(html:not([data-app-shell]), html:not([data-app-shell]) *)::-webkit-scrollbar-thumb:hover {
     background: var(--scrollbar-thumb-hover);
     border: 2px solid transparent;
     background-clip: padding-box;
@@ -452,15 +457,15 @@ html[data-glow='off'] .shell-glow {
 
   /* A 10px scrollbar eats a visible slice of the sidebar's right gutter and makes the
      shell read as lopsided. Keep it narrow inside the sidebar only. */
-  [data-sidebar='content'] {
+  :where(html:not([data-app-shell])) [data-sidebar='content'] {
     scrollbar-width: thin;
   }
 
-  [data-sidebar='content']::-webkit-scrollbar {
+  :where(html:not([data-app-shell])) [data-sidebar='content']::-webkit-scrollbar {
     width: 6px;
   }
 
-  [data-sidebar='content']::-webkit-scrollbar-thumb {
+  :where(html:not([data-app-shell])) [data-sidebar='content']::-webkit-scrollbar-thumb {
     border-width: 1px;
   }
 }
