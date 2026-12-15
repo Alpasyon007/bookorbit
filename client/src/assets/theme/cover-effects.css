@@ -69,16 +69,42 @@
   --cover-tint-far: 0.05;
   --cover-tint-hue-2: var(--cover-tint-hue);
   --cover-tint-saturation-2: var(--cover-tint-saturation);
-  background-image:
+  --cover-tint-layers:
     radial-gradient(78% 46% at 12% 0%, hsl(var(--cover-tint-hue) var(--cover-tint-saturation) 50% / var(--cover-tint-near)) 0%, transparent 72%),
     radial-gradient(78% 46% at 88% 0%, hsl(var(--cover-tint-hue-2) var(--cover-tint-saturation-2) 50% / var(--cover-tint-mid)) 0%, transparent 72%),
     linear-gradient(to bottom, hsl(var(--cover-tint-hue) var(--cover-tint-saturation) 50% / var(--cover-tint-far)) 0%, transparent 55%);
+  background-image: var(--cover-tint-layers);
 }
 
 .dark .book-detail-cover-tint {
   --cover-tint-near: 0.34;
   --cover-tint-mid: 0.24;
   --cover-tint-far: 0.08;
+}
+
+/* BookOrbit++: a phone drops the page's panel frame, so the tint painted on the page itself ended in hard
+   edges at the gutters and the top, and stretched with the page's length. There it is a layer of its own:
+   it runs out to the screen edges, fades in under the tabs and keeps the reach of a screen-high panel. */
+@media (width < 40rem) {
+  .book-detail-cover-tint {
+    position: relative;
+    isolation: isolate;
+    background-image: none;
+  }
+
+  .book-detail-cover-tint::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    inset-inline-start: calc(-1 * var(--shell-content-gutter));
+    inset-inline-end: calc(-1 * var(--shell-gap));
+    z-index: -1;
+    height: min(100%, 100svh);
+    background-image: var(--cover-tint-layers);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 3rem);
+    mask-image: linear-gradient(to bottom, transparent, #000 3rem);
+    pointer-events: none;
+  }
 }
 
 .book-cover-artwork-frame {
