@@ -22,6 +22,7 @@ import { useCustomFonts } from './epub/composables/useCustomFonts'
 import { useVisibility } from './shared/composables/useVisibility'
 import { useWakeLock } from './shared/composables/useWakeLock'
 import { useFullscreen } from './shared/composables/useFullscreen'
+import { useQuietTextSelection } from '@/features/native/selection/quietSelection'
 import { useBookmarks } from './epub/composables/useBookmarks'
 import { useAnnotations } from './epub/composables/useAnnotations'
 import { useReaderAnnotationActions } from './epub/composables/useReaderAnnotationActions'
@@ -205,6 +206,7 @@ function refreshPageFooter() {
 
 const footerClock = useIntervalFn(refreshPageFooter, 20_000, { immediate: false })
 const { toggleFullscreen } = useFullscreen(undefined, { controlsVisible: () => isSpecializedReader || showReaderHeader.value })
+useQuietTextSelection()
 
 useWakeLock()
 

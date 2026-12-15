@@ -2,6 +2,7 @@ package app.bookorbitpp.android;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.ActionMode;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.core.splashscreen.SplashScreen;
@@ -19,6 +20,8 @@ import app.bookorbitpp.android.net.StashStore;
 import app.bookorbitpp.android.net.WebViewCookieHandler;
 import app.bookorbitpp.android.offline.OfflineModule;
 import app.bookorbitpp.android.offline.OfflinePlugin;
+import app.bookorbitpp.android.selection.QuietSelection;
+import app.bookorbitpp.android.selection.QuietSelectionPlugin;
 import app.bookorbitpp.android.share.SharePlugin;
 import app.bookorbitpp.android.signin.SignInFlow;
 import app.bookorbitpp.android.text.TextRecognitionPlugin;
@@ -28,10 +31,11 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.CapConfig;
 
 /** The bundled web client at the local origin; its {@code /api} calls are answered natively, from downloads or the server. */
-public class MainActivity extends BridgeActivity implements StorageAccess.Host {
+public class MainActivity extends BridgeActivity implements StorageAccess.Host, QuietSelection.Host {
 
     // Registers an activity result launcher, which has to happen before the activity starts.
     private final StorageAccess storage = new StorageAccess(this);
+    private final QuietSelection quietSelection = new QuietSelection();
     private final Runnable serverChanged = () -> runOnUiThread(this::refreshGlobals);
     private ServerConnection connection;
     private String appOrigin;
@@ -57,6 +61,7 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host {
         registerPlugin(SharedFilesPlugin.class);
         registerPlugin(WidgetPlugin.class);
         registerPlugin(app.bookorbitpp.android.systembars.ImmersiveModePlugin.class);
+        registerPlugin(QuietSelectionPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // No WebView on this device: Capacitor shows its own notice and there is nothing to wire up.
@@ -68,7 +73,7 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host {
         webView.setDownloadListener(new WebDownloads(this, webView, storage, connection, appOrigin));
         signIn = new SignInFlow(this, bridge, connection, appOrigin);
         ApiProxy proxy = new ApiProxy(connection, StashStore.shared(getCacheDir()));
-        bridge.setWebViewClient(new ShellWebViewClient(bridge, signIn, proxy, connection, globals, appOrigin));
+        bridge.setWebViewClient(new ShellWebViewClient(bridge, signIn, proxy, connection, globals, quietSelection, appOrigin));
         connection.addServerChangeListener(serverChanged);
         if (signIn.handleIntent(getIntent())) setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
         // A restored activity reloads its own page; the route belonged to the launch that created it.
@@ -106,6 +111,18 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host {
     @Override
     public StorageAccess storageAccess() {
         return storage;
+    }
+
+    @Override
+    public QuietSelection quietSelection() {
+        return quietSelection;
+    }
+
+    /** Text selection in a reader starts without the system toolbar, so the reader's own menu shows. */
+    @Override
+    public ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type) {
+        ActionMode quiet = quietSelection.startActionMode(this, callback, type);
+        return quiet != null ? quiet : super.onWindowStartingActionMode(callback, type);
     }
 
     private void refreshGlobals() {

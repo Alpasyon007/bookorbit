@@ -8,6 +8,7 @@ import app.bookorbitpp.android.net.ApiProxy;
 import app.bookorbitpp.android.net.AppGlobalsScript;
 import app.bookorbitpp.android.net.AppUrls;
 import app.bookorbitpp.android.net.ServerConnection;
+import app.bookorbitpp.android.selection.QuietSelection;
 import app.bookorbitpp.android.signin.SignInFlow;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeWebViewClient;
@@ -23,14 +24,16 @@ final class ShellWebViewClient extends BridgeWebViewClient {
     private final ApiProxy proxy;
     private final ServerConnection connection;
     private final AppGlobalsScript globals;
+    private final QuietSelection quietSelection;
     private final String appOrigin;
 
-    ShellWebViewClient(Bridge bridge, SignInFlow signIn, ApiProxy proxy, ServerConnection connection, AppGlobalsScript globals, String appOrigin) {
+    ShellWebViewClient(Bridge bridge, SignInFlow signIn, ApiProxy proxy, ServerConnection connection, AppGlobalsScript globals, QuietSelection quietSelection, String appOrigin) {
         super(bridge);
         this.signIn = signIn;
         this.proxy = proxy;
         this.connection = connection;
         this.globals = globals;
+        this.quietSelection = quietSelection;
         this.appOrigin = appOrigin;
     }
 
@@ -66,6 +69,7 @@ final class ShellWebViewClient extends BridgeWebViewClient {
     public void onPageStarted(WebView view, String url, Bitmap favicon) {
         super.onPageStarted(view, url, favicon);
         globals.onPageStarted(url);
+        quietSelection.reset();
         signIn.onPageStarted(url);
     }
 }
