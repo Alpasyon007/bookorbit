@@ -91,6 +91,48 @@ describe('series requests', () => {
     wrapper.unmount()
   })
 
+  it('keeps its heading for screen readers only, since the tab that opens it already names it', () => {
+    const wrapper = mount(SeriesRequestPanel, { props: { seed: { name: '', sequence: 0 }, onAcknowledged: vi.fn<() => void>() } })
+    const heading = wrapper.get('#series-search-title')
+    expect(heading.text()).toBe('Request a series')
+    expect(heading.classes()).toEqual(['sr-only'])
+    expect(wrapper.get('section').attributes('aria-labelledby')).toBe('series-search-title')
+    expect(wrapper.get('section').classes()).not.toContain('mt-6')
+    expect(wrapper.text()).toContain('Find a series in the Hardcover catalog')
+    wrapper.unmount()
+  })
+
+  it('tells the page while it has a batch, its progress or an error to keep on screen', async () => {
+    const wrapper = await setup()
+    expect(wrapper.vm.active).toBe(false)
+    let resolvePost!: (value: Response) => void
+    const previous = state.api.getMockImplementation()!
+    state.api.mockImplementation((path, init) =>
+      path === '/api/v1/book-requests'
+        ? new Promise((resolve) => {
+            resolvePost = resolve
+          })
+        : previous(path, init),
+    )
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('Request all'))!
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.vm.active).toBe(true)
+
+    resolvePost(json({ message: 'limit reached' }, false))
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('limit reached')
+    expect(wrapper.vm.active).toBe(true)
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.vm.active).toBe(false)
+    wrapper.unmount()
+  })
+
   it('hides only Request all when that action is disabled', async () => {
     patch.preferences.value = { ...patch.defaults, seriesRequests: { ...patch.defaults.seriesRequests, showRequestAll: false } }
     const wrapper = await setup()

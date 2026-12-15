@@ -25,6 +25,9 @@ const props = defineProps<{
   busy: boolean
 }>()
 
+/** BookOrbit++: the mirror of the selection strip, which hands an eighth action over one breakpoint later. */
+const dockClass = computed(() => (props.actions.length > 7 ? '2xl:hidden' : 'xl:hidden'))
+
 const emit = defineEmits<{
   clear: []
   run: [action: RequestAction]
@@ -54,7 +57,7 @@ function handleRun(action: RequestAction) {
 </script>
 
 <template>
-  <div class="pointer-events-none sticky bottom-0 z-40 mt-3 flex justify-center pb-[max(0.75rem,env(safe-area-inset-bottom))] xl:hidden">
+  <div class="pointer-events-none sticky bottom-0 z-40 mt-3 flex justify-center pb-[max(0.75rem,env(safe-area-inset-bottom))]" :class="dockClass">
     <div
       class="pointer-events-auto flex w-full max-w-md items-center justify-end gap-2 rounded-xl border border-border bg-card py-2 ps-3 pe-2 shadow-lg"
       role="region"

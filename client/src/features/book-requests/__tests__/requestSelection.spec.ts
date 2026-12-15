@@ -11,6 +11,7 @@ import {
   type RequestViewer,
   type SelectionHalf,
 } from '../requestSelection'
+import { canSearchAgain } from '../requestActions'
 
 const ME = 4
 const OTHER = 9
@@ -75,12 +76,43 @@ describe('actionReaches', () => {
     expect(actionReaches('unhide', hidden, MODERATOR)).toBe(true)
     expect(actionReaches('delete', hidden, MODERATOR)).toBe(true)
     expect(actionReaches('pick', hidden, MODERATOR)).toBe(false)
+    expect(actionReaches('research', hidden, MODERATOR)).toBe(false)
     expect(actionReaches('cancel', hidden, MODERATOR)).toBe(false)
   })
 
   it('lets a self-fulfiller pick a release on their own request but not decide one', () => {
     expect(actionReaches('pick', half({ status: 'approved' }), SELF_SERVER)).toBe(true)
     expect(actionReaches('approve', half({ status: 'pending' }), SELF_SERVER)).toBe(false)
+  })
+
+  it('offers another search wherever a release can be picked, except while one is running', () => {
+    expect(actionReaches('research', half({ status: 'approved' }), MODERATOR)).toBe(true)
+    expect(actionReaches('research', half({ status: 'failed' }), MODERATOR)).toBe(true)
+    expect(actionReaches('pick', half({ status: 'searching' }), MODERATOR)).toBe(true)
+    expect(actionReaches('research', half({ status: 'searching' }), MODERATOR)).toBe(false)
+  })
+})
+
+describe('canSearchAgain', () => {
+  it.each(['approved', 'failed'] as const)('lets a moderator search again for a %s request, whoever asked for it', (status) => {
+    expect(canSearchAgain(half({ status, userId: OTHER }), MODERATOR)).toBe(true)
+  })
+
+  it.each(['pending', 'searching', 'grabbed', 'downloading', 'importing', 'needs_review', 'available', 'rejected', 'cancelled'] as const)(
+    'offers nothing for a %s request',
+    (status) => {
+      expect(canSearchAgain(half({ status }), MODERATOR)).toBe(false)
+    },
+  )
+
+  it('is not for the person who only asked', () => {
+    expect(canSearchAgain(half({ status: 'approved' }), READER)).toBe(false)
+  })
+
+  it('lets a self-fulfiller search again only for the requests that are theirs to drive', () => {
+    expect(canSearchAgain(half({ status: 'approved' }), SELF_SERVER)).toBe(true)
+    expect(canSearchAgain(half({ status: 'failed', userId: OTHER }), SELF_SERVER)).toBe(false)
+    expect(canSearchAgain(half({ status: 'failed', userId: OTHER, fulfillerUserId: ME }), SELF_SERVER)).toBe(true)
   })
 })
 
@@ -96,9 +128,9 @@ describe('actionTargets', () => {
 
 describe('bulkActionsFor', () => {
   it('keeps one set per viewer and view, whatever is ticked', () => {
-    expect(bulkActionsFor('all', MODERATOR, false)).toEqual(['approve', 'reject', 'pick', 'hide', 'cancel', 'delete'])
+    expect(bulkActionsFor('all', MODERATOR, false)).toEqual(['approve', 'reject', 'pick', 'research', 'hide', 'cancel', 'delete'])
     expect(bulkActionsFor('all', READER, false)).toEqual(['hide', 'cancel'])
-    expect(bulkActionsFor('all', SELF_SERVER, true)).toEqual(['pick', 'hide', 'leave', 'cancel'])
+    expect(bulkActionsFor('all', SELF_SERVER, true)).toEqual(['pick', 'research', 'hide', 'leave', 'cancel'])
   })
 
   it('swaps to unhide in the hidden view', () => {
@@ -117,7 +149,27 @@ describe('rowActionModel', () => {
   it('offers pick release in the slot of an approved row, not in its menu as well', () => {
     const model = rowActionModel([half({ status: 'approved' })], MODERATOR)
     expect(model.step?.kind).toBe('pick')
+    expect(model.groups.flat().map((entry) => entry.action)).toEqual(['research', 'cancel'])
+  })
+
+  it('keeps pick release in the slot of a failed row and puts searching again in its menu, with the decisions', () => {
+    const model = rowActionModel([half({ status: 'failed' })], MODERATOR)
+    expect(model.step?.kind).toBe('pick')
+    expect(model.groups[0]?.map((entry) => entry.action)).toEqual(['research'])
+  })
+
+  it('does not offer another search while one is running', () => {
+    const model = rowActionModel([half({ status: 'searching' })], MODERATOR)
+    expect(model.step?.kind).toBe('pick')
     expect(model.groups.flat().map((entry) => entry.action)).toEqual(['cancel'])
+  })
+
+  it('names the half another search would reach on a pair', () => {
+    const halves = [half({ id: 10, rowId: 10, status: 'searching' }), half({ id: 11, rowId: 10, mediaKind: 'audiobook', status: 'failed' })]
+    const entry = rowActionModel(halves, MODERATOR)
+      .groups.flat()
+      .find((item) => item.action === 'research')
+    expect(entry).toMatchObject({ variant: 'audiobook', halves: [expect.objectContaining({ id: 11 })] })
   })
 
   it('sends a held import to the drawer to be reviewed', () => {

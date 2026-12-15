@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { BookPlus, Info, SearchX, TriangleAlert, X } from '@lucide/vue'
 import { Permission } from '@bookorbit/types'
 import type { BookRequestBulkResult, BookRequestItem, BookRequestSortField } from '@bookorbit/types'
+import type { RequestResearchPayload } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -46,6 +47,7 @@ import RequestListPager from './components/RequestListPager.vue'
 import RequestListSkeleton from './components/RequestListSkeleton.vue'
 import RequestListTable from './components/RequestListTable.vue'
 import RequestListToolbar from './components/RequestListToolbar.vue'
+import RequestResearchDialog from './components/RequestResearchDialog.vue'
 import RequestSearchPanel from './components/RequestSearchPanel.vue'
 import SeriesRequestPanel from './components/SeriesRequestPanel.vue'
 import RequestSelectionStrip from './components/RequestSelectionStrip.vue'
@@ -58,9 +60,17 @@ import { useRequestListDensity } from './composables/useRequestListDensity'
 import { useRequestQueue } from './composables/useRequestQueue'
 import { REQUEST_DRAWER } from './requestDrawerContext'
 import { localizedRequestActionFailure } from './requestActionFailure'
+import {
+  REQUEST_TABS as TABS,
+  isRequestListTab,
+  isSeriesTabRoutable,
+  isSeriesTabVisible,
+  routableRequestTabs,
+  visibleRequestTabs,
+  type RequestsTab,
+  requestTabForKey,
+} from './requestTabs'
 
-const TABS = ['search', 'mine', 'all'] as const
-type RequestsTab = (typeof TABS)[number]
 type BulkCallAction = Exclude<RequestAction, 'pick'>
 
 /** How close together two change broadcasts have to be for the page to answer them once. */
@@ -78,11 +88,26 @@ const seriesSearchEnabled = computed(
     patchPolicy.value.seriesRequestsEnabled &&
     patchPreferences.value.seriesRequests.enabled,
 )
+const patchSettingsKnown = computed(() => patchSettingsLoaded.value || patchSettingsFailed.value)
+const seriesSeed = ref({ name: '', sequence: 0 })
+const seriesPanel = ref<InstanceType<typeof SeriesRequestPanel> | null>(null)
+/** Flips once the series tab is opened or a search is handed to it, and stays: the panel then outlives tab switches. */
+const seriesPanelWanted = ref(false)
+const seriesPanelActive = computed(() => seriesPanel.value?.active ?? false)
 
 const canManage = computed(() => hasPermission(Permission.ManageBookRequests))
 const canSelfFulfil = computed(() => hasPermission(Permission.BookRequestSelfFulfill))
 const canOpenSettings = computed(() => hasPermission(Permission.ManageAppSettings))
-const availableTabs = computed<RequestsTab[]>(() => (canManage.value ? [...TABS] : ['search', 'mine']))
+const availableTabs = computed<RequestsTab[]>(() =>
+  routableRequestTabs({
+    canManage: canManage.value,
+    seriesRoutable: isSeriesTabRoutable({
+      settingsKnown: patchSettingsKnown.value,
+      enabled: seriesSearchEnabled.value,
+      panelActive: seriesPanelActive.value,
+    }),
+  }),
+)
 const viewer = computed<RequestViewer>(() => ({ userId: user.value?.id ?? null, canManage: canManage.value, canSelfFulfil: canSelfFulfil.value }))
 
 function normalizeTab(value: unknown): RequestsTab {
@@ -94,6 +119,25 @@ const { activeTab } = useRouteTab<RequestsTab>({
   availableTabs,
   fallback: 'search',
 })
+/** The buttons drawn. Narrower than what the URL may name: availableTabs also lets the series tab stand while the settings load. */
+const visibleTabs = computed<RequestsTab[]>(() =>
+  visibleRequestTabs({
+    canManage: canManage.value,
+    seriesVisible: isSeriesTabVisible({
+      enabled: seriesSearchEnabled.value,
+      panelActive: seriesPanelActive.value,
+      // Opened while the settings were still loading: it stays drawn until they answer.
+      selected: activeTab.value === 'series' || (seriesPanelWanted.value && !patchSettingsKnown.value),
+    }),
+  }),
+)
+watch(
+  activeTab,
+  (tab) => {
+    if (tab === 'series') seriesPanelWanted.value = true
+  },
+  { immediate: true },
+)
 
 const mine = useBookRequests('mine')
 const all = useBookRequests('all')
@@ -103,11 +147,12 @@ const { noSourcesEnabled, noSourcesConfigured, fetchSourceStatus } = useRequestS
 const { density, setDensity } = useRequestListDensity()
 const { progressByRequest, onRequestsChanged, pruneSettledProgress } = useBookRequestProgress()
 
-const isListTab = computed(() => activeTab.value !== 'search')
+const isListTab = computed(() => isRequestListTab(activeTab.value))
 const activeList = computed(() => (activeTab.value === 'all' ? all : mine))
 const activeItems = computed(() => activeList.value.items.value)
 const tabCounts = computed<Record<RequestsTab, number | null>>(() => ({
   search: null,
+  series: null,
   mine: requestSummary.value?.mineTotal ?? null,
   all: canManage.value ? (requestSummary.value?.allTotal ?? null) : null,
 }))
@@ -149,7 +194,7 @@ const queue = useRequestQueue(activeItems, openRequestId)
 const busyIds = computed(() => actions.pendingIds.value)
 
 async function loadActive() {
-  if (activeTab.value === 'search') return
+  if (!isListTab.value) return
   const list = activeList.value
   list.applyState(listState.value)
   await Promise.all([list.fetchRequests(), list.fetchViewCounts(), activeTab.value === 'all' ? list.fetchRequesterOptions() : Promise.resolve()])
@@ -449,6 +494,7 @@ const BULK_CALLS: Record<BulkCallAction, (ids: number[], note?: string) => Promi
   leave: (ids) => actions.leaveMany(ids),
   cancel: (ids) => actions.cancelMany(ids),
   delete: (ids) => actions.deleteMany(ids),
+  research: (ids) => actions.researchMany(ids, researchPayload.value),
 }
 
 const SINGLE_DONE: Record<BulkCallAction, string> = {
@@ -459,6 +505,7 @@ const SINGLE_DONE: Record<BulkCallAction, string> = {
   leave: 'bookRequests.toasts.left',
   cancel: 'bookRequests.toasts.cancelled',
   delete: 'bookRequests.toasts.deleted',
+  research: 'bookRequests.toasts.researched',
 }
 
 const MANY_DONE: Record<BulkCallAction, string> = {
@@ -469,6 +516,7 @@ const MANY_DONE: Record<BulkCallAction, string> = {
   leave: 'bookRequests.toasts.bulkLeft',
   cancel: 'bookRequests.toasts.bulkCancelled',
   delete: 'bookRequests.toasts.bulkDeleted',
+  research: 'bookRequests.toasts.bulkResearched',
 }
 
 const SINGLE_FAILED: Record<BulkCallAction, string> = {
@@ -479,6 +527,7 @@ const SINGLE_FAILED: Record<BulkCallAction, string> = {
   leave: 'bookRequests.errors.leaveFailed',
   cancel: 'bookRequests.errors.cancelFailed',
   delete: 'bookRequests.errors.deleteFailed',
+  research: 'bookRequests.errors.researchFailed',
 }
 
 const MANY_FAILED: Record<BulkCallAction, string> = {
@@ -489,6 +538,7 @@ const MANY_FAILED: Record<BulkCallAction, string> = {
   leave: 'bookRequests.errors.bulkLeaveFailed',
   cancel: 'bookRequests.errors.bulkCancelFailed',
   delete: 'bookRequests.errors.bulkDeleteFailed',
+  research: 'bookRequests.errors.bulkResearchFailed',
 }
 
 /** Rows, as the selection bar counts them: both halves of a pair are one. */
@@ -670,6 +720,26 @@ function handleRejectCancel() {
   rejecting.value = null
 }
 
+// BookOrbit++: searching again asks first, from a row and from the bulk bar alike, because the form
+// is where a lower score floor is chosen. What it answers is kept here for the batch call to read.
+const researching = ref<{ halves: SelectionHalf[]; source: 'row' | 'bulk' } | null>(null)
+const researchPayload = ref<RequestResearchPayload>({})
+const researchCount = computed(() => (researching.value ? rowCount(researching.value.halves) : 0))
+const researchMediaKinds = computed(() => [...new Set(researching.value?.halves.map((half) => half.mediaKind))])
+
+/** Stays open until the call settles, like the confirmation above. Each request comes back already searching. */
+async function handleResearchConfirm(payload: RequestResearchPayload) {
+  const pending = researching.value
+  if (!pending) return
+  researchPayload.value = payload
+  await executeBulk('research', pending.halves, pending.source)
+  researching.value = null
+}
+
+function handleResearchCancel() {
+  if (!actions.bulkPending.value) researching.value = null
+}
+
 /**
  * A row's cancel asks first only when it would stop a live transfer; anything bigger than one
  * request, and every delete or leave, always asks.
@@ -688,6 +758,9 @@ function runAction(action: RequestAction, halves: SelectionHalf[], source: 'row'
     case 'pick':
       if (source === 'row') openReleases(halves[0]!.id)
       else startPickRun(halves)
+      return
+    case 'research':
+      researching.value = { halves, source }
       return
     case 'approve':
       if (halves.length === 1 && source === 'row') void approveOne(halves[0]!)
@@ -789,15 +862,36 @@ function handleSubmitted() {
   void refreshSummary()
 }
 
+/** BookOrbit++: a batch can finish while its tab is hidden, where neither its result nor its error is on screen. */
+function handleSeriesAcknowledged() {
+  handleSubmitted()
+  const report = seriesPanel.value?.report
+  if (activeTab.value === 'series' || !report) return
+  if (report.error) toast.error(t('bookRequests.series.stoppedEarly'), { description: report.error })
+  else toast.success(t('bookRequests.series.finished'), report.progress ? { description: report.progress } : undefined)
+}
+
+/** BookOrbit++: the roving tabindex keeps the inactive tabs out of the tab order, so the arrow keys reach them. */
+async function handleTabKeydown(event: KeyboardEvent, tab: RequestsTab) {
+  const next = requestTabForKey(visibleTabs.value, tab, event.key)
+  if (!next) return
+  event.preventDefault()
+  selectTab(next)
+  await nextTick()
+  document.getElementById(`requests-tab-${next}`)?.focus()
+}
+
 function dismissBulkNotice() {
   bulkNotice.value = null
 }
 
-const seriesSeed = ref({ name: '', sequence: 0 })
-const seriesPanel = ref<InstanceType<typeof SeriesRequestPanel> | null>(null)
-function handleSeriesSearch(name: string) {
+/** The search lives in its own tab, so the hand-off opens that tab and focus follows once it is on screen. */
+async function handleSeriesSearch(name: string) {
   if (!seriesSearchEnabled.value) return
+  seriesPanelWanted.value = true
   seriesSeed.value = { name, sequence: seriesSeed.value.sequence + 1 }
+  await router.replace({ query: { ...withoutListQuery(route.query), tab: 'series' } })
+  await nextTick()
   seriesPanel.value?.focusSearch()
 }
 
@@ -846,9 +940,18 @@ const emptyMessage = computed(() => {
     <NoRequestSourcesNotice v-if="noSourcesEnabled" :nothing-configured="noSourcesConfigured" class="mb-4" />
 
     <!-- Underline tabs with a roving tabindex, matching the only other tablist in the app. -->
-    <div role="tablist" :aria-label="t('bookRequests.pageTitle')" class="mb-4 flex gap-1 border-b border-border">
+    <!--
+      BookOrbit++: four tabs outgrow a phone, so the strip scrolls. A scroll container clips at its
+      own border, which is where the active tab's underline sits, so the baseline is an inset shadow
+      over one pixel of padding instead. The focus ring is inset for the same reason.
+    -->
+    <div
+      role="tablist"
+      :aria-label="t('bookRequests.pageTitle')"
+      class="no-scrollbar mb-4 flex gap-1 overflow-x-auto pb-px shadow-[inset_0_-1px_0_var(--border)]"
+    >
       <button
-        v-for="tab in availableTabs"
+        v-for="tab in visibleTabs"
         :id="`requests-tab-${tab}`"
         :key="tab"
         type="button"
@@ -856,9 +959,10 @@ const emptyMessage = computed(() => {
         :aria-selected="activeTab === tab"
         :aria-controls="`requests-panel-${tab}`"
         :tabindex="activeTab === tab ? 0 : -1"
-        class="-mb-px inline-flex shrink-0 items-center border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none max-sm:px-2.5"
+        class="-mb-px inline-flex shrink-0 items-center border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none max-sm:px-2.5"
         :class="activeTab === tab ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
         @click="selectTab(tab)"
+        @keydown="handleTabKeydown($event, tab)"
       >
         <span class="sm:hidden">{{ t(`bookRequests.tabsShort.${tab}`) }}</span>
         <span class="max-sm:hidden">{{ t(`bookRequests.tabs.${tab}`) }}</span>
@@ -881,10 +985,25 @@ const emptyMessage = computed(() => {
     -->
     <section v-if="activeTab === 'search'" id="requests-panel-search" role="tabpanel" aria-labelledby="requests-tab-search" class="w-full max-w-5xl">
       <RequestSearchPanel :series-search-enabled="seriesSearchEnabled" @submitted="handleSubmitted" @series-search="handleSeriesSearch" />
-      <SeriesRequestPanel :key="user?.id ?? 'anonymous'" ref="seriesPanel" :seed="seriesSeed" :on-acknowledged="handleSubmitted" />
     </section>
 
-    <section v-else :id="`requests-panel-${activeTab}`" role="tabpanel" :aria-labelledby="`requests-tab-${activeTab}`" class="space-y-3">
+    <!--
+      BookOrbit++: mounted once it is wanted and then only hidden, never unmounted, so a running
+      batch and the search results survive a look at another tab.
+    -->
+    <section
+      v-if="seriesPanelWanted"
+      v-show="activeTab === 'series'"
+      id="requests-panel-series"
+      role="tabpanel"
+      aria-labelledby="requests-tab-series"
+      class="w-full max-w-5xl"
+    >
+      <p v-if="!patchSettingsKnown" role="status" class="text-sm text-muted-foreground">{{ t('common.loading') }}</p>
+      <SeriesRequestPanel :key="user?.id ?? 'anonymous'" ref="seriesPanel" :seed="seriesSeed" :on-acknowledged="handleSeriesAcknowledged" />
+    </section>
+
+    <section v-if="isListTab" :id="`requests-panel-${activeTab}`" role="tabpanel" :aria-labelledby="`requests-tab-${activeTab}`" class="space-y-3">
       <RequestListToolbar
         :state="listState"
         :counts="activeList.viewCountsLoaded.value ? activeList.viewCounts.value : null"
@@ -1066,6 +1185,15 @@ const emptyMessage = computed(() => {
         :placeholder="t('bookRequests.bulk.rejectNotePlaceholder')"
       ></textarea>
     </ConfirmDialog>
+
+    <RequestResearchDialog
+      :open="researching !== null"
+      :count="researchCount"
+      :media-kinds="researchMediaKinds"
+      :busy="actions.bulkPending.value"
+      @confirm="handleResearchConfirm"
+      @cancel="handleResearchCancel"
+    />
 
     <RequestDrawer :open="drawerOpen" :level="drawerLevel" @close="closeDrawer" @back="returnToRequest">
       <router-view />

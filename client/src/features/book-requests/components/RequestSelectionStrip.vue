@@ -24,6 +24,9 @@ const props = defineProps<{
   busy: boolean
 }>()
 
+/** BookOrbit++: an eighth action no longer fits this row at `xl`, so that set stays in the dock one breakpoint longer. */
+const actionsClass = computed(() => (props.actions.length > 7 ? '2xl:flex' : 'xl:flex'))
+
 const emit = defineEmits<{
   'toggle-select-page': []
   'select-all-matching': []
@@ -110,7 +113,7 @@ function handleRun(action: RequestAction) {
 
     <div class="flex-1" />
 
-    <div v-if="hasSelection" class="hidden items-center gap-1.5 xl:flex">
+    <div v-if="hasSelection" class="hidden items-center gap-1.5" :class="actionsClass">
       <span
         v-for="entry in actions"
         :key="entry.action"

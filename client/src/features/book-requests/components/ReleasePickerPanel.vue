@@ -48,6 +48,7 @@ import { formatChipStyle } from '@/features/book/lib/format-colors'
 import { formatConjunctionList, formatDate, formatLanguageName, formatList, formatNumber } from '@/i18n/formatters'
 import { formatBytes } from '@/lib/formatting'
 import GrabReleaseDialog from './GrabReleaseDialog.vue'
+import LowScoreGrabDialog from './LowScoreGrabDialog.vue'
 import ReleaseCoverLightbox from './ReleaseCoverLightbox.vue'
 import ReleaseCoverThumb from './ReleaseCoverThumb.vue'
 import type { ReleaseCoverItem } from './ReleaseCoverLightbox.vue'
@@ -70,6 +71,7 @@ import { useDownloadClientSummaries } from '../composables/useDownloadClients'
 import { useReleaseFacetGroups } from '../composables/useReleaseFacetGroups'
 import { useReleaseFilters } from '../composables/useReleaseFilters'
 import { useReleaseGrab } from '../composables/useReleaseGrab'
+import { useLowScoreGrabConfirm } from '../composables/useLowScoreGrabConfirm'
 import { peekReleaseSearch, prefetchReleaseSearch, useReleasePicker } from '../composables/useReleasePicker'
 import { useReleaseSearchEditor } from '../composables/useReleaseSearchEditor'
 import { useAuth } from '@/features/auth/composables/useAuth'
@@ -233,6 +235,8 @@ const {
   deliveryFor,
   afterGrab,
 })
+/** BookOrbit++: a hand-picked release that scores below the automatic floor is confirmed before `handleGrab` is called. */
+const { pendingRelease: lowScoreRelease, floor: autoGrabFloor, requestGrab, confirmGrab, cancelGrab } = useLowScoreGrabConfirm(handleGrab, requestId)
 
 /**
  * Every Send is off while one release is on its way, not only the row being inspected. The
@@ -1774,7 +1778,7 @@ function showEverySource(): void {
                         size="sm"
                         class="h-7 min-w-[52px] gap-1 px-2.5 text-[13px]"
                         :disabled="busy || isInspecting(release) || inspectionBlocksSend(release) || isRefused(release)"
-                        @click="handleGrab(release)"
+                        @click="requestGrab(release)"
                       >
                         <template v-if="isInspecting(release)">
                           <Loader2 class="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -1955,6 +1959,7 @@ function showEverySource(): void {
           @close="closeManual"
           @grab="handleManualGrab"
         />
+        <LowScoreGrabDialog :release="lowScoreRelease" :floor="autoGrabFloor" @confirm="confirmGrab" @cancel="cancelGrab" />
         <ReleaseCoverLightbox v-model:open="coverLightboxOpen" v-model:index="coverLightboxIndex" :items="coverItems" />
       </template>
     </div>

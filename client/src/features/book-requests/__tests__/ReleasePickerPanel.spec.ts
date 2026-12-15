@@ -30,6 +30,7 @@ vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: 
 
 import ReleasePickerPanel from '../components/ReleasePickerPanel.vue'
 import { clearReleaseSearchCache } from '../composables/useReleasePicker'
+import { resetResearchOptions } from '../composables/useRequestResearch'
 
 function request(overrides: Partial<BookRequestItem> = {}): BookRequestItem {
   return {
@@ -247,6 +248,8 @@ beforeEach(() => {
   // A moderator by default, which is the path every existing case in this file was written against.
   hasPermission.mockReturnValue(true)
   clearReleaseSearchCache()
+  // The score floor is cached for the whole app, so one case's floor would otherwise ask the next for a confirmation.
+  resetResearchOptions()
   nav.push.mockReset()
   nav.push.mockImplementation((to) => {
     if (to.name === 'book-request-releases' && to.params) nav.route.params.id = String(to.params.id)
@@ -1506,5 +1509,131 @@ describe('ReleasePickerPanel for a pair', () => {
     const links = wrapper.findAllComponents(RouterLinkStub)
     const toAudiobook = links.find((link) => (link.props('to') as { params?: { id: number } }).params?.id === 8)!
     expect(toAudiobook.props('to')).toEqual({ name: 'book-request-releases', params: { id: 8 }, query: { tab: 'mine' } })
+  })
+})
+
+/**
+ * BookOrbit++: the picker lists every release a source returned, including the ones the automatic
+ * search would have turned down for their score. Sending one of those asks first.
+ */
+describe('ReleasePickerPanel below the automatic score floor', () => {
+  const REASONS: ReleaseCandidateItem['reasons'] = [
+    { code: 'titleMatch', points: 55 },
+    { code: 'seeders', points: 4, detail: '506' },
+    { code: 'unknownFormat', points: -8 },
+  ]
+
+  /** A floor of null is an instance that answers the options with something else entirely. */
+  async function renderScored(score: number, floor: number | null) {
+    api.mockImplementation((input: string) => {
+      if (input.includes('/book-request-research/options')) {
+        return respond(
+          floor === null ? request() : { autoGrabMinScore: floor, lowestMinScore: 50, profileActive: { ebook: false, audiobook: false } },
+        )
+      }
+      if (input.includes('/releases/inspect')) return respond(READY_INSPECTION)
+      if (input.includes('/releases')) return respond({ ...MIXED, releases: [release({ score, reasons: REASONS })], indexers: [status()] })
+      if (input.includes('download-clients')) return respond([])
+      if (input.includes('/grab')) return respond(request({ status: 'grabbed' }))
+      return respond(request())
+    })
+    const wrapper = mount(ReleasePickerPanel, { global: { stubs: { ...STUBS, DialogPortal: passthrough } } })
+    await flushPromises()
+    return wrapper
+  }
+
+  function grabBodies(): Array<Record<string, unknown>> {
+    return api.mock.calls.filter(([input]) => input.includes('/grab')).map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>)
+  }
+
+  async function pressSend(wrapper: VueWrapper) {
+    await releaseRows(wrapper)[0]!
+      .findAll('button')
+      .find((button) => button.text() === 'Send')!
+      .trigger('click')
+    await flushPromises()
+  }
+
+  async function pressInDialog(wrapper: VueWrapper, label: string) {
+    await wrapper
+      .get('[role="dialog"]')
+      .findAll('button')
+      .find((button) => button.text() === label)!
+      .trigger('click')
+    await flushPromises()
+  }
+
+  it('asks before sending a release that scores below the floor, and shows what the score was made of', async () => {
+    const wrapper = await renderScored(62, 80)
+
+    await pressSend(wrapper)
+
+    expect(grabBodies()).toEqual([])
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.text()).toContain('Send a low-scoring release?')
+    expect(dialog.text()).toContain('This release scores 62.')
+    expect(dialog.text()).toContain('score 80 or higher')
+    expect(dialog.text()).toContain('Spark of the Everflame')
+    expect(
+      dialog
+        .get('ul[aria-label="How this release scored"]')
+        .findAll('li')
+        .map((item) => item.text()),
+    ).toEqual(['Title match+55', '506 seeders+4', 'Format not stated-8'])
+  })
+
+  it('sends it once after "Send anyway"', async () => {
+    const wrapper = await renderScored(62, 80)
+
+    await pressSend(wrapper)
+    await pressInDialog(wrapper, 'Send anyway')
+
+    expect(grabBodies()).toEqual([expect.objectContaining({ indexerId: 1, releaseGuid: 'g1' })])
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('sends nothing after "Go back", and asks again on the next try', async () => {
+    const wrapper = await renderScored(62, 80)
+
+    await pressSend(wrapper)
+    await pressInDialog(wrapper, 'Go back')
+
+    expect(grabBodies()).toEqual([])
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+
+    await pressSend(wrapper)
+    expect(grabBodies()).toEqual([])
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+  })
+
+  it.each([80, 89])('sends a release scoring %i against a floor of 80 at once', async (score) => {
+    const wrapper = await renderScored(score, 80)
+
+    await pressSend(wrapper)
+
+    expect(grabBodies()).toHaveLength(1)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('sends at once when the instance does not say what its floor is', async () => {
+    const wrapper = await renderScored(12, null)
+
+    await pressSend(wrapper)
+
+    expect(grabBodies()).toHaveLength(1)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('forgets a release waiting for its answer when the picker moves to another request', async () => {
+    const wrapper = await renderScored(62, 80)
+
+    await pressSend(wrapper)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+
+    nav.route.params.id = '8'
+    await flushPromises()
+
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(grabBodies()).toEqual([])
   })
 })

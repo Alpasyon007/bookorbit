@@ -7,6 +7,7 @@ import {
   canHideRequest,
   canLeaveSubscription,
   canPickRelease,
+  canSearchAgain,
   canUnhideRequest,
   isSubscriber,
 } from './requestActions'
@@ -23,7 +24,7 @@ export type SelectionHalf = Pick<
 >
 
 /** Everything that can be done to a request, in the order every menu and the bulk bar list it. */
-export const REQUEST_ACTIONS = ['approve', 'reject', 'pick', 'hide', 'unhide', 'leave', 'cancel', 'delete'] as const
+export const REQUEST_ACTIONS = ['approve', 'reject', 'pick', 'research', 'hide', 'unhide', 'leave', 'cancel', 'delete'] as const
 export type RequestAction = (typeof REQUEST_ACTIONS)[number]
 
 /** Decide, keep, remove: the three groups a menu separates its actions into. */
@@ -31,6 +32,7 @@ export const REQUEST_ACTION_GROUPS: Record<RequestAction, 'decide' | 'keep' | 'r
   approve: 'decide',
   reject: 'decide',
   pick: 'decide',
+  research: 'decide',
   hide: 'keep',
   unhide: 'keep',
   leave: 'keep',
@@ -71,6 +73,8 @@ export function actionReaches(action: RequestAction, half: SelectionHalf, viewer
       return canDecideRequest(half, viewer.canManage)
     case 'pick':
       return !half.dismissed && canPickRelease(half, viewer.userId, viewer.canManage, viewer.canSelfFulfil)
+    case 'research':
+      return !half.dismissed && canSearchAgain(half, viewer)
     case 'hide':
       return canHideRequest(half)
     case 'unhide':
@@ -112,10 +116,10 @@ export function actionTargets(action: RequestAction, rows: Iterable<SelectionHal
 export function bulkActionsFor(view: string, viewer: RequestViewer, offerLeave: boolean): RequestAction[] {
   const canPick = viewer.canManage || viewer.canSelfFulfil
   const actions: RequestAction[] =
-    view === 'hidden' ? ['unhide', 'leave', 'delete'] : ['approve', 'reject', 'pick', 'hide', 'leave', 'cancel', 'delete']
+    view === 'hidden' ? ['unhide', 'leave', 'delete'] : ['approve', 'reject', 'pick', 'research', 'hide', 'leave', 'cancel', 'delete']
   return actions.filter((action) => {
     if (action === 'approve' || action === 'reject' || action === 'delete') return viewer.canManage
-    if (action === 'pick') return canPick
+    if (action === 'pick' || action === 'research') return canPick
     if (action === 'leave') return offerLeave
     return true
   })

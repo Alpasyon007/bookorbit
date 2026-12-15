@@ -11636,6 +11636,7 @@
     "subtitle": "Ask for books the library does not have yet. This feature is experimental, expect minor bugs.",
     "tabs": {
       "search": "Request a book",
+      "series": "Request a series",
       "mine": "My requests",
       "all": "All requests"
     },
@@ -11948,7 +11949,9 @@
       "bulkLeft": "{count, plural, one {Left # request} other {Left # requests}}",
       "bulkCancelled": "{count, plural, one {# request cancelled} other {# requests cancelled}}",
       "bulkDeleted": "{count, plural, one {# request deleted} other {# requests deleted}}",
-      "uploadCancelled": "Upload cancelled"
+      "uploadCancelled": "Upload cancelled",
+      "researched": "Searching again",
+      "bulkResearched": "{count, plural, one {Searching again for # request} other {Searching again for # requests}}"
     },
     "errors": {
       "loadFailed": "Could not load requests",
@@ -11976,7 +11979,9 @@
       "bulkCancelFailed": "Could not cancel the selected requests",
       "bulkDeleteFailed": "Could not delete the selected requests",
       "selectAllFailed": "Could not select every matching request",
-      "cancelUploadFailed": "Could not cancel that upload"
+      "cancelUploadFailed": "Could not cancel that upload",
+      "researchFailed": "Could not search again for that request",
+      "bulkResearchFailed": "Could not search again for the selected requests"
     },
     "grab": {
       "title": "Send to a download client",
@@ -12273,6 +12278,12 @@
       "published": "Published",
       "scoreLabel": "Match score {score} out of 100",
       "scoreBreakdown": "How this release scored",
+      "lowScore": {
+        "title": "Send a low-scoring release?",
+        "description": "This release scores {score}. The automatic search only sends releases that score {floor} or higher, so check it is the right book first.",
+        "confirm": "Send anyway",
+        "cancel": "Go back"
+      },
       "addedOn": "Added {date}",
       "whyThisScore": "Why this score",
       "failures": {
@@ -12643,7 +12654,9 @@
       "backToResults": "Back to series results",
       "noBooks": "No books are available in this catalog page.",
       "options": "Request options",
-      "batchHint": "Availability is checked for the selected format when you submit. Requests skip books marked as compilations, upcoming books, and books without a release date. Keep this panel open until submission finishes.",
+      "batchHint": "Availability is checked for the selected format when you submit. Requests skip books marked as compilations, upcoming books, and books without a release date. Stay on the Requests page until submission finishes.",
+      "finished": "Series requests finished",
+      "stoppedEarly": "Series requests stopped early",
       "more": "More series",
       "previous": "Previous page",
       "next": "Next page",
@@ -12685,6 +12698,7 @@
     "tagline": "Ask for books the library does not have yet.",
     "tabsShort": {
       "search": "Request",
+      "series": "Series",
       "mine": "Mine",
       "all": "All"
     },
@@ -12776,6 +12790,12 @@
         "ebook": "Pick e-book release",
         "audiobook": "Pick audiobook release"
       },
+      "research": {
+        "one": "Search again",
+        "both": "Search again for both",
+        "ebook": "Search again for e-book",
+        "audiobook": "Search again for audiobook"
+      },
       "hide": {
         "one": "Hide",
         "both": "Hide both",
@@ -12827,6 +12847,7 @@
         "approve": "Approve",
         "reject": "Reject",
         "pick": "Pick releases",
+        "research": "Search again",
         "hide": "Hide",
         "unhide": "Unhide",
         "leave": "Leave",
@@ -12837,6 +12858,7 @@
         "approve": "None pending",
         "reject": "None pending",
         "pick": "None waiting on a release",
+        "research": "None ready to search again",
         "hide": "None finished",
         "unhide": "None hidden",
         "leave": "None joined",
@@ -12852,7 +12874,8 @@
         "unhide": "Unhid {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}",
         "leave": "Left {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}",
         "cancel": "Cancelled {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}",
-        "delete": "Deleted {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}"
+        "delete": "Deleted {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}",
+        "research": "Searching again for {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}"
       },
       "showWhy": "Show why",
       "hideWhy": "Hide why",
@@ -12864,6 +12887,17 @@
       "skip": "Skip",
       "done": "{count, plural, one {Picked a release for # request} other {Picked releases for # requests}}",
       "nothing": "Nothing in the selection is waiting on a release."
+    },
+    "research": {
+      "title": "{count, plural, one {Search again for this request?} other {Search again for # requests?}}",
+      "description": "BookOrbit searches every enabled source again and sends the best release it finds.",
+      "minScoreLabel": "Minimum score",
+      "minScoreUsual": "{score} (usual)",
+      "lowerWarning": "A lower score is a looser match, so check what arrives.",
+      "ignoreProfile": "Include releases outside the release profile",
+      "ignoreProfileHint": "For this search only. The profile itself is not changed.",
+      "confirm": "Search again",
+      "action": "Search again"
     },
     "statusCard": {
       "label": "Where this request is",

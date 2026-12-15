@@ -156,13 +156,25 @@ export function useSeriesRequests(seed: () => { name: string; sequence: number }
     }
   }
   let appliedSeed = 0
-  watch([seed, busy, settingsReady], ([seed, isBusy, ready]) => {
-    if (seed.name && seed.sequence !== appliedSeed && !isBusy && ready && seriesEnabled.value) {
+  // Immediate, because the panel can mount after the page has already handed it a seed.
+  watch(
+    [seed, busy, settingsReady],
+    ([seed, isBusy, ready]) => {
+      if (!seed.name || seed.sequence === appliedSeed || !ready || !seriesEnabled.value) return
+      // Handed over while a batch runs: the name is filled in and nothing more. Searching once the
+      // batch ends would clear its result and any error before anybody had read them.
+      if (running.value) {
+        appliedSeed = seed.sequence
+        query.value = seed.name
+        return
+      }
+      if (isBusy) return
       appliedSeed = seed.sequence
       query.value = seed.name
       handleSearch()
-    }
-  })
+    },
+    { immediate: true },
+  )
   function handleSearch() {
     if (!settingsReady.value || !seriesEnabled.value || busy.value || query.value.trim().length < 2) return
     clearSelection()

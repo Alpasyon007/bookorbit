@@ -23,6 +23,7 @@ import type {
   GrabBookRequestPayload,
   GrabFailureCode,
   RemoveBookRequestDownloadPayload,
+  RequestResearchPayload,
   SelectReleaseUnitPayload,
 } from '@bookorbit/types'
 
@@ -342,6 +343,9 @@ async function deleteRequest(path: string): Promise<{ ok: boolean; reason: strin
   return { ok: false, reason: message?.trim() ? message.trim() : null }
 }
 
+/** BookOrbit++: what a batch may carry besides its ids, now that a search-again batch carries its overrides. */
+type BulkExtra = Omit<BulkRejectBookRequestsPayload, 'ids'> | RequestResearchPayload
+
 export function useBookRequestActions(canManage: () => boolean) {
   const basePath = () => fulfilmentBase(canManage())
   /**
@@ -387,7 +391,7 @@ export function useBookRequestActions(canManage: () => boolean) {
   }
 
   /** One batch request. `null` means the call itself failed, not that nothing was applied. */
-  async function postBulk(path: string, payload: BulkRejectBookRequestsPayload): Promise<BookRequestBulkResult | null> {
+  async function postBulk(path: string, payload: BulkExtra & { ids: number[] }): Promise<BookRequestBulkResult | null> {
     const res = await api(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -410,7 +414,7 @@ export function useBookRequestActions(canManage: () => boolean) {
    * another, and their outcomes are added up. A slice that fails outright after earlier ones
    * succeeded still reports what landed, with the rest listed as failed.
    */
-  async function runBulk(path: string, ids: number[], extra: Omit<BulkRejectBookRequestsPayload, 'ids'> = {}): Promise<BookRequestBulkResult | null> {
+  async function runBulk(path: string, ids: number[], extra: BulkExtra = {}): Promise<BookRequestBulkResult | null> {
     bulkPending.value = true
     lastReason.value = null
     const merged: Required<BookRequestBulkResult> = { updated: [], failed: [], removed: [] }
@@ -444,6 +448,8 @@ export function useBookRequestActions(canManage: () => boolean) {
   /** One sentence for the whole selection, since a batch is refused for one reason or none. */
   const rejectMany = (ids: number[], decisionNote?: string) =>
     runBulk('/api/v1/admin/book-requests/reject', ids, decisionNote ? { decisionNote } : {})
+  /** BookOrbit++: the automatic search once more, with the overrides chosen for this one pass. Answers with every request already searching. */
+  const researchMany = (ids: number[], payload: RequestResearchPayload) => runBulk('/api/v1/book-request-research/search', ids, payload)
 
   return {
     pendingIds,
@@ -473,6 +479,8 @@ export function useBookRequestActions(canManage: () => boolean) {
     leaveMany,
     cancelMany,
     deleteMany,
+    research: (id: number, body: RequestResearchPayload) => run(id, `/api/v1/book-request-research/${id}/search`, body),
+    researchMany,
     /** The language the request asks for, which decides which releases can match it at all. */
     setLanguage: (id: number, language: string | null) => run(id, `/api/v1/book-requests/${id}/language`, { language }),
     cancelDownload: (id: number, downloadId: number, body?: RemoveBookRequestDownloadPayload) =>

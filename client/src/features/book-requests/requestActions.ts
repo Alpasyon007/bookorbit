@@ -1,4 +1,5 @@
 import { isBookRequestFulfiller, isCancellableBookRequestStatus, isGrabbableBookRequestStatus, isSettledBookRequestStatus } from '@bookorbit/types'
+import { isResearchableBookRequestStatus } from '@bookorbit/types'
 import type { BookRequestItem } from '@bookorbit/types'
 
 /**
@@ -35,6 +36,14 @@ export function canDecideRequest(request: Pick<BookRequestItem, 'status'>, canMa
  */
 export function canPickRelease(request: Ownership, userId: number | null, canManage: boolean, canSelfFulfil: boolean): boolean {
   return isGrabbableBookRequestStatus(request.status) && canFulfilRequest(request, userId, canManage, canSelfFulfil)
+}
+
+/**
+ * BookOrbit++: asking the automatic search to run once more. The same people who may pick a release,
+ * but not while a pass is already running, which is the one grabbable status this leaves out.
+ */
+export function canSearchAgain(request: Ownership, viewer: { userId: number | null; canManage: boolean; canSelfFulfil: boolean }): boolean {
+  return isResearchableBookRequestStatus(request.status) && canFulfilRequest(request, viewer.userId, viewer.canManage, viewer.canSelfFulfil)
 }
 
 /** A moderator, or the self-fulfiller driving this request. Mirrors `assertCanFulfil` on the server. */

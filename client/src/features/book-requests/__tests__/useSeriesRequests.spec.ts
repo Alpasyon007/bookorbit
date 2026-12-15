@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({ api: vi.fn<(path: string, init?: RequestInit) => Promise<Response>>() }))
@@ -50,6 +50,56 @@ describe('useSeriesRequests', () => {
     await model.requestSelected()
     expect(posts().map((item) => item.mediaKind)).toEqual(['audiobook', 'audiobook'])
     wrapper.unmount()
+  })
+
+  describe('a seed that is already there at creation', () => {
+    const searches = () => state.api.mock.calls.map(([path]) => path).filter((path) => path.includes('series-catalog?q='))
+    function create(seed: { name: string; sequence: number }) {
+      state.api.mockImplementation(async (path) =>
+        path.includes('series-catalog?q=') ? json({ items: [{ id: 1, name: 'Dune', author: null }], nextOffset: null }) : json([]),
+      )
+      let model!: ReturnType<typeof useSeriesRequests>
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            model = useSeriesRequests(() => seed, vi.fn<() => void>())
+            return () => null
+          },
+        }),
+      )
+      return { model, wrapper }
+    }
+
+    it('searches for it once, as soon as the settings are ready', async () => {
+      patch.loaded.value = false
+      const { model, wrapper } = create({ name: 'Dune', sequence: 1 })
+      await flushPromises()
+      expect(searches()).toHaveLength(0)
+
+      patch.loaded.value = true
+      await flushPromises()
+      expect(searches()).toEqual(['/api/v1/book-requests/series-catalog?q=Dune&offset=0'])
+      expect(model.query.value).toBe('Dune')
+      expect(model.results.value).toHaveLength(1)
+      expect(model.busy.value).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('searches for it straight away when the settings are already there', async () => {
+      const { model, wrapper } = create({ name: 'Dune', sequence: 1 })
+      expect(model.query.value).toBe('Dune')
+      await flushPromises()
+      expect(searches()).toHaveLength(1)
+      wrapper.unmount()
+    })
+
+    it('leaves a seed that was never handed over alone', async () => {
+      const { model, wrapper } = create({ name: 'Dune', sequence: 0 })
+      await flushPromises()
+      expect(searches()).toHaveLength(0)
+      expect(model.query.value).toBe('')
+      wrapper.unmount()
+    })
   })
 
   it('preserves manually selected format when settings arrive after the editor mounts', async () => {
@@ -264,6 +314,38 @@ describe('useSeriesRequests', () => {
     expect(posts()).toHaveLength(1)
   })
 
+  /** Searching once the batch ends would clear its result and any error before anybody had read them. */
+  it('fills in a series handed over mid-batch without searching for it', async () => {
+    const seed = ref({ name: '', sequence: 0 })
+    const { model, wrapper, posts } = await setupSeries(2, () => seed.value)
+    let release!: () => void
+    const deferred = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const original = state.api.getMockImplementation()!
+    state.api.mockImplementation(async (path, init) => {
+      if (path === '/api/v1/book-requests') await deferred
+      return original(path, init)
+    })
+    const searches = () => state.api.mock.calls.filter(([path]) => path.includes('series-catalog?q=')).length
+    const before = searches()
+
+    const run = model.requestAll()
+    await flushPromises()
+    seed.value = { name: 'Dune', sequence: 1 }
+    await flushPromises()
+    release()
+    await run
+    await flushPromises()
+
+    expect(posts()).toHaveLength(2)
+    expect(model.query.value).toBe('Dune')
+    expect(searches()).toBe(before)
+    expect(model.selected.value).not.toBeNull()
+    expect(model.progress.value).not.toBe('')
+    wrapper.unmount()
+  })
+
   it('stops after an in-flight submission and retries safely', async () => {
     const { model, wrapper, posts } = await setupSeries(3)
     model.clearSelectedBooks()
@@ -297,7 +379,7 @@ describe('useSeriesRequests', () => {
   })
 })
 
-async function setupSeries(count: number) {
+async function setupSeries(count: number, seed: () => { name: string; sequence: number } = () => ({ name: '', sequence: 0 })) {
   const rows = Array.from({ length: count }, (_, i) => ({
     id: `work-${i}`,
     title: `Book ${i}`,
@@ -335,7 +417,7 @@ async function setupSeries(count: number) {
   const wrapper = mount(
     defineComponent({
       setup() {
-        model = useSeriesRequests(() => ({ name: '', sequence: 0 }), vi.fn<() => void>())
+        model = useSeriesRequests(seed, vi.fn<() => void>())
         return () => null
       },
     }),

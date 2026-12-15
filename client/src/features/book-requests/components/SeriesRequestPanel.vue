@@ -20,7 +20,6 @@ function focusSearch() {
   input?.scrollIntoView({ block: 'center' })
   input?.focus({ preventScroll: true })
 }
-defineExpose({ focusSearch })
 
 const {
   running,
@@ -75,6 +74,12 @@ const {
   availabilityLabel,
 } = useSeriesRequests(() => props.seed, props.onAcknowledged)
 
+/** Something is on screen that must not be taken away: a running batch, its progress, or an error. */
+const active = computed(() => running.value || progress.value !== '' || error.value !== '')
+/** What the last batch left behind, for a page that has this panel hidden when the batch ends. */
+const report = computed(() => ({ progress: progress.value, error: error.value }))
+defineExpose({ focusSearch, active, report })
+
 const canSearch = computed(() => settingsReady.value && query.value.trim().length >= 2)
 const optionsDisabled = computed(() => busy.value || !optionsReady.value)
 const hasCatalog = computed(() => previewLoaded.value && (books.value.length > 0 || pageOffset.value > 0 || nextOffset.value !== null))
@@ -115,9 +120,10 @@ async function backToResults() {
 </script>
 
 <template>
-  <section v-if="(settingsReady && seriesEnabled) || running || progress || error" class="mt-6 space-y-3" aria-labelledby="series-search-title">
+  <section v-if="(settingsReady && seriesEnabled) || active" class="space-y-3" aria-labelledby="series-search-title">
     <div class="space-y-1">
-      <h2 id="series-search-title" class="text-base font-semibold text-foreground">{{ t('bookRequests.series.title') }}</h2>
+      <!-- The tab that opens this panel already says it, so the heading is for screen readers only. -->
+      <h2 id="series-search-title" class="sr-only">{{ t('bookRequests.series.title') }}</h2>
       <p v-if="seriesEnabled" class="text-sm text-muted-foreground">{{ t('bookRequests.series.help') }}</p>
     </div>
 

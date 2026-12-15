@@ -15,6 +15,7 @@ import {
   Permission,
 } from '@bookorbit/types'
 import type { BookRequestItem } from '@bookorbit/types'
+import { isResearchableBookRequestStatus, type RequestResearchPayload } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -32,6 +33,7 @@ import RequestDrawerSection from './RequestDrawerSection.vue'
 import RequestDrawerToolbar from './RequestDrawerToolbar.vue'
 import RequestAttemptsPanel from './RequestAttemptsPanel.vue'
 import RequestFulfilDialog from './RequestFulfilDialog.vue'
+import RequestResearchDialog from './RequestResearchDialog.vue'
 import RequestSeedPanel from './RequestSeedPanel.vue'
 import RequestStatusCard from './RequestStatusCard.vue'
 import RequestUploadSection from './RequestUploadSection.vue'
@@ -144,6 +146,10 @@ const canGrab = computed(() => canFulfilThis.value && request.value != null && i
 /** Files can close the request wherever a release could, once it knows which library they go to. */
 const targetReadOnly = computed(() => allLibraries.value.some((library) => library.id === request.value?.targetLibraryId && library.readOnly))
 const canUpload = computed(() => canGrab.value && request.value?.targetLibraryId != null && !targetReadOnly.value)
+/** BookOrbit++: the automatic search once more, for whoever may pick a release here, unless a pass is already running. */
+const canResearch = computed(() => canGrab.value && request.value != null && isResearchableBookRequestStatus(request.value.status))
+const researchOpen = ref(false)
+const researchMediaKinds = computed(() => (request.value ? [request.value.mediaKind] : []))
 const uploadState = computed(() => (request.value ? uploads.stateFor(request.value.id) : null))
 /** The request's running upload, whoever started it. */
 const activeUpload = computed(() => {
@@ -938,6 +944,27 @@ async function handleChooseReleaseUnit(unitIndex: number) {
   if (applyUpdate(outcome, 'bookRequests.errors.selectUnitFailed')) toast.success(t('bookRequests.toasts.unitChosen'))
 }
 
+// BookOrbit++: search again on demand. The form must not outlive the request it was opened for.
+watch([requestId, canResearch], () => {
+  researchOpen.value = false
+})
+
+function openResearch() {
+  researchOpen.value = true
+}
+
+function handleResearchCancel() {
+  researchOpen.value = false
+}
+
+/** The server answers at once with the request already searching; what the search finds arrives with the next change broadcast. */
+async function handleResearch(payload: RequestResearchPayload) {
+  if (!request.value) return
+  const outcome = await actions.research(request.value.id, payload)
+  researchOpen.value = false
+  if (applyUpdate(outcome, 'bookRequests.errors.researchFailed')) toast.success(t('bookRequests.toasts.researched'))
+}
+
 /** The score was right about what it measured; the approver is overruling it, not correcting it. */
 async function handleFileAnyway() {
   if (!request.value) return
@@ -1281,6 +1308,11 @@ async function handleFileAnyway() {
           <Search v-else :size="15" aria-hidden="true" />
           {{ isRetry ? t('bookRequests.actions.retryRelease') : t('bookRequests.actions.pickRelease') }}
         </Button>
+        <!-- BookOrbit++: the automatic search once more, beside picking by hand. -->
+        <Button v-if="canResearch" variant="outline" :disabled="busy" @click="openResearch">
+          <RotateCcw :size="15" aria-hidden="true" />
+          {{ t('bookRequests.research.action') }}
+        </Button>
         <!-- Closing it by hand stays in the menu; the footer offers the files instead. -->
         <Button
           v-if="canUpload || targetReadOnly"
@@ -1364,5 +1396,13 @@ async function handleFileAnyway() {
     />
 
     <RequestFulfilDialog :open="fulfilOpen" :busy="busy" @fulfil="handleFulfill" @cancel="handleFulfilCancel" />
+    <RequestResearchDialog
+      :open="researchOpen"
+      :count="1"
+      :busy="busy"
+      :media-kinds="researchMediaKinds"
+      @confirm="handleResearch"
+      @cancel="handleResearchCancel"
+    />
   </div>
 </template>

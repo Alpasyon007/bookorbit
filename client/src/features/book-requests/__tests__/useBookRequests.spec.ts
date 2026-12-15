@@ -381,6 +381,24 @@ describe('useBookRequestActions batches', () => {
     expect(actions.bulkPending.value).toBe(false)
   })
 
+  /** The row menu and the bulk bar both search again through this call, overrides included. */
+  it('posts a search again selection with the pass overrides on every slice', async () => {
+    const actions = await freshActions()
+    apiMock.mockImplementation(() => Promise.resolve(response({ updated: [], failed: [] })))
+
+    await actions.researchMany(
+      Array.from({ length: 101 }, (_, index) => index + 1),
+      { minScore: 60, ignoreProfile: true },
+    )
+
+    expect(apiMock).toHaveBeenCalledTimes(2)
+    for (const [path, init] of apiMock.mock.calls) {
+      expect(String(path)).toBe('/api/v1/book-request-research/search')
+      expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({ minScore: 60, ignoreProfile: true })
+    }
+    expect(JSON.parse(String((apiMock.mock.calls[1]![1] as RequestInit).body)).ids).toEqual([101])
+  })
+
   it('reports the rest as failed when a later slice is refused outright', async () => {
     const actions = await freshActions()
     apiMock
