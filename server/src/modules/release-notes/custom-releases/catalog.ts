@@ -2,6 +2,41 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.12.0-custom.3',
+    name: 'Custom revision 3: search again for requests',
+    date: '2026-12-15',
+    highlights: [
+      {
+        icon: 'RefreshCw',
+        title: 'Search again for a request that found nothing',
+        body: 'Run the automatic release search again from a request row, a selection or the request drawer. You can lower the minimum score for that one search, and sending a low-scoring release by hand now asks for confirmation first.',
+        media: [],
+      },
+      {
+        icon: 'BookPlus',
+        title: 'Request a series has its own tab',
+        body: 'The series catalog moves out of the book search into a tab between Request a book and My requests. A batch that is running keeps going while you look at another tab.',
+        media: [],
+      },
+      {
+        icon: 'Smartphone',
+        title: 'Pages that fit phone screens',
+        body: 'Page headers, Settings and the book page use the full width of a phone, and book page tabs that do not fit move to a More menu instead of scrolling.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.12.0-custom.3',
+    changelogBody: [
+      '### Custom changes',
+      '- Requests: Search again runs the automatic release search once more for an approved or failed request, from the row menu, the bulk actions and the request drawer. It is offered to whoever may pick a release for that request, and it runs even when automatic grabbing is off.',
+      '- Requests: a search can use a lower minimum score, down to 50, or ignore the release profile, for that one search only. Selections are searched one request at a time.',
+      '- Requests: sending a release that scores below the automatic minimum from the release picker asks for confirmation and shows the score breakdown.',
+      '- Requests: Request a series moves into its own tab. The tab strip scrolls on phones and answers the arrow keys.',
+      '- Phones: page headers wrap their actions under the title, Settings and the book page drop their panel frame, book page tabs that do not fit move to a More menu, and the book page cover tint runs to the screen edges.',
+      'No new migrations. Back up the database and app data before deployment. This is a modified fork, not an official release.',
+    ].join('\n\n'),
+  },
+  {
     version: 'v3.12.0-custom.2',
     name: 'Custom revision 2: BookOrbit++ for Android',
     date: '2026-12-14',

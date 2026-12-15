@@ -56,6 +56,10 @@ describe('custom release notes', () => {
     expect(getCustomReleaseNotes('v3.12.0-custom.2', 'v3.12.0-custom.1').map((release) => release.version)).toEqual(['v3.12.0-custom.2']);
   });
 
+  it('shows the request search again revision after the Android app server revision', () => {
+    expect(getCustomReleaseNotes('v3.12.0-custom.3', 'v3.12.0-custom.2').map((release) => release.version)).toEqual(['v3.12.0-custom.3']);
+  });
+
   it('bundles unique, useful notes with source links and no empty highlights', () => {
     expect(new Set(CUSTOM_RELEASE_NOTES.map((release) => release.version)).size).toBe(CUSTOM_RELEASE_NOTES.length);
     for (const release of CUSTOM_RELEASE_NOTES) {
