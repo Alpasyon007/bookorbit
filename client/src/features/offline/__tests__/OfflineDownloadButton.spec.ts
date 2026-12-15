@@ -100,14 +100,14 @@ describe('OfflineDownloadButton', () => {
     const wrapper = mountButton()
 
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('50')
-    expect(wrapper.text()).toContain('bookorbitpp.offline.button.downloading')
+    expect(wrapper.get('button').attributes('aria-label')).toBe('bookorbitpp.offline.button.downloading')
   })
 
   it('says a download waits for the server', () => {
     records.value = [makeRecord({ status: 'waiting' })]
     const wrapper = mountButton()
 
-    expect(wrapper.text()).toContain('bookorbitpp.offline.status.waiting')
+    expect(wrapper.get('button').attributes('aria-label')).toBe('bookorbitpp.offline.status.waiting')
   })
 
   it('cannot start a download while the server is away', () => {

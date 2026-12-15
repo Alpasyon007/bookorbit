@@ -1733,12 +1733,14 @@ watch(
             </Tooltip>
           </div>
 
-          <div class="flex flex-wrap gap-2 empty:hidden">
-            <OfflineDownloadButton :book="book" />
-            <AddToUpNextButton v-if="upNextItem" :item="upNextItem" />
+          <div v-if="upNextItem" class="flex flex-wrap gap-2">
+            <AddToUpNextButton :item="upNextItem" />
           </div>
 
           <div class="flex gap-2">
+            <div class="flex flex-1 empty:hidden">
+              <OfflineDownloadButton :book="book" />
+            </div>
             <div v-if="hasPermission('library_download') && !offline" class="flex-1">
               <BookDownloadButton :files="book.files" :book-id="book.id" :format-priority="book.formatPriority" />
             </div>

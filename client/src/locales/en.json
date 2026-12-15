@@ -19825,6 +19825,9 @@
     "dismiss": "Dismiss"
   },
   "bookorbitpp": {
+    "bookDetail": {
+      "moreTabs": "More"
+    },
     "achievements": {
       "unlocked": "Achievement unlocked",
       "view": "View achievements",

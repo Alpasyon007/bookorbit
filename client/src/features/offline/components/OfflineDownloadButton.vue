@@ -3,10 +3,9 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { CircleAlert, CircleCheck, CloudOff, Download, LoaderCircle, Pause } from '@lucide/vue'
+import { CircleAlert, CircleCheck, CloudDownload, CloudOff, LoaderCircle, Pause } from '@lucide/vue'
 import { READER_OPENABLE_FORMATS, type BookDetail } from '@bookorbit/types'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -74,6 +73,10 @@ const anyFailed = computed(() => entries.value.some((entry) => entry.record?.sta
 /** One format and nothing stored yet: a tap downloads straight away. */
 const directEntry = computed(() => (entries.value.length === 1 && !entries.value[0]!.record ? entries.value[0]! : null))
 const inFlightPercent = computed(() => (inFlight.value ? downloadPercent(inFlight.value, progress.value[inFlight.value.id]) : 0))
+
+// Icon only, sized to sit in the book page's row of action buttons; the label is its name and tooltip.
+const BUTTON_CLASS =
+  'relative flex h-9 w-full items-center justify-center overflow-hidden rounded-md border border-input bg-background text-sm transition-colors hover:bg-muted disabled:opacity-50'
 
 const triggerLabel = computed(() => {
   const running = inFlight.value
@@ -162,24 +165,28 @@ async function handleRemoveConfirm() {
 
 <template>
   <template v-if="entries.length > 0">
-    <Button v-if="unavailableReason" variant="outline" size="sm" disabled :title="unavailableReason" :aria-label="unavailableReason">
-      <CloudOff v-if="offline" aria-hidden="true" />
-      <Download v-else aria-hidden="true" />
-      <span>{{ t('bookorbitpp.offline.button.download') }}</span>
-    </Button>
-    <Button v-else-if="directEntry" variant="outline" size="sm" data-test="offline-download-direct" @click="handleDirectDownload">
-      <Download aria-hidden="true" />
-      <span>{{ t('bookorbitpp.offline.button.download') }}</span>
-    </Button>
+    <button v-if="unavailableReason" :class="BUTTON_CLASS" disabled :title="unavailableReason" :aria-label="unavailableReason">
+      <CloudOff v-if="offline" class="size-3.5" aria-hidden="true" />
+      <CloudDownload v-else class="size-3.5" aria-hidden="true" />
+    </button>
+    <button
+      v-else-if="directEntry"
+      :class="BUTTON_CLASS"
+      :title="t('bookorbitpp.offline.button.download')"
+      :aria-label="t('bookorbitpp.offline.button.download')"
+      data-test="offline-download-direct"
+      @click="handleDirectDownload"
+    >
+      <CloudDownload class="size-3.5" aria-hidden="true" />
+    </button>
     <DropdownMenu v-else>
       <DropdownMenuTrigger as-child>
-        <Button variant="outline" size="sm" class="relative overflow-hidden" :aria-label="t('bookorbitpp.offline.button.menuLabel')">
-          <LoaderCircle v-if="inFlight?.status === 'downloading' || inFlight?.status === 'queued'" class="animate-spin" aria-hidden="true" />
-          <Pause v-else-if="inFlight" aria-hidden="true" />
-          <CircleCheck v-else-if="anyComplete" class="text-primary" aria-hidden="true" />
-          <CircleAlert v-else-if="anyFailed" class="text-destructive" aria-hidden="true" />
-          <Download v-else aria-hidden="true" />
-          <span>{{ triggerLabel }}</span>
+        <button :class="BUTTON_CLASS" :title="triggerLabel" :aria-label="triggerLabel">
+          <LoaderCircle v-if="inFlight?.status === 'downloading' || inFlight?.status === 'queued'" class="size-3.5 animate-spin" aria-hidden="true" />
+          <Pause v-else-if="inFlight" class="size-3.5" aria-hidden="true" />
+          <CircleCheck v-else-if="anyComplete" class="size-3.5 text-primary" aria-hidden="true" />
+          <CircleAlert v-else-if="anyFailed" class="size-3.5 text-destructive" aria-hidden="true" />
+          <CloudDownload v-else class="size-3.5" aria-hidden="true" />
           <span
             v-if="inFlight"
             class="absolute inset-x-0 bottom-0 h-0.5 bg-muted"
@@ -190,7 +197,7 @@ async function handleRemoveConfirm() {
           >
             <span class="block h-full bg-primary transition-[width] duration-300" :style="{ width: `${inFlightPercent}%` }" />
           </span>
-        </Button>
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="min-w-60">
         <DropdownMenuLabel>{{ t('bookorbitpp.offline.button.menuLabel') }}</DropdownMenuLabel>
