@@ -27,7 +27,7 @@ const tintVars = computed(() => coverTintVars(props.coverTint))
     :style="tintVars"
   >
     <BookDetailHeader :book-id="bookId" :can-edit-metadata="canEditMetadata" :has-chapters="hasChapters" :parent-library="parentLibrary" />
-    <main class="flex-1 overflow-y-auto overflow-x-hidden px-0 py-4 max-sm:overflow-visible sm:px-6">
+    <main class="relative flex-1 overflow-y-auto overflow-x-hidden px-0 py-4 max-sm:overflow-visible sm:px-6">
       <slot />
     </main>
   </div>
