@@ -22566,6 +22566,31 @@
           "sessionTime": "Reading: {time}"
         }
       }
+    },
+    "constellation": {
+      "title": "Constellations",
+      "description": "A map of the people, places and terms you have met and how they are tied to each other.",
+      "back": "Back to the story guide",
+      "close": "Close constellations",
+      "around": "Around {name}",
+      "mapLabel": "{count, plural, one {Map of # name} other {Map of # names}}",
+      "fit": "Show the whole map",
+      "links": {
+        "family": "Family",
+        "bonds": "Bonds",
+        "friends": "Friends",
+        "enemies": "Enemies and rivals",
+        "other": "Other ties"
+      },
+      "openEntry": "Open entry",
+      "play": "Replay the story so far",
+      "pause": "Pause the replay",
+      "slider": "How far into the story the map goes",
+      "upToHere": "Up to this page",
+      "upTo": "Up to {title}",
+      "section": "Section {number}",
+      "omitted": "{count, plural, one {# more name in the story guide has no ties to show.} other {# more names in the story guide have no ties to show.}}",
+      "empty": "No ties between people, places or terms yet. They appear here as the book states them."
     }
   }
 }

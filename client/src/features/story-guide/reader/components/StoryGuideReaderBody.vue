@@ -2,13 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { Loader2, Search, X } from '@lucide/vue'
+import { Loader2, Search, Waypoints, X } from '@lucide/vue'
 import type { PutStoryGuideFixRequest, StoryGuideFix } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import { SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { formatPercent } from '@/i18n/formatters'
 import { errorMessage } from '@/lib/api-json'
+import ConstellationView from '../../constellation/components/ConstellationView.vue'
 import StoryGuideEditDialog from './StoryGuideEditDialog.vue'
 import StoryGuideEntryDetail from './StoryGuideEntryDetail.vue'
 import StoryGuideEntryList from './StoryGuideEntryList.vue'
@@ -21,8 +22,10 @@ import { StoryEditTooLargeError, type StoryEditChanges, type StoryGuideReader } 
 import { useStoryGuideReaderView, type StoryGuideSection } from '../composables/useStoryGuideReaderView'
 import type { StoryGuideSort } from '../lib/story-guide-browse'
 import type { RevealedTie } from '../lib/story-guide-reveal'
+import type { StoryGuidePanelView } from '../lib/story-guide-panel-view'
 
-const props = defineProps<{ reader: StoryGuideReader }>()
+/** `startView`: what the panel opens on; the reader moves between the two from there. */
+const props = withDefaults(defineProps<{ reader: StoryGuideReader; startView?: StoryGuidePanelView }>(), { startView: 'guide' })
 const emit = defineEmits<{ close: [] }>()
 
 const PREFIX = 'bookorbitpp.storyGuideReader'
@@ -43,6 +46,8 @@ const view = useStoryGuideReaderView(guide)
 const { section, sections, counts, query, sort, showHidden, selected, isSearching, results, entries, hidden, tieGroups, story, selectedTies } = view
 
 const scroller = ref<HTMLElement | null>(null)
+const constellationOpen = ref(props.startView === 'constellation')
+const guideSections = computed(() => props.reader.content.payload.value?.sections ?? [])
 const editOpen = ref(false)
 const fixOpen = ref(false)
 const tieFix = ref<RevealedTie | null>(null)
@@ -101,6 +106,20 @@ function handleBack() {
 
 function handleClose() {
   emit('close')
+}
+
+function openConstellation() {
+  constellationOpen.value = true
+}
+
+function closeConstellation() {
+  constellationOpen.value = false
+}
+
+function handleConstellationEntry(key: string) {
+  view.clearSearch()
+  view.openEntry(key)
+  constellationOpen.value = false
 }
 
 function handleClearSearch() {
@@ -205,13 +224,31 @@ async function handleUndoFix(fix: StoryGuideFix) {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
+  <ConstellationView
+    v-if="constellationOpen && guide"
+    :guide="guide"
+    :sections="guideSections"
+    @back="closeConstellation"
+    @close="handleClose"
+    @open="handleConstellationEntry"
+  />
+  <div v-else class="flex min-h-0 flex-1 flex-col">
     <header class="shrink-0 space-y-3 border-b border-border px-4 pb-3 pt-2">
       <div class="flex items-start gap-2">
         <div class="min-w-0 flex-1">
           <SheetTitle class="text-base font-semibold text-foreground">{{ t(`${PREFIX}.title`) }}</SheetTitle>
           <SheetDescription class="truncate text-xs text-muted-foreground">{{ subtitle }}</SheetDescription>
         </div>
+        <button
+          v-if="guide && guide.ties.length > 0"
+          type="button"
+          class="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/20"
+          data-testid="story-guide-constellation"
+          @click="openConstellation"
+        >
+          <Waypoints :size="14" aria-hidden="true" />
+          {{ t('bookorbitpp.constellation.title') }}
+        </button>
         <button
           type="button"
           class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"

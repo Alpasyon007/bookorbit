@@ -7,6 +7,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet'
 import ReaderBottomSheet, { type ReaderSheetSnap } from '@/features/reader/shared/components/ReaderBottomSheet.vue'
 import StoryGuideReaderBody from './components/StoryGuideReaderBody.vue'
 import { useStoryGuideReader } from './composables/useStoryGuideReader'
+import type { StoryGuidePanelView } from './lib/story-guide-panel-view'
 import type { StoryGuideReaderLocation } from './lib/story-guide-position'
 
 /**
@@ -18,6 +19,7 @@ import type { StoryGuideReaderLocation } from './lib/story-guide-position'
  * - `location`: the reader's last foliate `relocate` detail, as is (`section.current` and `range`
  *   are what it reads). Null before the first page is placed.
  * - `progress`: reading progress from 0 to 1, stored with the reader's own edits.
+ * - `startView`: what it opens on, the guide itself or its constellations.
  * - `v-model:open`: whether the panel is shown.
  */
 const props = withDefaults(
@@ -26,8 +28,9 @@ const props = withDefaults(
     fileId: number
     location: StoryGuideReaderLocation | null
     progress?: number | null
+    startView?: StoryGuidePanelView
   }>(),
-  { progress: null },
+  { progress: null, startView: 'guide' },
 )
 
 const open = defineModel<boolean>('open', { required: true })
@@ -65,10 +68,10 @@ function handleClose() {
       class="w-full gap-0 border-border bg-card p-0 sm:max-w-md"
       :aria-label="t('bookorbitpp.storyGuideReader.title')"
     >
-      <StoryGuideReaderBody :reader="reader" @close="handleClose" />
+      <StoryGuideReaderBody :reader="reader" :start-view="startView" @close="handleClose" />
     </SheetContent>
   </Sheet>
   <ReaderBottomSheet v-else :open="open" :snap="snap" :label="t('bookorbitpp.storyGuideReader.title')" @update:open="setOpen" @update:snap="setSnap">
-    <StoryGuideReaderBody :reader="reader" @close="handleClose" />
+    <StoryGuideReaderBody :reader="reader" :start-view="startView" @close="handleClose" />
   </ReaderBottomSheet>
 </template>
