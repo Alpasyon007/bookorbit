@@ -489,8 +489,8 @@ describe('UserStatisticsRepository', () => {
 
     it('lists finished reads newest first, naming a removed book by its snapshot', async () => {
       const { calls, repo } = capturingDrizzle(() => [
-        [12, null, 'Gone Book', null, null, '2026-02-01', '2026-02-10', true],
-        [11, 7, 'Kept Book', 'extracted', '2026-01-05 10:00:00+00', null, '2026-01-20', false],
+        [12, null, 'Gone Book', null, null, 320, '2026-02-01', '2026-02-10', true],
+        [11, 7, 'Kept Book', 'extracted', '2026-01-05 10:00:00+00', null, null, '2026-01-20', false],
       ]);
 
       await expect(repo.getFinishedBooksInPeriod(5, [2], '2026-01-01', '2026-12-31', 1001)).resolves.toEqual([
@@ -500,6 +500,7 @@ describe('UserStatisticsRepository', () => {
           title: 'Gone Book',
           coverSource: null,
           metadataUpdatedAt: null,
+          pageCount: 320,
           startedOn: '2026-02-01',
           endedOn: '2026-02-10',
           listened: true,
@@ -510,6 +511,7 @@ describe('UserStatisticsRepository', () => {
           title: 'Kept Book',
           coverSource: 'extracted',
           metadataUpdatedAt: new Date('2026-01-05T10:00:00.000Z'),
+          pageCount: null,
           startedOn: null,
           endedOn: '2026-01-20',
           listened: false,
@@ -518,6 +520,7 @@ describe('UserStatisticsRepository', () => {
 
       const { text, params } = calls[0]!;
       expect(text).toContain('coalesce("book_metadata"."title", "reading_attempts"."book_title_snapshot")');
+      expect(text).toContain('coalesce("book_metadata"."page_count", "reading_attempts"."book_page_count_snapshot")');
       expect(text).toContain('"reading_sessions"."attempt_id" = "reading_attempts"."id"');
       expect(text).toContain('order by "reading_attempts"."ended_on" desc, "reading_attempts"."id" desc');
       expect(params).toContain(1001);

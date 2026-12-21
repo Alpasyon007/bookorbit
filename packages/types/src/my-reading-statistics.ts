@@ -146,6 +146,8 @@ export interface FinishedBook {
   title: string | null;
   hasCover: boolean;
   coverVersion: string | null;
+  /** Null when nothing says how long the book is. Servers without BookOrbit++ leave it out. */
+  pageCount?: number | null;
   startedOn: string | null;
   endedOn: string;
   listened: boolean;

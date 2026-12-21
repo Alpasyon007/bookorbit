@@ -137,6 +137,7 @@ export type FinishedBookRow = {
   title: string | null;
   coverSource: string | null;
   metadataUpdatedAt: Date | null;
+  pageCount: number | null;
   startedOn: string | null;
   endedOn: string;
   listened: boolean;
@@ -554,6 +555,7 @@ export class UserStatisticsRepository {
         title: sql<string | null>`coalesce(${bookMetadata.title}, ${readingAttempts.bookTitleSnapshot})`,
         coverSource: bookMetadata.coverSource,
         metadataUpdatedAt: bookMetadata.updatedAt,
+        pageCount: sql<number | null>`coalesce(${bookMetadata.pageCount}, ${readingAttempts.bookPageCountSnapshot})`,
         startedOn: readingAttempts.startedOn,
         endedOn: readingAttempts.endedOn,
         listened: sql<boolean>`exists (

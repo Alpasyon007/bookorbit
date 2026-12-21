@@ -20,7 +20,8 @@ import { cameraScanRoutes } from '@/features/camera-scan/routes'
 import { notebookRoutes } from '@/features/notebook/routes'
 import { offlineRoutes } from '@/features/offline/routes'
 import { appShellRoutes } from '@/features/app-shell/routes'
-import { activityRoutes } from '@/features/statistics/routes'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
+import { ACTIVITY_ROUTE_NAME, activityRoutes } from '@/features/statistics/routes'
 import { yearReviewRoutes } from '@/features/year-review/routes'
 import { registerAuthGuard } from './guards/auth.guard'
 import { registerRouteTitleHook } from './title-resolver'
@@ -664,6 +665,8 @@ export const routes: RouteRecordRaw[] = [
         path: '/achievements',
         name: 'achievements',
         component: () => import('@/views/AchievementsView.vue'),
+        // BookOrbit++: the app shows achievements as a tab of Activity.
+        beforeEnter: () => !isAppShellActive() || { name: ACTIVITY_ROUTE_NAME, query: { tab: 'achievements' } },
         meta: { titleRow: true, title: () => t('titles.achievements') },
       },
       // BookOrbit++ app features

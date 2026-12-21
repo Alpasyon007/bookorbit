@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { STATISTICS_CHART_META } from '../statistics-chart-meta'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 import { ACTIVITY_ROUTE_NAME } from '../routes'
 import { useStatisticsConfig } from '../composables/useStatisticsConfig'
 import LibraryStatsTab from '../library/components/LibraryStatsTab.vue'
@@ -41,7 +42,7 @@ const route = useRoute()
 const router = useRouter()
 const { libraries, fetchLibraries } = useLibraries()
 const configOpen = ref(false)
-const activityLink = computed(() => (router.hasRoute(ACTIVITY_ROUTE_NAME) ? { name: ACTIVITY_ROUTE_NAME } : null))
+const activityLink = computed(() => (isAppShellActive() && router.hasRoute(ACTIVITY_ROUTE_NAME) ? { name: ACTIVITY_ROUTE_NAME } : null))
 
 type StatisticsTab = 'library' | 'user'
 

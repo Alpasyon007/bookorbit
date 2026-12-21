@@ -1131,6 +1131,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
           title: row.title,
           hasCover: row.coverSource != null,
           coverVersion: row.metadataUpdatedAt?.toISOString() ?? null,
+          pageCount: row.pageCount,
           startedOn: row.startedOn,
           endedOn: row.endedOn,
           listened: row.listened,

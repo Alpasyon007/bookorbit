@@ -16,11 +16,13 @@ import AchievementResetButton from './AchievementResetButton.vue'
 import AchievementShelf from './AchievementShelf.vue'
 import AchievementShowcase from './AchievementShowcase.vue'
 
+const props = withDefaults(defineProps<{ initialFilter?: FilterState }>(), { initialFilter: 'all' })
+
 const { t } = useI18n()
 const { categories, totalEarned, totalAvailable, countingFrom, loading, error, reload } = useAchievements()
 const { hints, reload: reloadHints } = useAchievementHints()
 
-const activeFilter = ref<FilterState>('all')
+const activeFilter = ref<FilterState>(props.initialFilter)
 const openId = ref<string | null>(null)
 
 const allItems = computed(() => categories.value.flatMap((category) => category.achievements))

@@ -170,7 +170,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
   },
   {
     id: 'statistics-activity',
-    visible: () => false,
+    visible: () => isAppShellActive(),
     labelKey: 'bookorbitpp.activity.navLabel',
     icon: CalendarDays,
     zone: 'reading',

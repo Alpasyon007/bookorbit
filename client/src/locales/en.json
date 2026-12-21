@@ -22034,134 +22034,72 @@
       "title": "Activity",
       "navLabel": "Activity",
       "openActivity": "Activity",
-      "backToStatistics": "Statistics",
       "openYearReview": "Year in Review",
+      "allStatistics": "All reading statistics",
+      "more": "More about your reading",
       "year": "Year",
-      "format": "Format",
-      "allFormats": "All formats",
       "loading": "Loading",
-      "error": "Could not load this section.",
+      "error": "Could not load your activity.",
       "retry": "Try again",
-      "unavailable": "Activity statistics are not available on this server.",
-      "windowDays": "Last {count, plural, one {# day} other {# days}}",
-      "windowYears": "Last {count, plural, one {# year} other {# years}}",
+      "showGrid": "Show the medal cabinet",
+      "showOrbit": "Show the orbit",
+      "pageTabs": {
+        "insights": "Insights",
+        "achievements": "Achievements"
+      },
       "units": {
         "days": "{count, plural, one {# day} other {# days}}",
-        "sessions": "{count, plural, one {# session} other {# sessions}}",
-        "books": "{count, plural, one {# book} other {# books}}"
+        "sessions": "{count, plural, one {# session} other {# sessions}}"
       },
-      "stats": {
-        "totalTime": "Total time",
-        "activeDays": "Active days",
-        "sessions": "Sessions",
-        "longestStreak": "Longest streak",
-        "reading": "Reading",
-        "listening": "Listening"
+      "filter": {
+        "open": "Year and libraries",
+        "libraries": "Libraries"
       },
-      "calendar": {
-        "title": "Activity calendar",
-        "description": "Every day of {year}, shaded by time spent reading and listening. Select a day to see its sessions.",
-        "emptyTitle": "No activity in {year}",
-        "emptyDescription": "Reading and listening sessions show up here as they are recorded.",
-        "busiestDays": "Busiest days",
-        "openDay": "Open a day",
-        "openDayAction": "Show",
-        "bins": {
-          "none": "None",
-          "upTo": "Up to {minutes}m",
-          "range": "{from} to {to}m",
-          "over": "Over {minutes}m"
-        }
+      "dial": {
+        "label": "{books, plural, one {# book} other {# books}} finished in {year}, with reading on {days, plural, one {# day} other {# days}}. Tap a day to see its sessions.",
+        "yearDay": "{year} · Day {day}",
+        "ofGoal": "{count, plural, one {of # book} other {of # books}}",
+        "finished": "{count, plural, one {book finished} other {books finished}}",
+        "goalReached": "Goal reached"
       },
-      "day": {
-        "description": "Sessions on this day, in the order they started.",
-        "empty": "Nothing was read on this day.",
-        "error": "Could not load this day.",
-        "untitled": "Untitled book",
-        "timeRange": "{start} to {end}",
-        "progress": "{value}% further",
-        "sources": "By source"
+      "tiles": {
+        "today": "Today",
+        "week": "This week",
+        "streak": "Streak",
+        "longest": "Longest {count}",
+        "onLastWeek": "{percent} on the same days last week",
+        "noLastWeek": "Nothing to compare yet"
       },
-      "details": {
-        "title": "Activity details"
+      "shelf": {
+        "title": "Your {year} shelf",
+        "pages": "{count} pages",
+        "empty": "Books you finish this year stand here.",
+        "finishedOn": "Finished {date}",
+        "open": "Open",
+        "showAll": "Show all {count}"
       },
-      "tabs": {
-        "sessionPatterns": "Session patterns",
-        "completionSpeed": "Completion speed",
-        "genreTime": "Genre time",
-        "pace": "Pace"
+      "now": {
+        "title": "Reading now",
+        "empty": "No books in progress.",
+        "today": "Today",
+        "timeLeft": "{time} left"
       },
-      "sessionPatterns": {
-        "description": "How long your sessions run and how often you sit down to read.",
-        "empty": "No sessions in this period",
-        "chartDurations": "Sessions by length",
-        "chartWeeks": "Sessions per week",
-        "weekOf": "Week of {date}",
-        "stats": {
-          "samples": "Sessions",
-          "typical": "Average length",
-          "median": "Median length",
-          "perWeek": "Sessions per active week"
-        },
-        "buckets": {
-          "short": "Under 15 min",
-          "medium": "15 to 30 min",
-          "long": "30 to 60 min",
-          "extended": "Over 1 hour"
-        }
+      "orbit": {
+        "label": "Achievements by category",
+        "of": "of {total}",
+        "earned": "{name}, unlocked",
+        "locked": "{name}, locked",
+        "secret": "Secret achievement",
+        "thisYear": "{count, plural, =0 {None this year yet.} one {# this year.} other {# this year.}}"
       },
-      "completionSpeed": {
-        "description": "Days from first opening a book to finishing it.",
-        "empty": "No finished books in this period",
-        "emptyFormat": "No finished books in this format.",
-        "stats": {
-          "samples": "Books finished",
-          "median": "Median",
-          "p75": "75th percentile",
-          "p90": "90th percentile"
-        },
-        "buckets": {
-          "upTo7": "Within a week",
-          "days8To30": "8 to 30 days",
-          "days31To90": "1 to 3 months",
-          "days91To180": "3 to 6 months",
-          "days181To365": "6 to 12 months",
-          "over365": "Over a year"
-        }
-      },
-      "genreTime": {
-        "description": "Where your reading time went, by genre, author and book.",
-        "empty": "No genre time in this period",
-        "chart": "Top genres",
-        "breakdown": "By genre, author and book",
-        "unknownAuthor": "Unknown author",
-        "more": "and {count} more",
-        "stats": {
-          "genres": "Genres"
-        }
-      },
-      "pace": {
-        "description": "How far one session moves you through a book, by session length.",
-        "empty": "Not enough sessions with recorded progress",
-        "emptyFilter": "No sessions with recorded progress for this choice.",
-        "mediaLabel": "Media",
-        "axis": "% of book",
-        "percent": "{value}% of the book",
-        "media": {
-          "all": "All",
-          "reading": "Reading",
-          "listening": "Listening"
-        },
-        "stats": {
-          "samples": "Sessions measured"
-        },
-        "bands": {
-          "under15": "Under 15 min",
-          "min15To30": "15 to 30 min",
-          "min30To60": "30 to 60 min",
-          "min60To120": "1 to 2 hours",
-          "min120To240": "2 to 4 hours"
-        }
+      "timeline": {
+        "coming": "Coming up",
+        "counting": "{count} counting",
+        "progress": "{left} to go · {current} of {threshold}",
+        "estimate": "Dates are estimates from your pace so far.",
+        "now": "Now · {date}",
+        "unlocked": "Unlocked",
+        "more": "Show more"
       }
     },
     "storyGuideReader": {
