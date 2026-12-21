@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { BookDetail, CurrentlyReadingBook } from '@bookorbit/types'
+import type { BookDetail, CurrentlyReadingBook, CurrentlyReadingWidgetData } from '@bookorbit/types'
 import type { BookOrbitWidgetPlugin } from '../widget-plugin'
 import {
   reportCurrentlyReading,
@@ -11,7 +11,7 @@ import {
   widgetReaderRoute,
 } from '../report-reading'
 
-const apiMock = vi.hoisted(() => vi.fn<(input: string) => Promise<Response>>())
+const apiMock = vi.hoisted(() => vi.fn<(input: string, init?: RequestInit) => Promise<Response>>())
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 
 function currentlyReading(overrides: Partial<CurrentlyReadingBook> = {}): CurrentlyReadingBook {
@@ -48,6 +48,11 @@ function installApp(plugin: Partial<BookOrbitWidgetPlugin> | undefined) {
     isNativePlatform: () => true,
     Plugins: plugin ? { BookOrbitWidget: plugin } : {},
   }
+}
+
+function widgetAnswer(data: CurrentlyReadingWidgetData | null): Response {
+  const result = { type: 'currently-reading', data, failed: data === null }
+  return new Response(`data: ${JSON.stringify(result)}\n\n`, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
 }
 
 function widget() {
@@ -176,11 +181,11 @@ describe('reporting to the widget', () => {
   it('asks the server on Home and passes its answer on', async () => {
     const plugin = widget()
     installApp(plugin)
-    apiMock.mockResolvedValue(new Response(JSON.stringify({ books: [currentlyReading({ bookId: 12 })] }), { status: 200 }))
+    apiMock.mockResolvedValue(widgetAnswer({ books: [currentlyReading({ bookId: 12 })] }))
 
     await reportHomeReading()
 
-    expect(apiMock).toHaveBeenCalledWith('/api/v1/dashboard/widgets/currently-reading')
+    expect(apiMock).toHaveBeenCalledWith('/api/v1/dashboard/widgets/stream', expect.objectContaining({ body: '{"widgets":["currently-reading"]}' }))
     expect(plugin.update).toHaveBeenCalledWith(expect.objectContaining({ bookId: 12, source: 'home' }))
   })
 
@@ -188,7 +193,7 @@ describe('reporting to the widget', () => {
     const plugin = widget()
     installApp(plugin)
 
-    apiMock.mockResolvedValueOnce(new Response(JSON.stringify({ books: [] }), { status: 200, headers: { 'X-BookOrbitPP-Offline': '1' } }))
+    apiMock.mockResolvedValueOnce(widgetAnswer(null))
     await reportHomeReading()
     apiMock.mockResolvedValueOnce(new Response('{"statusCode":503}', { status: 503 }))
     await reportHomeReading()

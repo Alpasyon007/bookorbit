@@ -254,22 +254,26 @@ public final class ServerConnection {
         return connection;
     }
 
-    /**
-     * For native GETs (downloads). A 401 refreshes the session once and retries; reachability is
-     * updated either way.
-     */
     public Response execute(String method, String pathAndQuery, Map<String, String> headers) throws IOException {
+        return execute(method, pathAndQuery, headers, null);
+    }
+
+    /**
+     * For native requests. A 401 refreshes the session once and retries; reachability is updated
+     * either way.
+     */
+    public Response execute(String method, String pathAndQuery, Map<String, String> headers, @Nullable RequestBody body) throws IOException {
         String url = requireUrl(pathAndQuery);
         if (AppUrls.isRefresh(pathAndQuery)) {
-            HttpURLConnection refresh = exchangeRefresh(method, url, headers, null, READ_TIMEOUT_MS);
+            HttpURLConnection refresh = exchangeRefresh(method, url, headers, body, READ_TIMEOUT_MS);
             return new ConnectionResponse(refresh, refresh.getResponseCode());
         }
         long generation = refreshGeneration.get();
-        HttpURLConnection connection = exchange(method, url, headers, null, READ_TIMEOUT_MS, null);
+        HttpURLConnection connection = exchange(method, url, headers, body, READ_TIMEOUT_MS, null);
         int status = connection.getResponseCode();
         if (status == 401 && refreshAfter(generation)) {
             release(connection);
-            connection = exchange(method, url, headers, null, READ_TIMEOUT_MS, null);
+            connection = exchange(method, url, headers, body, READ_TIMEOUT_MS, null);
             status = connection.getResponseCode();
         }
         return new ConnectionResponse(connection, status);

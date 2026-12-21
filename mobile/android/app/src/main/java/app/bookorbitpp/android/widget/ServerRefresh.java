@@ -3,14 +3,16 @@ package app.bookorbitpp.android.widget;
 import android.os.SystemClock;
 import android.util.Log;
 import androidx.annotation.Nullable;
+import app.bookorbitpp.android.net.RequestBody;
 import app.bookorbitpp.android.net.ServerConnection;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -48,7 +50,10 @@ final class ServerRefresh {
     static Result fetch(ServerConnection connection) {
         long started = SystemClock.elapsedRealtime();
         Log.i(TAG, "[widget.refresh] [start] - refreshing widget from the server");
-        try (ServerConnection.Response response = connection.execute("GET", CurrentlyReading.PATH, Collections.singletonMap("Accept", "application/json"))) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Accept", "application/json");
+        headers.put("Content-Type", "application/json");
+        try (ServerConnection.Response response = connection.execute("POST", CurrentlyReading.PATH, headers, RequestBody.of(CurrentlyReading.BODY))) {
             int status = response.status();
             if (status == 401) {
                 Log.i(TAG, "[widget.refresh] [end] durationMs=" + elapsed(started) + " status=401 signedOut=true - widget refresh found no session");
@@ -72,7 +77,7 @@ final class ServerRefresh {
 
     @Nullable
     static WidgetBook parseTop(String body) throws JSONException {
-        JSONArray books = new JSONObject(body).optJSONArray("books");
+        JSONArray books = currentlyReading(body).optJSONArray("books");
         if (books == null || books.length() == 0) return null;
         JSONObject book = books.getJSONObject(0);
         long bookId = book.getLong("bookId");
@@ -97,6 +102,16 @@ final class ServerRefresh {
             optString(book, "readFileFormat"),
             book.optBoolean("hasAudio", false)
         );
+    }
+
+    /** This widget's part of the batch. Missing or failed is an error, not "nothing in progress". */
+    private static JSONObject currentlyReading(String body) throws JSONException {
+        JSONArray items = new JSONObject(body).getJSONArray("items");
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.getJSONObject(i);
+            if (CurrentlyReading.WIDGET.equals(item.optString("type"))) return item.getJSONObject("data");
+        }
+        throw new JSONException("no currently-reading widget");
     }
 
     @Nullable

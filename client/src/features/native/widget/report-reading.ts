@@ -1,11 +1,8 @@
 import type { BookDetail, CurrentlyReadingBook, CurrentlyReadingWidgetData } from '@bookorbit/types'
 import { getFormatGroup, isAudioFormat } from '@bookorbit/types'
-import { api } from '@/lib/api'
+import { fetchCurrentlyReading } from '@/features/dashboard/api/dashboard-widget.api'
 import { isBundledApp } from '../net/server-origin'
 import { widgetPlugin, type BookOrbitWidgetPlugin, type WidgetBookKind, type WidgetBookReport, type WidgetReportSource } from './widget-plugin'
-
-const CURRENTLY_READING_URL = '/api/v1/dashboard/widgets/currently-reading'
-const OFFLINE_HEADER = 'X-BookOrbitPP-Offline'
 
 export interface ReaderWidgetSource {
   bookId: number
@@ -97,13 +94,11 @@ export async function reportCurrentlyReading(data: CurrentlyReadingWidgetData): 
   await sent.catch(ignore)
 }
 
-/** Home in the app: asks the server what is in progress for the widget. A stored offline answer is not news, so it is skipped. */
+/** Home in the app: hands the widget what the dashboard learns is in progress, sharing the dashboard's own request. */
 export async function reportHomeReading(): Promise<void> {
   if (!appWidget()) return
   try {
-    const response = await api(CURRENTLY_READING_URL)
-    if (!response.ok || response.headers.get(OFFLINE_HEADER)) return
-    await reportCurrentlyReading((await response.json()) as CurrentlyReadingWidgetData)
+    await reportCurrentlyReading(await fetchCurrentlyReading())
   } catch {
     ignore()
   }

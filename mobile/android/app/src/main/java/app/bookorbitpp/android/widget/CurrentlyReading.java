@@ -3,10 +3,13 @@ package app.bookorbitpp.android.widget;
 import androidx.annotation.Nullable;
 import java.util.List;
 
-/** One book of {@code GET /api/v1/dashboard/widgets/currently-reading}, as the widget shows it. */
+/** One book of the dashboard's currently-reading widget, as the home-screen widget shows it. */
 final class CurrentlyReading {
 
-    static final String PATH = "/api/v1/dashboard/widgets/currently-reading";
+    /** The request the web dashboard makes: since 3.13 the single-widget routes answer only the official apps. */
+    static final String PATH = "/api/v1/dashboard/widgets/batch";
+    static final String WIDGET = "currently-reading";
+    static final String BODY = "{\"widgets\":[\"" + WIDGET + "\"]}";
 
     private CurrentlyReading() {}
 
