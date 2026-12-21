@@ -1,8 +1,8 @@
 import { computed, ref, shallowRef } from 'vue'
 import { api } from '@/lib/api'
 import type { NativeJobFailure, NativeJobState, NativeJobStatus, NativeOfflinePlugin, NativeStorageSummary } from '@/features/native/offline-plugin'
-import { DownloadFailure, planDownload, runDownload, type DownloadPlan, type Sender } from '../lib/offline-download'
-import { offlineCache, offlineSupport, readCachedJson, requestPersistence, storageEstimate, type StorageEstimateSummary } from '../lib/offline-cache'
+import { DownloadFailure, planDownload, type DownloadPlan, type Sender } from '../lib/offline-download'
+import { readCachedJson } from '../lib/offline-cache'
 import { currentInstanceId, isCurrentInstance, nativeOfflineStore, noServerChosen } from '../lib/offline-native'
 import {
   deleteDownloadRecord,
@@ -19,7 +19,6 @@ import {
 } from '../lib/offline-records'
 import { snapshotMarks } from '../lib/offline-mark-snapshots'
 import { positionFrom, positionUrlOf } from '../lib/offline-positions'
-import { warmReaderAssets } from '../lib/offline-warm'
 import { offlineUserId, signedInOfflineUserId } from '../lib/offline-user'
 
 /** Live counters for the download running now; the stored record is written less often. */
@@ -45,17 +44,11 @@ const PERSIST_EVERY_MS = 1_500
 
 const records = shallowRef<OfflineDownloadRecord[]>([])
 const progress = ref<Record<string, DownloadProgress>>({})
-const estimate = ref<StorageEstimateSummary | null>(null)
 const nativeStorage = ref<NativeStorageSummary | null>(null)
-const persisted = ref<boolean | null>(null)
 const loaded = ref(false)
 
-const controllers = new Map<string, AbortController>()
-const waiting: string[] = []
-const plans = new Map<string, DownloadPlan>()
 const finishing = new Set<string>()
 const lastSavedAt = new Map<string, number>()
-let working = false
 let loadPromise: Promise<void> | null = null
 let send: Sender = api
 let nativeListener: Promise<unknown> | null = null
@@ -94,13 +87,11 @@ async function dropRecord(id: string) {
   lastSavedAt.delete(id)
 }
 
-async function refreshEstimate() {
-  const native = nativeOfflineStore()
-  if (native) {
-    nativeStorage.value = await native.storage().catch(() => null)
-    return
-  }
-  estimate.value = await storageEstimate()
+async function refreshStorage() {
+  nativeStorage.value =
+    (await nativeOfflineStore()
+      ?.storage()
+      .catch(() => null)) ?? null
 }
 
 onDownloadRecordChange((record) => {
@@ -112,8 +103,6 @@ async function notePositionFromStore(record: OfflineDownloadRecord): Promise<voi
   const position = positionFrom(record, await readCachedJson<unknown>(positionUrlOf(record)))
   if (position) await saveDownloadPosition(record.kind === 'audiobook' ? { audiobookId: record.bookId } : { fileId: record.fileId }, position)
 }
-
-// ── Android app downloads ────────────────────────────────────────────────────
 
 const NATIVE_STATE: Record<Exclude<NativeJobState, 'cancelled'>, OfflineStatus> = {
   queued: 'queued',
@@ -163,7 +152,7 @@ async function finishNative(record: OfflineDownloadRecord): Promise<void> {
     await notePositionFromStore(record).catch(() => {})
   } finally {
     finishing.delete(record.id)
-    void refreshEstimate()
+    void refreshStorage()
   }
 }
 
@@ -193,7 +182,7 @@ async function applyNativeStatus(status: NativeJobStatus): Promise<void> {
     lastSavedAt.set(next.id, Date.now())
     await saveDownloadRecord(next).catch(() => {})
   }
-  if (changed && next.status === 'failed') void refreshEstimate()
+  if (changed && next.status === 'failed') void refreshStorage()
 }
 
 /**
@@ -215,7 +204,7 @@ async function reconcileNative(native: NativeOfflinePlugin): Promise<void> {
     if (job) await applyNativeStatus(job)
     else if (instanceKnown && record.status !== 'failed') await persist({ ...record, status: 'failed', failure: 'interrupted' }).catch(() => {})
   }
-  void refreshEstimate()
+  void refreshStorage()
 }
 
 function watchNative(native: NativeOfflinePlugin) {
@@ -259,59 +248,28 @@ async function enqueueNative(
     await persist({ ...latest(base), status: 'failed', failure: 'server' })
     return 'server'
   }
-  void refreshEstimate()
+  void refreshStorage()
   return 'started'
 }
 
-// ── Browser downloads ────────────────────────────────────────────────────────
-
-/** Reads the index once per page. In a browser, a download still marked running belonged to a page that is gone. */
+/** Reads the index once per page. */
 function load(): Promise<void> {
   loadPromise ??= (async () => {
     const native = nativeOfflineStore()
     try {
-      const stored = await listDownloadRecords()
-      if (native) {
-        records.value = stored
-        if (!noServerChosen()) {
-          watchNative(native)
-          await reconcileNative(native)
-        }
-      } else {
-        const restored: OfflineDownloadRecord[] = []
-        for (const record of stored) {
-          if (isInFlight(record.status) && !controllers.has(record.id)) {
-            const interrupted: OfflineDownloadRecord = { ...record, status: 'failed', failure: 'interrupted' }
-            await saveDownloadRecord(interrupted)
-            restored.push(interrupted)
-          } else {
-            restored.push(record)
-          }
-        }
-        records.value = restored
+      records.value = native ? await listDownloadRecords() : []
+      if (native && !noServerChosen()) {
+        watchNative(native)
+        await reconcileNative(native)
       }
     } catch {
       records.value = []
     } finally {
       loaded.value = true
     }
-    void refreshEstimate()
+    void refreshStorage()
   })()
   return loadPromise
-}
-
-/** Entries another download of the same book still needs, such as the book's details and cover. */
-function sharedUrls(exceptId: string): Set<string> {
-  return new Set(records.value.filter((record) => record.id !== exceptId).flatMap((record) => record.urls))
-}
-
-async function removeCached(urls: readonly string[], exceptId: string) {
-  const cache = offlineCache()
-  if (!cache) return
-  const keep = sharedUrls(exceptId)
-  for (const url of urls) {
-    if (!keep.has(url)) await cache.delete(url).catch(() => false)
-  }
 }
 
 function newRecord(plan: DownloadPlan, userId: number): OfflineDownloadRecord {
@@ -340,169 +298,48 @@ function newRecord(plan: DownloadPlan, userId: number): OfflineDownloadRecord {
   }
 }
 
-async function runOne(id: string) {
-  const plan = plans.get(id)
-  const initial = records.value.find((record) => record.id === id)
-  const controller = controllers.get(id)
-  const cache = offlineCache()
-  if (!plan || !initial || !controller) return
-  if (!cache) {
-    await persist({ ...initial, status: 'failed', failure: 'unsupported' })
-    return
-  }
+export type StartResult = 'started' | 'exists' | 'signedOut' | OfflineFailure
 
-  const live: DownloadProgress = { bytesDone: 0, bytesTotal: plan.bytesTotal, itemsDone: 0, itemsTotal: plan.items.length }
-  progress.value = { ...progress.value, [id]: { ...live } }
-  let record: OfflineDownloadRecord = { ...initial, status: 'downloading', failure: null, bytesDone: 0, itemsDone: 0 }
-  await persist(record)
-  let lastPersist = Date.now()
-
-  try {
-    await runDownload(plan.items, {
-      send,
-      cache,
-      signal: controller.signal,
-      onProgress: (step) => {
-        live.bytesDone += step.bytes
-        live.itemsDone += step.items
-        progress.value = { ...progress.value, [id]: { ...live } }
-        if (Date.now() - lastPersist < PERSIST_EVERY_MS) return
-        lastPersist = Date.now()
-        record = { ...latest(record), bytesDone: live.bytesDone, itemsDone: live.itemsDone }
-        void saveDownloadRecord(record).catch(() => {})
-      },
-    })
-    await snapshotMarks(send, record).catch(() => {})
-    await warmReaderAssets(record.kind).catch(() => {})
-    await persist({
-      ...latest(record),
-      status: 'complete',
-      failure: null,
-      bytesDone: live.bytesDone,
-      bytesTotal: live.bytesDone,
-      itemsDone: live.itemsDone,
-      completedAt: new Date().toISOString(),
-    })
-    await notePositionFromStore(record).catch(() => {})
-  } catch (error) {
-    const failure = error instanceof DownloadFailure ? error.reason : 'server'
-    if (failure === 'cancelled') {
-      await removeCached(record.urls, id)
-      await dropRecord(id)
-    } else {
-      // A full disk keeps nothing; a dropped connection keeps what arrived, so a retry resumes.
-      if (failure === 'quota') await removeCached(record.urls, id)
-      await persist({
-        ...latest(record),
-        status: 'failed',
-        failure,
-        bytesDone: failure === 'quota' ? 0 : live.bytesDone,
-        itemsDone: live.itemsDone,
-      })
-    }
-  } finally {
-    controllers.delete(id)
-    plans.delete(id)
-    clearProgress(id)
-    void refreshEstimate()
-  }
-}
-
-async function work() {
-  if (working) return
-  working = true
-  try {
-    while (waiting.length > 0) await runOne(waiting.shift()!)
-  } finally {
-    working = false
-  }
-}
-
-export type StartResult = 'started' | 'exists' | 'unsupported' | 'insecure' | 'signedOut' | OfflineFailure
-
-/** Plans a download and puts it in line. The browser fetches one book at a time; the app's service takes it from there. */
+/** Plans a download and hands it to the app's service. */
 async function startDownload(bookId: number, fileId: number): Promise<StartResult> {
-  const support = offlineSupport()
-  if (support !== 'ok') return support
+  const native = nativeOfflineStore()
+  if (!native) return 'unsupported'
   const userId = signedInOfflineUserId()
   if (userId === null) return 'signedOut'
   await load()
   const mine = (record: OfflineDownloadRecord) => record.userId === userId && isCurrentInstance(record)
   const existing = records.value.find((record) => record.bookId === bookId && record.fileId === fileId && mine(record))
-  if (existing && (existing.status !== 'failed' || controllers.has(existing.id))) return 'exists'
+  if (existing && existing.status !== 'failed') return 'exists'
 
-  const controller = new AbortController()
   let plan: DownloadPlan
   try {
-    plan = await planDownload(send, bookId, fileId, controller.signal)
+    plan = await planDownload(send, bookId, fileId)
   } catch (error) {
-    return error instanceof DownloadFailure && error.reason !== 'cancelled' ? error.reason : 'network'
+    return error instanceof DownloadFailure ? error.reason : 'network'
   }
   const id = downloadId(plan.bookId, plan.fileId)
-  if (controllers.has(id)) return 'exists'
   const previous = records.value.find((record) => record.id === id && mine(record))
   if (previous && previous.status !== 'failed') return 'exists'
-
-  const native = nativeOfflineStore()
-  if (native) return enqueueNative(native, plan, userId, previous)
-
-  if (persisted.value !== true) persisted.value = await requestPersistence()
-  const estimateNow = await storageEstimate()
-  if (estimateNow && plan.bytesTotal !== null && estimateNow.quota - estimateNow.usage < plan.bytesTotal) {
-    await persist({ ...newRecord(plan, userId), status: 'failed', failure: 'quota' })
-    return 'quota'
-  }
-
-  controllers.set(id, controller)
-  plans.set(id, plan)
-  await persist({
-    ...newRecord(plan, userId),
-    createdAt: previous?.createdAt ?? new Date().toISOString(),
-    progress: previous?.progress ?? null,
-    lastReadAt: previous?.lastReadAt ?? null,
-  })
-  waiting.push(id)
-  void work()
-  return 'started'
+  return enqueueNative(native, plan, userId, previous)
 }
 
 /** Stops a running or waiting download and throws away what it stored. */
 async function cancelDownload(id: string): Promise<void> {
   const native = nativeOfflineStore()
-  if (native) {
-    await native.cancel({ id }).catch(() => {})
-    await native.remove({ id }).catch(() => {})
-    await dropRecord(id)
-    void refreshEstimate()
-    return
-  }
-  const controller = controllers.get(id)
-  const queuedAt = waiting.indexOf(id)
-  if (queuedAt >= 0) waiting.splice(queuedAt, 1)
-  if (controller && queuedAt < 0) {
-    controller.abort()
-    return
-  }
-  controllers.delete(id)
-  plans.delete(id)
-  await deleteDownload(id)
+  await native?.cancel({ id }).catch(() => {})
+  await native?.remove({ id }).catch(() => {})
+  await dropRecord(id)
+  void refreshStorage()
 }
 
 async function deleteDownload(id: string): Promise<void> {
-  const record = records.value.find((existing) => existing.id === id)
-  if (!record) return
-  const native = nativeOfflineStore()
-  if (native) {
-    await native.remove({ id })
-  } else {
-    controllers.get(id)?.abort()
-    await removeCached(record.urls, id)
-  }
+  if (!records.value.some((existing) => existing.id === id)) return
+  await nativeOfflineStore()?.remove({ id })
   await dropRecord(id)
-  void refreshEstimate()
+  void refreshStorage()
 }
 
-/** Retries from where it stopped. The app resumes its own job; a browser plans the download again and keeps what arrived. */
+/** Retries from where it stopped: the app resumes its own job. */
 async function retryDownload(record: OfflineDownloadRecord): Promise<StartResult> {
   const native = nativeOfflineStore()
   if (native) {
@@ -528,23 +365,12 @@ export function useOfflineDownloads() {
       .filter((record) => userId !== null && record.userId === userId && isCurrentInstance(record))
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
   })
-  const storageUsed = computed(() => userRecords.value.reduce((sum, record) => sum + (progress.value[record.id]?.bytesDone ?? record.bytesDone), 0))
   const storage = computed<DownloadStorageSummary>(() => {
     const native = nativeStorage.value
-    if (native) {
-      const byKind = native.byKind
-      const readingBytes = (byKind.ebook ?? 0) + (byKind.pdf ?? 0) + (byKind.comic ?? 0)
-      return { usedBytes: native.usedBytes, freeBytes: native.freeBytes, readingBytes, listeningBytes: byKind.audiobook ?? 0 }
-    }
-    let readingBytes = 0
-    let listeningBytes = 0
-    for (const record of userRecords.value) {
-      const bytes = progress.value[record.id]?.bytesDone ?? record.bytesDone
-      if (groupOf(record.kind) === 'listening') listeningBytes += bytes
-      else readingBytes += bytes
-    }
-    const freeBytes = estimate.value ? Math.max(0, estimate.value.quota - estimate.value.usage) : null
-    return { usedBytes: readingBytes + listeningBytes, freeBytes, readingBytes, listeningBytes }
+    if (!native) return { usedBytes: 0, freeBytes: null, readingBytes: 0, listeningBytes: 0 }
+    const { usedBytes, freeBytes, byKind } = native
+    const readingBytes = (byKind.ebook ?? 0) + (byKind.pdf ?? 0) + (byKind.comic ?? 0)
+    return { usedBytes, freeBytes, readingBytes, listeningBytes: byKind.audiobook ?? 0 }
   })
 
   function recordFor(bookId: number, fileId?: number): OfflineDownloadRecord | null {
@@ -555,16 +381,12 @@ export function useOfflineDownloads() {
   async function cancelAllDownloads(): Promise<void> {
     const incoming = userRecords.value.filter((record) => isInFlight(record.status))
     const native = nativeOfflineStore()
-    if (native) {
-      await native.cancelAll().catch(() => {})
-      for (const record of incoming) {
-        await native.remove({ id: record.id }).catch(() => {})
-        await dropRecord(record.id)
-      }
-      void refreshEstimate()
-      return
+    await native?.cancelAll().catch(() => {})
+    for (const record of incoming) {
+      await native?.remove({ id: record.id }).catch(() => {})
+      await dropRecord(record.id)
     }
-    for (const record of incoming) await cancelDownload(record.id)
+    void refreshStorage()
   }
 
   /** Removes every finished or failed download of one group, leaving the other group's files. */
@@ -577,12 +399,7 @@ export function useOfflineDownloads() {
     records: userRecords,
     progress,
     loaded,
-    estimate,
-    persisted,
-    storageUsed,
     storage,
-    support: offlineSupport,
-    native: nativeOfflineStore() !== null,
     recordFor,
     startDownload,
     cancelDownload,
@@ -590,7 +407,7 @@ export function useOfflineDownloads() {
     deleteDownload,
     removeGroup,
     retryDownload,
-    refreshEstimate,
+    refreshStorage,
     reload: () => {
       loadPromise = null
       return load()
@@ -602,16 +419,10 @@ export function useOfflineDownloads() {
 export function resetOfflineDownloadsForTests(sender: Sender = api): void {
   records.value = []
   progress.value = {}
-  estimate.value = null
   nativeStorage.value = null
-  persisted.value = null
   loaded.value = false
-  controllers.clear()
-  waiting.length = 0
-  plans.clear()
   finishing.clear()
   lastSavedAt.clear()
-  working = false
   loadPromise = null
   nativeListener = null
   send = sender

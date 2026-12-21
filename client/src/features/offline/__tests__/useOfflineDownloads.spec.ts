@@ -2,157 +2,65 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/api', () => ({ api: vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>() }))
 
-import { createMemoryCache, setOfflineCacheForTests } from '../lib/offline-cache'
+import { api } from '@/lib/api'
+import { clearBrowserDownloads } from '../lib/browser-downloads'
+import { readCachedJson, writeCachedJson } from '../lib/offline-cache'
 import { createMemoryBackend, setOfflineBackendForTests } from '../lib/offline-db'
-import { saveDownloadRecord, type OfflineDownloadRecord } from '../lib/offline-records'
+import { enqueueOfflineOp, listQueuedOps } from '../lib/offline-queue'
+import { listDownloadRecords, saveDownloadRecord, type OfflineDownloadRecord } from '../lib/offline-records'
 import { rememberOfflineUser } from '../lib/offline-user'
 import { resetOfflineDownloadsForTests, useOfflineDownloads } from '../composables/useOfflineDownloads'
 
 const USER = 7
 
-function json(body: unknown): Response {
-  return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
-}
+const leftover = { id: '5:9', userId: USER, bookId: 5, fileId: 9, kind: 'pdf', status: 'complete', urls: [] } as unknown as OfflineDownloadRecord
 
-const detail = {
-  id: 5,
-  title: 'Dune',
-  authors: [{ id: 1, name: 'Frank Herbert', sortName: null }],
-  seriesName: null,
-  coverSource: 'extracted',
-  coverVersion: 'v1',
-  files: [
-    { id: 9, format: 'pdf', sizeBytes: 3 },
-    { id: 10, format: 'pdf', sizeBytes: 3 },
-  ],
-}
+describe('downloads in a browser', () => {
+  const removeCache = vi.fn<(name: string) => Promise<boolean>>()
 
-function server(fileBody: () => Promise<Response> = async () => new Response(new Uint8Array([1, 2, 3]))) {
-  return vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(async (url: string, init?: RequestInit) => {
-    if (url === '/api/v1/books/5') return json(detail)
-    if (url.startsWith('/api/v1/books/5/cover')) return new Response(new Uint8Array([7]))
-    if (url.startsWith('/api/v1/reading-progress')) return json({ items: [] })
-    if (url.startsWith('/api/v1/books/5/annotations')) return json({ items: [], total: 0 })
-    if (url.startsWith('/api/v1/books/files/')) {
-      if (init?.signal?.aborted) throw new DOMException('aborted', 'AbortError')
-      return fileBody()
-    }
-    throw new Error(`unexpected ${url}`)
-  })
-}
-
-let cache: ReturnType<typeof createMemoryCache>
-
-async function settle(predicate: () => boolean) {
-  await vi.waitFor(() => expect(predicate()).toBe(true))
-}
-
-describe('useOfflineDownloads', () => {
   beforeEach(() => {
-    vi.stubGlobal('caches', {})
-    vi.stubGlobal('indexedDB', {})
-    cache = createMemoryCache()
-    setOfflineCacheForTests(cache)
+    removeCache.mockReset().mockResolvedValue(true)
+    vi.stubGlobal('caches', { delete: removeCache })
     setOfflineBackendForTests(createMemoryBackend())
     rememberOfflineUser(USER)
+    resetOfflineDownloadsForTests()
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    setOfflineCacheForTests(undefined)
+    delete (window as unknown as Record<string, unknown>).Capacitor
     rememberOfflineUser(null)
   })
 
-  it('downloads a book with its metadata and reports it complete', async () => {
-    resetOfflineDownloadsForTests(server())
+  it('downloads nothing and keeps nothing, since only the app does', async () => {
     const downloads = useOfflineDownloads()
 
-    expect(await downloads.startDownload(5, 9)).toBe('started')
-    await settle(() => downloads.records.value[0]?.status === 'complete')
+    expect(await downloads.startDownload(5, 9)).toBe('unsupported')
+    await writeCachedJson('/api/v1/books/5', { id: 5 })
 
-    const record = downloads.records.value[0]!
-    expect(record).toMatchObject({ id: '5:9', userId: USER, kind: 'pdf', title: 'Dune', bytesDone: 4, failure: null })
-    expect(cache.keys()).toEqual(
-      expect.arrayContaining(['/api/v1/books/5', '/api/v1/books/files/9/serve', '/api/v1/books/5/cover?size=display&t=v1']),
-    )
-    expect(downloads.storageUsed.value).toBe(4)
-    expect(downloads.recordFor(5, 9)?.id).toBe('5:9')
-    expect(await downloads.startDownload(5, 9)).toBe('exists')
+    expect(await readCachedJson('/api/v1/books/5')).toBeNull()
+    expect(downloads.records.value).toEqual([])
+    expect(api).not.toHaveBeenCalled()
   })
 
-  it('needs a signed-in user', async () => {
-    rememberOfflineUser(null)
-    resetOfflineDownloadsForTests(server())
+  it('frees what an earlier version stored, but not the changes still waiting to be sent', async () => {
+    await saveDownloadRecord(leftover)
+    await enqueueOfflineOp(USER, { type: 'session', fileId: 9, sessionId: 's1', body: '{}' })
 
-    expect(await useOfflineDownloads().startDownload(5, 9)).toBe('signedOut')
+    await clearBrowserDownloads()
+
+    expect(removeCache.mock.calls.map(([name]) => name)).toEqual(['bookorbit-offline-v1', 'foliate-assets', 'reader-wasm'])
+    expect(await listDownloadRecords()).toEqual([])
+    expect(await listQueuedOps(USER)).toHaveLength(1)
   })
 
-  it('throws away what a cancelled download stored', async () => {
-    let release!: () => void
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    resetOfflineDownloadsForTests(
-      server(async () => {
-        await gate
-        throw new DOMException('aborted', 'AbortError')
-      }),
-    )
-    const downloads = useOfflineDownloads()
+  it('leaves the app its downloads', async () => {
+    ;(window as unknown as Record<string, unknown>).Capacitor = { isNativePlatform: () => true, Plugins: { BookOrbitOffline: {} } }
+    await saveDownloadRecord(leftover)
 
-    await downloads.startDownload(5, 9)
-    await settle(() => downloads.records.value[0]?.status === 'downloading')
-    const cancelling = downloads.cancelDownload('5:9')
-    release()
-    await cancelling
-    await settle(() => downloads.records.value.length === 0)
+    await clearBrowserDownloads()
 
-    expect(cache.keys()).toEqual([])
-  })
-
-  it('keeps entries another download of the same book still needs', async () => {
-    resetOfflineDownloadsForTests(server())
-    const downloads = useOfflineDownloads()
-    await downloads.startDownload(5, 9)
-    await settle(() => downloads.records.value.some((record) => record.id === '5:9' && record.status === 'complete'))
-    await downloads.startDownload(5, 10)
-    await settle(() => downloads.records.value.some((record) => record.id === '5:10' && record.status === 'complete'))
-
-    await downloads.deleteDownload('5:9')
-
-    expect(cache.keys()).not.toContain('/api/v1/books/files/9/serve')
-    expect(cache.keys()).toEqual(expect.arrayContaining(['/api/v1/books/5', '/api/v1/books/files/10/serve']))
-  })
-
-  it('marks a download left running by an earlier page as interrupted', async () => {
-    await saveDownloadRecord({
-      id: '5:9',
-      userId: USER,
-      bookId: 5,
-      fileId: 9,
-      format: 'pdf',
-      kind: 'pdf',
-      title: 'Dune',
-      authors: [],
-      seriesName: null,
-      coverUrl: null,
-      pageSource: null,
-      pageCount: null,
-      urls: [],
-      bytesDone: 1,
-      bytesTotal: 3,
-      itemsDone: 1,
-      itemsTotal: 3,
-      status: 'downloading',
-      failure: null,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      completedAt: null,
-    } satisfies OfflineDownloadRecord)
-    resetOfflineDownloadsForTests(server())
-    const downloads = useOfflineDownloads()
-
-    await settle(() => downloads.loaded.value)
-
-    expect(downloads.records.value[0]).toMatchObject({ status: 'failed', failure: 'interrupted' })
+    expect(removeCache).not.toHaveBeenCalled()
+    expect(await listDownloadRecords()).toHaveLength(1)
   })
 })

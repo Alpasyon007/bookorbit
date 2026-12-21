@@ -6,7 +6,7 @@ import type { NativeOfflinePlugin } from '@/features/native/offline-plugin'
 import { api } from '@/lib/api'
 import { readCachedJson, writeCachedJson } from '../lib/offline-cache'
 import { createMemoryBackend, setOfflineBackendForTests } from '../lib/offline-db'
-import { getOfflineAssetObjectUrl, getOfflineFileResponse, openOfflinePages } from '../lib/offline-files'
+import { getOfflineFileResponse, openOfflinePages } from '../lib/offline-files'
 import { saveDownloadRecord, type OfflineDownloadRecord } from '../lib/offline-records'
 import { rememberOfflineUser } from '../lib/offline-user'
 
@@ -83,17 +83,14 @@ describe('offline storage in the Android app', () => {
     expect(JSON.parse(plugin.putJson.mock.calls[0]![0].body)).toEqual({ items: [{ fileId: 9, percentage: 50 }] })
   })
 
-  it('opens downloaded comic pages and audio tracks by their own URLs, which the app serves from disk', async () => {
+  it('opens downloaded comic pages by their own URLs, which the app serves from disk', async () => {
     await saveDownloadRecord(record())
     stored.add('/api/v1/cbz/files/9/pages/0')
-    stored.add('/api/v1/audiobooks/5/assets/aud_1/content')
 
     expect(await openOfflinePages('cbz', 9)).toEqual({
       pageCount: 3,
       urls: ['/api/v1/cbz/files/9/pages/0', '/api/v1/cbz/files/9/pages/1', '/api/v1/cbz/files/9/pages/2'],
     })
-    expect(await getOfflineAssetObjectUrl('/api/v1/audiobooks/5/assets/aud_1/content')).toBe('/api/v1/audiobooks/5/assets/aud_1/content')
-    expect(await getOfflineAssetObjectUrl('/api/v1/audiobooks/5/assets/aud_2/content')).toBeNull()
   })
 
   it('hands a reader the stored file of a finished download only', async () => {

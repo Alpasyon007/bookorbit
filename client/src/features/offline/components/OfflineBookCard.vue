@@ -4,14 +4,13 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { Headphones } from '@lucide/vue'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
-import { useOfflineCover } from '../composables/useOfflineCover'
 import { readerRouteFor, readingPercent } from '../lib/offline-display'
 import type { OfflineDownloadRecord } from '../lib/offline-records'
 
 const props = defineProps<{ record: OfflineDownloadRecord }>()
 
 const { t } = useI18n()
-const cover = useOfflineCover(() => props.record.coverUrl)
+const cover = computed(() => props.record.coverUrl)
 const coverFailed = ref(false)
 watch(cover, () => {
   coverFailed.value = false

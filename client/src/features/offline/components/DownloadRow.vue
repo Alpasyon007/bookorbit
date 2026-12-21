@@ -5,7 +5,6 @@ import { BookOpen, Headphones, LoaderCircle, RotateCw, Trash2, X } from '@lucide
 import { Button } from '@/components/ui/button'
 import { formatBytes } from '@/lib/formatting'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
-import { useOfflineCover } from '../composables/useOfflineCover'
 import type { DownloadProgress } from '../composables/useOfflineDownloads'
 import { downloadPercent, readingPercent } from '../lib/offline-display'
 import { isInFlight, type OfflineDownloadRecord } from '../lib/offline-records'
@@ -23,7 +22,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const cover = useOfflineCover(() => props.record.coverUrl)
+const cover = computed(() => props.record.coverUrl)
 const coverFailed = ref(false)
 watch(cover, () => {
   coverFailed.value = false

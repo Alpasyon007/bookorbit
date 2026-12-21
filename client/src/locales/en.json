@@ -21781,8 +21781,6 @@
       "storage": {
         "used": "{size} used by downloads",
         "device": "{used} of {quota} used on this device",
-        "persisted": "Kept when the device runs low on space",
-        "notPersisted": "The browser may clear downloads when the device runs low on space",
         "free": "{size} free on this device",
         "listening": "Listening {size}",
         "reading": "Reading {size}"
@@ -21843,8 +21841,7 @@
       "toast": {
         "started": "Downloading \"{title}\"",
         "removed": "Download removed",
-        "insecure": "Offline downloads need an https server address",
-        "unsupported": "This browser cannot keep books offline",
+        "unsupported": "This format cannot be read offline",
         "signedOut": "Sign in again to download",
         "exists": "Already downloaded or downloading",
         "quota": "Not enough storage on this device",
@@ -21856,10 +21853,6 @@
         "cancelledAll": "Downloads cancelled",
         "removeFailed": "Could not remove every download",
         "removedGroup": "Downloads removed"
-      },
-      "reconnect": {
-        "openDownloads": "Open downloads",
-        "hint": "Downloaded books open without the server."
       },
       "badge": "{count, plural, one {# download in progress} other {# downloads in progress}}",
       "confirmCancelAll": {

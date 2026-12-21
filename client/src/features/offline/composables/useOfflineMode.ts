@@ -19,8 +19,9 @@ function createState(): OfflineModeState {
     const online = useOnline()
     const serverReachable = useServerReachable()
     const { unreachable } = useSessionBootstrap()
-    // With no server chosen yet the app is not offline, it is choosing one on the login page.
-    const offline = computed(() => !noServerChosen() && (!online.value || serverReachable.value === false || unreachable.value))
+    // A browser has nothing to work with offline, so it is never in this mode. With no server chosen yet
+    // the app is not offline either, it is choosing one on the login page.
+    const offline = computed(() => isBundledApp() && !noServerChosen() && (!online.value || serverReachable.value === false || unreachable.value))
     return { offline, serverReachable }
   })!
 }
@@ -56,7 +57,7 @@ export function useOfflineMode() {
     await useSessionBootstrap().retryNow()
   }
 
-  return { offline, serverReachable: readonly(serverReachable), isApp: isBundledApp(), retry, routeWorksOffline }
+  return { offline, serverReachable: readonly(serverReachable), retry, routeWorksOffline }
 }
 
 /** For tests only. */

@@ -22,7 +22,9 @@ function installApp(initial: boolean) {
       return { remove: async () => {} }
     }),
   }
+  vi.stubEnv('MODE', 'app')
   ;(window as unknown as Record<string, unknown>).Capacitor = { isNativePlatform: () => true, Plugins: { ServerConfig: plugin } }
+  ;(window as unknown as Record<string, unknown>).__BOOKORBITPP__ = { server: 'https://books.example', instanceId: 'i', appVersion: '1' }
   return { plugin, report: (reachable: boolean) => listener({ reachable }) }
 }
 
@@ -35,7 +37,9 @@ describe('useOfflineMode', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllEnvs()
     delete (window as unknown as Record<string, unknown>).Capacitor
+    delete (window as unknown as Record<string, unknown>).__BOOKORBITPP__
   })
 
   it("follows the app's reachability reports and checks the session again when the server is back", async () => {
@@ -53,7 +57,8 @@ describe('useOfflineMode', () => {
     expect(mocks.retryNow).toHaveBeenCalledOnce()
   })
 
-  it('falls back to the session check in a browser', async () => {
+  it('goes offline when the session check cannot reach the server', async () => {
+    installApp(true)
     const { offline } = useOfflineMode()
     expect(offline.value).toBe(false)
 
@@ -61,6 +66,14 @@ describe('useOfflineMode', () => {
     await nextTick()
 
     expect(offline.value).toBe(true)
+  })
+
+  it('is never on in a browser, which has its own reconnect page', async () => {
+    const { offline } = useOfflineMode()
+    sessionUnreachable.value = true
+    await nextTick()
+
+    expect(offline.value).toBe(false)
   })
 
   it('asks the app to check the server on retry', async () => {

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createMemoryCache } from '../lib/offline-cache'
-import { DownloadFailure, offlineKindOf, planDownload, runDownload, type DownloadItem, type RunDeps } from '../lib/offline-download'
+import { offlineKindOf, planDownload } from '../lib/offline-download'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -112,78 +111,5 @@ describe('planDownload', () => {
     const send = router({ '/api/v1/books/5': () => json(book([{ id: 9, format: 'txt', sizeBytes: 1 }])) })
 
     await expect(planDownload(send, 5, 9)).rejects.toMatchObject({ reason: 'unsupported' })
-  })
-})
-
-describe('runDownload', () => {
-  const items: DownloadItem[] = [
-    { url: '/meta', type: 'json', expectedBytes: null, optional: false, prefetched: '{"a":1}' },
-    { url: '/cover', type: 'binary', expectedBytes: null, optional: true },
-    { url: '/file', type: 'binary', expectedBytes: 4, optional: false },
-  ]
-
-  it('stores every item, counting the bytes as they stream in', async () => {
-    const cache = createMemoryCache()
-    const send = router({
-      '/cover': () => new Response(null, { status: 404 }),
-      '/file': () => new Response(new Uint8Array([1, 2, 3, 4]), { headers: { 'Content-Type': 'application/epub+zip' } }),
-    })
-    const onProgress = vi.fn<RunDeps['onProgress']>()
-
-    const stored = await runDownload(items, { send, cache, signal: new AbortController().signal, onProgress, concurrency: 1 })
-
-    expect(stored).toEqual(['/meta', '/file'])
-    expect(cache.keys().sort()).toEqual(['/file', '/meta'])
-    expect(await (await cache.match('/meta'))!.json()).toEqual({ a: 1 })
-    expect(new Uint8Array(await (await cache.match('/file'))!.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]))
-    expect((await cache.match('/file'))!.headers.get('Content-Type')).toBe('application/epub+zip')
-    const totals = onProgress.mock.calls.reduce((sum, [step]) => ({ bytes: sum.bytes + step.bytes, items: sum.items + step.items }), {
-      bytes: 0,
-      items: 0,
-    })
-    expect(totals).toEqual({ bytes: 4, items: 3 })
-  })
-
-  it('resumes without fetching what an earlier run stored', async () => {
-    const cache = createMemoryCache()
-    await cache.put('/file', new Response(new Uint8Array([9, 9])))
-    const send = router({ '/cover': () => new Response(new Uint8Array([1])) })
-
-    await runDownload(items, { send, cache, signal: new AbortController().signal, onProgress: vi.fn<RunDeps['onProgress']>(), concurrency: 1 })
-
-    expect(send).toHaveBeenCalledTimes(1)
-    expect(send).toHaveBeenCalledWith('/cover', expect.anything())
-  })
-
-  it('reports why a download stopped', async () => {
-    const run = (send: ReturnType<typeof router>, signal = new AbortController().signal) =>
-      runDownload([items[2]!], { send, cache: createMemoryCache(), signal, onProgress: vi.fn<RunDeps['onProgress']>() })
-
-    await expect(run(router({ '/file': () => new Response(null, { status: 500 }) }))).rejects.toMatchObject({ reason: 'server' })
-    await expect(
-      run(
-        vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(async () => {
-          throw new TypeError('Failed to fetch')
-        }),
-      ),
-    ).rejects.toMatchObject({ reason: 'network' })
-    const aborted = new AbortController()
-    aborted.abort()
-    await expect(run(router({}), aborted.signal)).rejects.toBeInstanceOf(DownloadFailure)
-    await expect(run(router({}), aborted.signal)).rejects.toMatchObject({ reason: 'cancelled' })
-  })
-
-  it('reports a full disk as a storage failure', async () => {
-    const cache = createMemoryCache()
-    cache.put = async () => {
-      throw new DOMException('full', 'QuotaExceededError')
-    }
-    const send = router({ '/file': () => new Response(new Uint8Array([1])) })
-
-    await expect(
-      runDownload([items[2]!], { send, cache, signal: new AbortController().signal, onProgress: vi.fn<RunDeps['onProgress']>() }),
-    ).rejects.toMatchObject({
-      reason: 'quota',
-    })
   })
 })

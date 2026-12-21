@@ -68,6 +68,7 @@ import BookDownloadButton from '@/features/book/components/BookDownloadButton.vu
 // BookOrbit++ offline downloads and the audiobook Up Next queue
 import OfflineDownloadButton from '@/features/offline/components/OfflineDownloadButton.vue'
 import { useOfflineMode } from '@/features/offline/composables/useOfflineMode'
+import { useAppShell } from '@/features/app-shell/composables/useAppShell'
 import AddToUpNextButton from '@/features/reader/audiobook/AddToUpNextButton.vue'
 import type { UpNextItem } from '@/features/reader/audiobook/composables/useUpNext'
 import DiscoverRow from '@/features/book/components/detail/DiscoverRow.vue'
@@ -164,6 +165,7 @@ const router = useRouter()
 const { user } = useAuth()
 // BookOrbit++: offline, the page shows the downloaded copy's details and drops what needs the server.
 const { offline } = useOfflineMode()
+const { active: appShell } = useAppShell()
 
 const addToCollectionOpen = ref(false)
 const moveToLibraryOpen = ref(false)
@@ -1669,7 +1671,7 @@ watch(
           </div>
 
           <div class="flex gap-2">
-            <div class="flex flex-1 empty:hidden">
+            <div v-if="appShell" class="flex flex-1 empty:hidden">
               <OfflineDownloadButton :book="book" />
             </div>
             <div v-if="hasPermission('library_download') && !offline" class="flex-1">

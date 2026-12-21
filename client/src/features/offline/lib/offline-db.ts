@@ -1,6 +1,6 @@
 /**
  * The offline index: what is downloaded, the writes waiting for a connection, and small snapshots
- * (last known positions, bookmark lists). File bytes live in Cache Storage, not here.
+ * (last known positions, bookmark lists). File bytes live in the app's own storage, not here.
  */
 export type OfflineStoreName = 'downloads' | 'queue' | 'snapshots'
 

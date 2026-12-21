@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn<(location: unknown) => void>(),
   replace: vi.fn<(location: unknown) => void>(),
   query: {} as Record<string, string>,
-  support: 'ok' as string,
   deleteDownload: vi.fn<(id: string) => Promise<void>>(),
   retryDownload: vi.fn<(record: unknown) => Promise<string>>(),
   cancelDownload: vi.fn<(id: string) => Promise<void>>(),
@@ -35,11 +34,9 @@ vi.mock('../composables/useOfflineDownloads', () => ({
     records,
     progress: ref({}),
     loaded: ref(true),
-    persisted: ref(true),
     storage: ref({ usedBytes: 3072, freeBytes: 1024, readingBytes: 2048, listeningBytes: 1024 }),
     native: false,
-    refreshEstimate: vi.fn<() => Promise<void>>(),
-    support: () => mocks.support,
+    refreshStorage: vi.fn<() => Promise<void>>(),
     deleteDownload: mocks.deleteDownload,
     retryDownload: mocks.retryDownload,
     cancelDownload: mocks.cancelDownload,
@@ -51,7 +48,6 @@ vi.mock('../composables/useOfflineSync', () => ({
   useOfflineSync: () => ({ pendingCount, syncing: ref(false), syncNow: mocks.syncNow }),
 }))
 vi.mock('../composables/useOfflineMode', () => ({ useOfflineMode: () => ({ offline }) }))
-vi.mock('../composables/useOfflineCover', () => ({ useOfflineCover: () => ref(null) }))
 
 import DownloadsView from '../views/DownloadsView.vue'
 
@@ -111,7 +107,6 @@ describe('DownloadsView', () => {
     pendingCount.value = 0
     offline.value = false
     Object.keys(mocks.query).forEach((key) => delete mocks.query[key])
-    mocks.support = 'ok'
     vi.clearAllMocks()
   })
 
@@ -214,20 +209,5 @@ describe('DownloadsView', () => {
     const wrapper = mountView()
 
     expect(wrapper.text()).toContain('bookorbitpp.offline.offlineNotice')
-  })
-
-  it('says why downloads cannot work on a plain http server', () => {
-    mocks.support = 'insecure'
-    const wrapper = mountView()
-
-    expect(wrapper.text()).toContain('bookorbitpp.offline.toast.insecure')
-  })
-
-  it('drops the Android shell launch marker from the address', async () => {
-    mocks.query['bookorbit-offline'] = '1'
-    mountView()
-    await flushPromises()
-
-    expect(mocks.replace).toHaveBeenCalledWith({ query: {} })
   })
 })

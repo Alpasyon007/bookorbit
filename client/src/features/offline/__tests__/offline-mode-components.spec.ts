@@ -22,20 +22,17 @@ vi.mock('vue-router', () => ({
 }))
 
 const offline = ref(false)
-const isApp = { value: true }
 const records = ref<OfflineDownloadRecord[]>([])
 
 vi.mock('../composables/useOfflineMode', () => ({
   useOfflineMode: () => ({
     offline,
-    isApp: isApp.value,
     retry: mocks.retry,
     routeWorksOffline: (route: { meta: Record<string, unknown> }) => route.meta.offlineCapable === true,
   }),
 }))
 vi.mock('../composables/useOfflineSync', () => ({ useOfflineSync: () => ({ pendingCount: ref(2) }) }))
 vi.mock('../composables/useOfflineDownloads', () => ({ useOfflineDownloads: () => ({ records, loaded: ref(true) }) }))
-vi.mock('../composables/useOfflineCover', () => ({ useOfflineCover: () => ref(null) }))
 
 import OfflineBanner from '../components/OfflineBanner.vue'
 import OfflineHomeSection from '../components/OfflineHomeSection.vue'
@@ -80,7 +77,6 @@ function mountGate() {
 describe('offline app mode', () => {
   beforeEach(() => {
     offline.value = false
-    isApp.value = true
     records.value = []
     mocks.route = { name: 'dashboard', meta: {} }
     vi.clearAllMocks()
@@ -111,13 +107,9 @@ describe('offline app mode', () => {
     expect(wrapper.find('[data-test="page"]').exists()).toBe(false)
   })
 
-  it('keeps offline-capable pages, and every page in a browser', () => {
+  it('keeps offline-capable pages', () => {
     offline.value = true
     mocks.route = { name: 'offline-downloads', meta: { offlineCapable: true } }
-    expect(mountGate().find('[data-test="page"]').exists()).toBe(true)
-
-    mocks.route = { name: 'dashboard', meta: {} }
-    isApp.value = false
     expect(mountGate().find('[data-test="page"]').exists()).toBe(true)
   })
 

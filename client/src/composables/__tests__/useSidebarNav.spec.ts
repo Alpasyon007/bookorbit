@@ -94,8 +94,18 @@ describe('sidebar nav registry', () => {
       'series',
       'genres',
       'annotations',
-      'offline-downloads',
     ])
+  })
+
+  it('offers Downloads in the app only', () => {
+    expect(allowedIds(makeContext())).not.toContain('offline-downloads')
+
+    localStorage.setItem('bookorbitpp:app-shell', '1')
+    try {
+      expect(allowedIds(makeContext())).toContain('offline-downloads')
+    } finally {
+      localStorage.removeItem('bookorbitpp:app-shell')
+    }
   })
 
   it('places Dashboard, Book Dock, Requests, Tools and Jobs in the primary zone, above the entity sections', () => {

@@ -15,21 +15,15 @@ export function useCbz(fileId: number, bookId: number, source: 'cbz' | 'djvu' = 
   const isIssue = ref(false)
   const loading = ref(true)
   const error = ref<string | null>(null)
-  // Pages of a downloaded file, as object URLs into the device's copy.
+  // Pages of a downloaded file, which the app answers from its storage.
   const localPages = shallowRef<string[] | null>(null)
 
   let controller: AbortController | null = null
   let disposed = false
 
-  function releaseLocalPages() {
-    for (const url of localPages.value ?? []) URL.revokeObjectURL(url)
-    localPages.value = null
-  }
-
   onScopeDispose(() => {
     disposed = true
     controller?.abort()
-    releaseLocalPages()
   })
 
   function pageUrl(n: number): string {
@@ -53,10 +47,7 @@ export function useCbz(fileId: number, bookId: number, source: 'cbz' | 'djvu' = 
     if (!localPages.value) {
       const local = await openOfflinePages(source, fileId).catch(() => null)
       if (!local) return false
-      if (disposed || controller !== request) {
-        for (const url of local.urls) URL.revokeObjectURL(url)
-        return true
-      }
+      if (disposed || controller !== request) return true
       localPages.value = local.urls
     }
     const book = await readCachedJson<BookDetail>(bookDetailUrl(bookId))

@@ -5,11 +5,7 @@ import { HardDrive } from '@lucide/vue'
 import { formatBytes } from '@/lib/formatting'
 import type { DownloadStorageSummary } from '../composables/useOfflineDownloads'
 
-const props = defineProps<{
-  storage: DownloadStorageSummary
-  /** A note on whether the browser may clear downloads; null where it does not apply. */
-  note?: string | null
-}>()
+const props = defineProps<{ storage: DownloadStorageSummary }>()
 
 const { t } = useI18n()
 
@@ -54,7 +50,6 @@ function share(bytes: number): number {
         <span class="size-2 rounded-full bg-primary/50" aria-hidden="true" />
         {{ listeningLabel }}
       </span>
-      <span v-if="note">{{ note }}</span>
     </div>
   </section>
 </template>

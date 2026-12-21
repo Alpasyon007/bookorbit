@@ -14,16 +14,7 @@ function serveUrl(bookId: number, assetId: string): string {
   return `/api/v1/audiobooks/${bookId}/assets/${assetId}/content`
 }
 
-/**
- * `localSource` gives a downloaded track's playable URL where no service worker serves it from the
- * device; null streams it from the server.
- */
-export function useAudioQueue(
-  bookId: number,
-  files: AudioFile[],
-  onFileEnd: (assetId: string) => void,
-  localSource: (assetId: string) => string | null = () => null,
-) {
+export function useAudioQueue(bookId: number, files: AudioFile[], onFileEnd: (assetId: string) => void) {
   const currentIndex = ref(0)
   const isPlaying = ref(false)
   const currentPosition = ref(0)
@@ -49,7 +40,7 @@ export function useAudioQueue(
     const fmt = file.format?.toLowerCase() ?? 'm4b'
     let recovering = false
     const howl = new Howl({
-      src: [localSource(file.assetId) ?? serveUrl(bookId, file.assetId)],
+      src: [serveUrl(bookId, file.assetId)],
       format: [fmt],
       html5: true,
       preload: false,

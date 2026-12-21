@@ -4,7 +4,6 @@ vi.mock('@/lib/api', () => ({ api: vi.fn<(input: RequestInfo | URL, init?: Reque
 
 import type { NativeJobStatus, NativeOfflinePlugin } from '@/features/native/offline-plugin'
 import { api } from '@/lib/api'
-import { offlineSupport } from '../lib/offline-cache'
 import { createMemoryBackend, setOfflineBackendForTests } from '../lib/offline-db'
 import { getDownloadRecord, saveDownloadRecord, type OfflineDownloadRecord } from '../lib/offline-records'
 import { rememberOfflineUser } from '../lib/offline-user'
@@ -131,10 +130,6 @@ describe('useOfflineDownloads in the Android app', () => {
     rememberOfflineUser(null)
   })
 
-  it('works on a plain http server address, since the app keeps the files', () => {
-    expect(offlineSupport()).toBe('ok')
-  })
-
   it('hands the planned download to the app and follows its reports to completion', async () => {
     const send = server()
     resetOfflineDownloadsForTests(send)
@@ -161,6 +156,14 @@ describe('useOfflineDownloads in the Android app', () => {
     expect(downloads.records.value[0]).toMatchObject({ bytesDone: 320, failure: null, lastReadAt: '2026-02-01T00:00:00.000Z' })
     expect(send).toHaveBeenCalledWith(expect.stringContaining('/api/v1/books/5/annotations'))
     expect(await getDownloadRecord('5:9')).toMatchObject({ status: 'complete' })
+  })
+
+  it('needs a signed-in user', async () => {
+    rememberOfflineUser(null)
+    resetOfflineDownloadsForTests(server())
+
+    expect(await useOfflineDownloads().startDownload(5, 9)).toBe('signedOut')
+    expect(plugin.enqueue).not.toHaveBeenCalled()
   })
 
   it('shows why the app gave up and resumes it on retry', async () => {

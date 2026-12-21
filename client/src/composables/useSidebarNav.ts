@@ -22,6 +22,7 @@ import {
   Wrench,
 } from '@lucide/vue'
 import { JOBS_VIEW_PERMISSIONS, Permission, type BrowseCounts, type SidebarSectionId } from '@bookorbit/types'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookDockSummary } from '@/features/book-dock/composables/useBookDockSummary'
@@ -323,6 +324,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
   },
   {
     id: 'offline-downloads',
+    visible: () => isAppShellActive(),
     labelKey: 'bookorbitpp.offline.title',
     icon: Download,
     zone: 'reading',

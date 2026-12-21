@@ -23,8 +23,8 @@ export function registerAuthGuard(router: Router): void {
   router.beforeEach(async (to) => {
     // BookOrbit++: with no server chosen in the app there is nothing to ask, only the login page's server step.
     if (needsServerChoice()) return to.path === '/login' || to.meta.offlineCapable ? true : { path: '/login' }
-    // BookOrbit++: downloaded books open with the server unreachable instead of waiting for a session.
-    if ((to.meta.offlineCapable || isBundledApp()) && useSessionBootstrap().unreachable.value) return true
+    // BookOrbit++: the app opens from its downloads with the server unreachable instead of waiting for a session.
+    if (isBundledApp() && useSessionBootstrap().unreachable.value) return true
     // No user while the server is unreachable means "not known yet", not "signed out".
     await whenSessionResolved()
     const { fetchSetupStatus } = useSetupStatus()

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { CloudOff, Download, RefreshCw, Search } from '@lucide/vue'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
@@ -16,18 +16,16 @@ import { useOfflineMode } from '../composables/useOfflineMode'
 import { useOfflineSync } from '../composables/useOfflineSync'
 import { matchesDownloadQuery, readerRouteFor, sortDownloads, type DownloadSort } from '../lib/offline-display'
 import { isInFlight, type OfflineDownloadRecord } from '../lib/offline-records'
-import { OFFLINE_LAUNCH_PARAM } from '../lib/offline-urls'
 
 type PendingAction = { type: 'remove'; record: OfflineDownloadRecord } | { type: 'removeGroup'; group: DownloadGroup } | { type: 'cancelAll' }
 
 const SORTS: DownloadSort[] = ['progress', 'recent', 'size', 'title']
 
 const { t } = useI18n()
-const route = useRoute()
 const router = useRouter()
 const { offline } = useOfflineMode()
 const downloads = useOfflineDownloads()
-const { records, progress, loaded, persisted, storage } = downloads
+const { records, progress, loaded, storage } = downloads
 const { pendingCount, syncing, syncNow } = useOfflineSync()
 
 const query = ref('')
@@ -54,12 +52,6 @@ const hasStored = (group: DownloadGroup) => records.value.some((record) => group
 
 const countLabel = computed(() => t('bookorbitpp.offline.count', { count: records.value.length }))
 const pendingLabel = computed(() => t('bookorbitpp.offline.sync.pending', { count: pendingCount.value }))
-const support = downloads.support()
-const unsupportedLabel = support === 'ok' ? null : t(`bookorbitpp.offline.toast.${support}`)
-const storageNote = computed(() => {
-  if (downloads.native || persisted.value === null) return null
-  return persisted.value ? t('bookorbitpp.offline.storage.persisted') : t('bookorbitpp.offline.storage.notPersisted')
-})
 const cancelAllLabel = computed(() => (allIncoming.value.length > 0 ? t('bookorbitpp.offline.actions.cancelAll') : null))
 const removeReadingLabel = computed(() => (hasStored('reading') ? t('bookorbitpp.offline.actions.removeAll') : null))
 const removeListeningLabel = computed(() => (hasStored('listening') ? t('bookorbitpp.offline.actions.removeAll') : null))
@@ -91,15 +83,7 @@ const confirmCopy = computed(() => {
   }
 })
 
-onMounted(() => {
-  void downloads.refreshEstimate()
-  // The Android shell's offline page opens this page with a marker; it has done its job once here.
-  if (OFFLINE_LAUNCH_PARAM in route.query) {
-    const next = { ...route.query }
-    delete next[OFFLINE_LAUNCH_PARAM]
-    void router.replace({ query: next })
-  }
-})
+onMounted(() => void downloads.refreshStorage())
 
 function handleOpen(record: OfflineDownloadRecord) {
   void router.push(readerRouteFor(record))
@@ -175,10 +159,6 @@ async function handleSync() {
       </template>
     </PageTitleRow>
 
-    <p v-if="unsupportedLabel" class="rounded-lg border border-border bg-muted/50 p-3 text-sm text-foreground" role="status">
-      {{ unsupportedLabel }}
-    </p>
-
     <div v-if="offline" class="flex items-start gap-3 rounded-lg border border-border bg-muted/50 p-3 text-sm text-foreground" role="status">
       <CloudOff :size="18" class="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       <p>{{ t('bookorbitpp.offline.offlineNotice') }}</p>
@@ -186,7 +166,7 @@ async function handleSync() {
 
     <p v-if="pendingCount > 0" class="text-xs text-muted-foreground" role="status">{{ pendingLabel }}</p>
 
-    <DownloadStorageCard v-if="records.length > 0" :storage="storage" :note="storageNote" />
+    <DownloadStorageCard v-if="records.length > 0" :storage="storage" />
 
     <div v-if="records.length > 0" class="flex flex-col gap-2 sm:flex-row sm:items-center">
       <div class="relative min-w-0 flex-1">

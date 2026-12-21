@@ -1,8 +1,7 @@
 /**
  * Every URL a download stores. The readers ask for the same URLs, so a stored copy is found by the
- * exact request the reader makes, by page code and by the service worker alike.
+ * exact request the reader makes.
  */
-export const OFFLINE_CACHE = 'bookorbit-offline-v1'
 
 export type PageSource = 'cbz' | 'djvu'
 
@@ -64,6 +63,3 @@ export function audiobookBookmarksUrl(bookId: number): string {
 export function fileProgressUrl(fileId: number): string {
   return `/api/v1/reading-progress?fileId=${fileId}`
 }
-
-/** Opening `/downloads?bookorbit-offline=1` asks the service worker for the cached app shell first. */
-export const OFFLINE_LAUNCH_PARAM = 'bookorbit-offline'

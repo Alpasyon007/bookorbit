@@ -23,7 +23,7 @@ import { useThemeStore } from '@/stores/theme'
 const route = useRoute()
 const offlineMode = useOfflineMode()
 // In the app, a page that needs the server gives way to its offline stand-in instead of failing.
-const pageOffline = computed(() => offlineMode.isApp && offlineMode.offline.value && !offlineMode.routeWorksOffline(route))
+const pageOffline = computed(() => offlineMode.offline.value && !offlineMode.routeWorksOffline(route))
 const themeStore = useThemeStore()
 useAppStyleScope()
 useShellServices()

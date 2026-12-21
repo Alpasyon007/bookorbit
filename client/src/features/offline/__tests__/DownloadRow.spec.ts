@@ -1,11 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
-
-vi.mock('../composables/useOfflineCover', async () => {
-  const { ref } = await import('vue')
-  return { useOfflineCover: () => ref(null) }
-})
 
 import DownloadRow from '../components/DownloadRow.vue'
 import type { OfflineDownloadRecord } from '../lib/offline-records'

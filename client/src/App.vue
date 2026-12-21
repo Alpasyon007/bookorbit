@@ -20,6 +20,7 @@ import { useStoryGuideBuildRequest } from '@/features/story-guide/composables/us
 import { startOfflineSync } from '@/features/offline/composables/useOfflineSync'
 import { startOfflineMode } from '@/features/offline/composables/useOfflineMode'
 import { startDownloadsBadge } from '@/features/offline/composables/useDownloadsBadge'
+import { clearBrowserDownloads } from '@/features/offline/lib/browser-downloads'
 import { isBundledApp } from '@/features/native/net/server-origin'
 
 const ReadAloudMenuDialog = defineAsyncComponent(() => import('@/features/read-aloud/components/ReadAloudMenuDialog.vue'))
@@ -41,11 +42,12 @@ const { popupOpen, evaluate, syncPopup } = useWhatsNew()
 
 startOfflineSync()
 startOfflineMode()
-startDownloadsBadge()
+if (isBundledApp()) startDownloadsBadge()
+else void clearBrowserDownloads()
 
 // BookOrbit++: the Android app keeps working without its server (downloads, offline banner,
 // per-page "not available offline"), so only a browser is stopped by the reconnect page.
-const showReconnectScreen = computed(() => serverUnreachable.value && !route.meta.offlineCapable && !isBundledApp())
+const showReconnectScreen = computed(() => serverUnreachable.value && !isBundledApp())
 
 watch(
   () => user.value,

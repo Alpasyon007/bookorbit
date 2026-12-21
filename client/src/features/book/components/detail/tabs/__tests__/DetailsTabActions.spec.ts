@@ -176,12 +176,12 @@ describe('offline and Up Next actions', () => {
     durationSeconds: 3600,
   } as BookDetail['files'][number]
 
-  it('offers downloads for every book and Up Next only for a book with audio', async () => {
+  it('offers Up Next only for a book with audio, and no downloads in a browser', async () => {
     const AddToUpNextButton = (await import('@/features/reader/audiobook/AddToUpNextButton.vue')).default
     const OfflineDownloadButton = (await import('@/features/offline/components/OfflineDownloadButton.vue')).default
 
     const ebookOnly = mountTab()
-    expect(ebookOnly.findComponent(OfflineDownloadButton).props('book')).toMatchObject({ id: 12 })
+    expect(ebookOnly.findComponent(OfflineDownloadButton).exists()).toBe(false)
     expect(ebookOnly.findComponent(AddToUpNextButton).exists()).toBe(false)
 
     const withAudio = mountTab({ files: [...makeBook().files, audioFile] })
@@ -192,6 +192,17 @@ describe('offline and Up Next actions', () => {
       authors: ['Author One'],
       coverVersion: 'legacy:2024-01-01T00:00:00.000Z',
     })
+  })
+
+  it('offers downloads for every book in the app', async () => {
+    const OfflineDownloadButton = (await import('@/features/offline/components/OfflineDownloadButton.vue')).default
+    localStorage.setItem('bookorbitpp:app-shell', '1')
+    try {
+      expect(mountTab().findComponent(OfflineDownloadButton).props('book')).toMatchObject({ id: 12 })
+    } finally {
+      localStorage.removeItem('bookorbitpp:app-shell')
+      document.documentElement.removeAttribute('data-app-shell')
+    }
   })
 })
 

@@ -36,10 +36,9 @@ import { createCoverFillArtworkUrl } from '@/features/book/lib/cover-fill-artwor
 import type { NativeAudioCommand } from '@/features/native/nativeAudioPlayback'
 import type { NativePlayerState } from '@/features/native/player-plugin'
 import { readCachedJson } from '@/features/offline/lib/offline-cache'
-import { getOfflineAssetObjectUrl } from '@/features/offline/lib/offline-files'
 import { isNetworkFailure, isServerUnavailable } from '@/features/offline/lib/offline-network'
 import { onOfflineSynced } from '@/features/offline/lib/offline-sync'
-import { audiobookAssetUrl, audiobookManifestUrl, bookCoverUrl, bookDetailUrl } from '@/features/offline/lib/offline-urls'
+import { audiobookManifestUrl, bookCoverUrl, bookDetailUrl } from '@/features/offline/lib/offline-urls'
 import AudiobookUpNextPanel from './AudiobookUpNextPanel.vue'
 import { useAudioProgress } from './composables/useAudioProgress'
 import { useAudioQueue } from './composables/useAudioQueue'
@@ -200,7 +199,6 @@ function initQueue(startAssetId: string, startPosition: number, held: NativePlay
         durationMs: f.durationMs,
       })),
       onFileEnd,
-      localTrackUrl,
     )
     queue.goToAsset(startAssetId, startPosition)
     queue.setSpeed(settings.playbackSpeed.value)
@@ -329,7 +327,7 @@ const stopOfflineSynced = onOfflineSynced((summary) => {
 
 // ── Offline ───────────────────────────────────────────────────────────────────
 
-/** The server's answer, or offline where no service worker answers, the copy saved with the download. */
+/** The server's answer, or offline in the app, the copy saved with the download. */
 async function loadJson<T>(url: string): Promise<T> {
   let response: Response
   try {
@@ -342,37 +340,6 @@ async function loadJson<T>(url: string): Promise<T> {
   if (response.ok) return (await response.json()) as T
   // The app answers 503 for a book it has not stored while the server is away.
   throw new Error(isServerUnavailable(response.status) ? t('errors.network') : t('reader.audiobook.loadError'))
-}
-
-const localTracks = new Map<string, string>()
-
-function localTrackUrl(assetId: string): string | null {
-  return localTracks.get(assetId) ?? null
-}
-
-function releaseLocalTracks() {
-  for (const url of localTracks.values()) URL.revokeObjectURL(url)
-  localTracks.clear()
-}
-
-/** The service worker serves downloaded tracks with ranges; without it they play from blobs of the stored copies. */
-async function resolveLocalTracks() {
-  if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) return
-  const [first, ...rest] = audioFiles.value
-  const firstUrl = first ? await getOfflineAssetObjectUrl(audiobookAssetUrl(props.bookId, first.assetId)) : null
-  // A download stores every track, so a book without its first one is not on this device.
-  if (!first || !firstUrl) return
-  const found = [
-    [first.assetId, firstUrl] as const,
-    ...(await Promise.all(
-      rest.map(async (file) => [file.assetId, await getOfflineAssetObjectUrl(audiobookAssetUrl(props.bookId, file.assetId))] as const),
-    )),
-  ]
-  for (const [assetId, url] of found) {
-    if (!url) continue
-    if (mounted) localTracks.set(assetId, url)
-    else URL.revokeObjectURL(url)
-  }
 }
 
 // ── Reading session ───────────────────────────────────────────────────────────
@@ -454,7 +421,6 @@ onUnmounted(() => {
   // this view started, which would otherwise play on without saving its place.
   if (nativeQueue && props.peekMode && !engineAdopted) nativeQueue.stop()
   else queue?.destroy()
-  releaseLocalTracks()
   stopTicker()
   progress.flush()
   if (engine) showSleepTimer.value = false
@@ -1104,7 +1070,6 @@ onMounted(async () => {
 
   // The engine serves downloaded tracks from disk itself.
   const held = engine ? await engineStateFor(engine, props.bookId, audioFiles.value.length) : null
-  if (!engine) await resolveLocalTracks()
   if (!mounted) return
   initQueue(startAssetId, startPosition, held, requested !== null)
   if (autoplay) play()

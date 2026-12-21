@@ -41,7 +41,6 @@ const { records, progress } = downloads
 const { offline } = useOfflineMode()
 useOfflineSync()
 
-const support = downloads.support()
 const pendingRemoval = ref<Entry | null>(null)
 const removing = ref(false)
 
@@ -88,11 +87,9 @@ const triggerLabel = computed(() => {
   if (anyFailed.value) return t('bookorbitpp.offline.status.failed')
   return t('bookorbitpp.offline.button.download')
 })
-const unavailableReason = computed(() => {
-  if (support !== 'ok') return t(`bookorbitpp.offline.toast.${support}`)
-  if (offline.value && !entries.value.some((entry) => entry.record)) return t('bookorbitpp.offline.mode.needsServer')
-  return null
-})
+const unavailableReason = computed(() =>
+  offline.value && !entries.value.some((entry) => entry.record) ? t('bookorbitpp.offline.mode.needsServer') : null,
+)
 const removalDescription = computed(() => t('bookorbitpp.offline.confirmRemove.description', { title: props.book.title ?? '' }))
 
 function entryAction(entry: Entry): string {
@@ -166,8 +163,7 @@ async function handleRemoveConfirm() {
 <template>
   <template v-if="entries.length > 0">
     <button v-if="unavailableReason" :class="BUTTON_CLASS" disabled :title="unavailableReason" :aria-label="unavailableReason">
-      <CloudOff v-if="offline" class="size-3.5" aria-hidden="true" />
-      <CloudDownload v-else class="size-3.5" aria-hidden="true" />
+      <CloudOff class="size-3.5" aria-hidden="true" />
     </button>
     <button
       v-else-if="directEntry"

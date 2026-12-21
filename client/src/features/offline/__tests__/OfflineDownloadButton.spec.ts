@@ -23,7 +23,6 @@ vi.mock('../composables/useOfflineDownloads', () => ({
   useOfflineDownloads: () => ({
     records,
     progress,
-    support: () => 'ok',
     startDownload: mocks.startDownload,
     retryDownload: mocks.retryDownload,
     cancelDownload: vi.fn<(id: string) => Promise<void>>(),
