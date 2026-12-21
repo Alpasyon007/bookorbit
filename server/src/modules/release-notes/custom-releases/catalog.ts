@@ -2,6 +2,22 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.13.0-custom.1',
+    name: 'Custom revision 1: upstream 3.13.0',
+    date: '2026-12-21',
+    highlights: [
+      {
+        icon: 'BookOpen',
+        title: 'Upstream 3.13.0 with BookOrbit++',
+        body: 'PDF bookmarks and upstream improvements retain native audiobook playback, Series Grid, series requests, cover sources, Search Again and bulk queues. Protected app features require upstream app verification.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.13.0-custom.1',
+    changelogBody:
+      'Merged upstream 3.13.0. Retained BookOrbit++ reader and native playback integration. The former open app routes switch is retired: upstream app verification is enforced, so BookOrbit++ loses access to protected app-only services unless it meets upstream verification requirements. Story Guide sharing is removed; protected guide content and fixes require an eligible release app. Includes upstream migrations 0180 through 0184. Back up database and app data before deployment. This is a modified fork, not an official release.',
+  },
+  {
     version: 'v3.12.0-custom.3',
     name: 'Custom revision 3: search again for requests',
     date: '2026-12-15',

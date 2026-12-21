@@ -4,6 +4,10 @@ import { CUSTOM_RELEASE_NOTES } from './catalog';
 import { compareCustomReleaseVersions, getCustomReleaseNotes } from './custom-releases';
 
 describe('custom release notes', () => {
+  it('shows the 3.13 integration after the last published custom release', () => {
+    expect(getCustomReleaseNotes('v3.13.0-custom.1', 'v3.12.0-custom.3').map((release) => release.version)).toEqual(['v3.13.0-custom.1']);
+    expect(CUSTOM_RELEASE_NOTES[0].date).toBe('2026-12-21');
+  });
   it.each([
     ['v3.9.0-custom.1', 'v3.8.0-custom.11', 1],
     ['v3.8.0-custom.2', 'v3.8.0-custom.1', 1],

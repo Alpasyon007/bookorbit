@@ -10,7 +10,7 @@ import { useSetupStatus } from './composables/useSetupStatus'
 import { useLoginOptions } from './composables/useLoginOptions'
 import AuthAlert from './components/AuthAlert.vue'
 import AuthField from './components/AuthField.vue'
-import AuthPlate from './components/AuthPlate.vue'
+import AuthShell from './components/AuthShell.vue'
 import AuthSubmit from './components/AuthSubmit.vue'
 import NativeServerSwitch from '@/features/native/NativeServerSwitch.vue'
 import { needsServerChoice } from '@/features/native/useNativeServer'
@@ -125,7 +125,7 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
 </script>
 
 <template>
-  <AuthPlate :heading="heading">
+  <AuthShell :heading="heading">
     <NativeServerSwitch v-model:open="serverStepOpen" />
     <div v-if="!serverStepOpen" class="flex flex-col gap-4">
       <AuthAlert v-if="justRegistered" tone="notice" :icon="CircleCheck">{{ t('auth.login.registeredNotice') }}</AuthAlert>
@@ -182,7 +182,7 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
         <template #aside>
           <RouterLink
             to="/forgot-password"
-            class="font-serif text-[0.84375rem] text-primary italic hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            class="text-[0.8125rem] font-medium text-primary hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {{ t('auth.login.forgotPassword') }}
           </RouterLink>
@@ -205,7 +205,7 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
           :key="provider.slug"
           type="button"
           :disabled="oidcLoadingSlug !== null"
-          class="flex h-10 w-full items-center justify-center gap-2.5 rounded-[3px] border border-input px-4 text-sm font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-progress disabled:opacity-70"
+          class="flex h-[2.625rem] w-full items-center justify-center gap-2.5 rounded-lg border border-foreground/20 px-4 text-sm font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-progress disabled:opacity-70"
           @click="handleOidcLogin(provider)"
         >
           <span class="grid size-[1.375rem] shrink-0 place-items-center rounded-md bg-foreground/8">
@@ -226,5 +226,5 @@ async function handleOidcLogin(provider: OidcProviderPublic) {
         {{ t('auth.login.signUp') }}
       </RouterLink>
     </p>
-  </AuthPlate>
+  </AuthShell>
 </template>

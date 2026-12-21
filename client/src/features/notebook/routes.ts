@@ -9,12 +9,14 @@ export const notebookRoutes: RouteRecordRaw[] = [
   {
     path: 'notebook',
     name: NOTEBOOK_ROUTE,
+    beforeEnter: () => ({ name: 'dashboard' }),
     component: () => import('./views/NotebookView.vue'),
     meta: { titleRow: true, title: () => t('bookorbitpp.notebook.title') },
   },
   {
     path: 'book/:bookId/notebook',
     name: NOTEBOOK_BOOK_ROUTE,
+    beforeEnter: () => ({ name: 'dashboard' }),
     component: () => import('./views/BookNotebookView.vue'),
     meta: { titleRow: true, title: () => t('bookorbitpp.notebook.book.title') },
   },

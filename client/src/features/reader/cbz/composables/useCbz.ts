@@ -5,17 +5,14 @@ import { readCachedJson } from '@/features/offline/lib/offline-cache'
 import { openOfflinePages } from '@/features/offline/lib/offline-files'
 import { bookDetailUrl, comicPageUrl, comicThumbnailUrl } from '@/features/offline/lib/offline-urls'
 
-/** The series a book is read as part of: its first membership, matching how the book pages order them. */
-function primarySeriesId(book: BookDetail | null): number | null {
-  const memberships = book?.seriesMemberships ?? []
-  const primary = [...memberships].sort((a, b) => a.displayOrder - b.displayOrder)[0]
-  return primary?.seriesId ?? book?.seriesId ?? null
-}
+import { primarySeriesMembership } from '@/features/series/lib/series-membership'
 
 export function useCbz(fileId: number, bookId: number, source: 'cbz' | 'djvu' = 'cbz') {
   const pageCount = ref(0)
   const bookTitle = ref('')
   const seriesId = ref<number | null>(null)
+  /** An issue of a magazine, whose next issue may be a PDF where this one is a CBZ. */
+  const isIssue = ref(false)
   const loading = ref(true)
   const error = ref<string | null>(null)
   // Pages of a downloaded file, as object URLs into the device's copy.
@@ -46,7 +43,9 @@ export function useCbz(fileId: number, bookId: number, source: 'cbz' | 'djvu' = 
 
   function applyBook(book: BookDetail | null) {
     bookTitle.value = book?.title || book?.files?.find((file) => file.id === fileId)?.filename?.replace(/\.[^.]+$/, '') || ''
-    seriesId.value = primarySeriesId(book)
+    const primary = primarySeriesMembership(book)
+    seriesId.value = primary?.seriesId ?? book?.seriesId ?? null
+    isIssue.value = primary?.kind === 'periodical'
   }
 
   /** Opens a downloaded copy without asking the server anything. False when there is none. */
@@ -96,5 +95,5 @@ export function useCbz(fileId: number, bookId: number, source: 'cbz' | 'djvu' = 
     }
   }
 
-  return { pageCount, bookTitle, seriesId, loading, error, pageUrl, thumbnailUrl, load }
+  return { pageCount, bookTitle, seriesId, isIssue, loading, error, pageUrl, thumbnailUrl, load }
 }

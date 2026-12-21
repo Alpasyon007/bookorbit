@@ -10,6 +10,8 @@ import { useJobsNeedsYou } from '@/features/jobs/composables/useJobsSummary'
 import { useAppShell } from '@/features/app-shell/composables/useAppShell'
 import { subjectTitle, useDocumentTitle } from '@/features/app-shell/composables/useDocumentTitle'
 import { isTabRootRoute } from '@/features/app-shell/lib/app-tabs'
+import NotificationsUnreadDot from '@/features/notifications/components/NotificationsUnreadDot.vue'
+import { useNotifications } from '@/features/notifications/composables/useNotifications'
 
 /**
  * Phones have no global header. Pages that open with a title row carry the menu and search buttons
@@ -28,6 +30,11 @@ const pageTitle = computed(() => subjectTitle(documentTitle?.value ?? ''))
 const visible = computed(() => (appShell || sidebar?.isMobile.value === true) && route.meta.titleRow !== true)
 const needsYou = useJobsNeedsYou()
 const descriptionId = useId()
+const { visibleUnreadCount } = useNotifications()
+const unreadDescriptionId = useId()
+const describedBy = computed(
+  () => [needsYou.value > 0 && descriptionId, visibleUnreadCount.value > 0 && unreadDescriptionId].filter(Boolean).join(' ') || undefined,
+)
 
 /** Detail pages step back to where they were opened from; a tab's own page has nothing behind it in its tab. */
 const showBack = computed(() => {
@@ -72,11 +79,9 @@ function handleBack() {
     data-testid="mobile-shell-bar"
   >
     <span class="relative flex">
-      <SidebarTrigger
-        class="size-9 rounded-md text-foreground hover:bg-(--shell-accent-wash)"
-        :described-by="needsYou > 0 ? descriptionId : undefined"
-      />
+      <SidebarTrigger class="size-9 rounded-md text-foreground hover:bg-(--shell-accent-wash)" :described-by="describedBy" />
       <JobsNeedsYouDot :description-id="descriptionId" ring="shell" />
+      <NotificationsUnreadDot :description-id="unreadDescriptionId" ring="shell" />
     </span>
     <span class="flex-1" aria-hidden="true" />
     <button

@@ -41,6 +41,8 @@ export function usePdfReadingCompanion(options: UsePdfReadingCompanionOptions) {
 
   return useReadingCompanion({
     fileId: options.fileId,
+    // This client does not implement upstream app attestation.
+    enabled: false,
     source: createPagedTextSource({
       pageCount: () => options.pageCount.value,
       currentPage: () => (options.documentReady() && options.pageCount.value > 0 ? options.currentPageIndex.value : null),

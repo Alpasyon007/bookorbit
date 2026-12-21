@@ -102,9 +102,11 @@ jobs:
             bulk-runs,
             story-guides,
             read-aloud-jobs,
-            story-guide-bulk,
+            app-attest-enforcement,
             story-guide-copies,
-            story-guide-files,
+            story-guide-fixes,
+            magazines,
+            cawpile-ratings,
             series-units,
           ]
     env:
@@ -206,7 +208,7 @@ jobs:
             -e CLIENT_URL=http://127.0.0.1:3000 \
             "$IMAGE"
           node scripts/fork/smoke-image.mjs
-      - name: Verify 3.11 custom, 3.9 custom and native 3.12 database upgrades
+      - name: Verify 3.12 custom, 3.9 custom and native 3.13 database upgrades
         env:
           IMAGE: bookorbit-checked:${{ github.sha }}
           FORK_SMOKE_VERSION: ${{ needs.context.outputs.version }}

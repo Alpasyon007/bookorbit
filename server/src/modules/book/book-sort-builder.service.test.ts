@@ -95,10 +95,10 @@ describe('BookSortBuilder', () => {
       undefined,
       { groupBySeries: true },
     );
-    expect(result).toHaveLength(7);
+    expect(result).toHaveLength(9);
     expect(result[1]?.values[0]?.values[0]).toMatchObject({ text: 'series_grid.leaf_unit' });
-    expect(result[3]?.values[0]?.values[0]).toMatchObject({ text: 'series_grid.leaf_index' });
-    expect(result[5]).toMatchObject({ text: '  NULLS LAST', values: [expect.anything(), { type: 'raw', value: 'ASC' }] });
+    expect(result[2]?.values[0]).toMatchObject({ text: 'series_grid.leaf_order_date' });
+    expect(result[7]).toMatchObject({ text: '  NULLS LAST', values: [expect.anything(), { type: 'raw', value: 'ASC' }] });
   });
 
   it('uses the precomputed hierarchy names for an explicit grouped series sort', () => {
@@ -318,9 +318,9 @@ describe('BookSortBuilder', () => {
 
     const result = service.build([{ field: 'seriesIndex', dir: 'desc' }]);
 
-    // Unit rank, run, number, literal tie break, then the series name.
-    expect(result).toHaveLength(6);
-    for (const call of [1, 2, 3, 4, 5]) expect(raw).toHaveBeenNthCalledWith(call, 'DESC');
+    // Unit rank, issue date, run, unnumbered issue, number, literal tie break, then the series name and the book id.
+    expect(result).toHaveLength(8);
+    for (const call of [1, 2, 3, 4, 5, 6]) expect(raw).toHaveBeenNthCalledWith(call, 'DESC');
   });
 
   it('does not add series name fallback when series is already sorted', () => {
@@ -331,12 +331,10 @@ describe('BookSortBuilder', () => {
       { field: 'seriesIndex', dir: 'desc' },
     ]);
 
-    expect(result).toHaveLength(6);
+    expect(result).toHaveLength(8);
     expect(raw).toHaveBeenNthCalledWith(1, 'ASC');
-    expect(raw).toHaveBeenNthCalledWith(2, 'DESC');
-    expect(raw).toHaveBeenNthCalledWith(3, 'DESC');
-    expect(raw).toHaveBeenNthCalledWith(4, 'DESC');
-    expect(raw).toHaveBeenNthCalledWith(5, 'DESC');
+    for (const call of [2, 3, 4, 5, 6]) expect(raw).toHaveBeenNthCalledWith(call, 'DESC');
+    expect(raw).toHaveBeenCalledTimes(6);
   });
 
   it('adds multiple sorts in the requested order', () => {

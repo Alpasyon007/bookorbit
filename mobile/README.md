@@ -28,7 +28,7 @@ A personal Android app for the fork, built with Capacitor around the fork's own 
 ## Requirements
 
 - Android SDK (Android Studio installs it under `%LOCALAPPDATA%\Android\Sdk`) and JDK 21.
-- The BookOrbit++ server, built from the same branch, with `FORK_OPEN_APP_ROUTES=true` for the routes upstream reserves for its official apps.
+- The BookOrbit++ server built from the same branch. Upstream app verification is enforced. The former `FORK_OPEN_APP_ROUTES` switch is retired and cannot enable protected routes. BookOrbit++ does not provide upstream app attestation: protected Story Guide content and fixes, notebook, reading companion, activity and other app-only services are unavailable unless the client meets upstream verification requirements. Ordinary web reading and native playback remain subject to their normal route permissions.
 
 ## Build a debug APK
 

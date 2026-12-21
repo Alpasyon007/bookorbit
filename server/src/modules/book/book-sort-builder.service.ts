@@ -2,8 +2,9 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { AnyColumn, SQL, sql } from 'drizzle-orm';
 
 import { MAX_RANDOM_SORT_SEED, parseCustomSortFieldId } from '@bookorbit/types';
-import type { CustomMetadataFieldType, CustomMetadataFieldTypeMap, SortField, SortSpec } from '@bookorbit/types';
+import type { CawpileSortField, CustomMetadataFieldType, CustomMetadataFieldTypeMap, SortField, SortSpec } from '@bookorbit/types';
 import { bookLastReadAtSql } from '../../db/book-last-read';
+import { bookPublicationDateOrderBy } from '../../db/book-publication-date-sql';
 import {
   authors,
   bookAuthors,
@@ -14,6 +15,7 @@ import {
   books,
   collectionBooks,
   narrators,
+  userBookRatings,
 } from '../../db/schema';
 import { seriesIndexOrderBy } from '../../common/utils/series-index-sql.utils';
 import { authorSortName } from '../../db/book-author-sort-key';
@@ -52,6 +54,11 @@ const CUSTOM_VALUE_COLUMNS: Record<CustomMetadataFieldType, string> = {
 export function customMetadataValueColumn(fieldId: number, fieldTypes: CustomMetadataFieldTypeMap | undefined): string | null {
   const type = fieldTypes?.get(fieldId);
   return type ? (CUSTOM_VALUE_COLUMNS[type] ?? null) : null;
+}
+
+/** The `user_book_ratings` column a CAWPILE sort reads. Slot fields are named after their Drizzle keys. */
+export function cawpileSortColumn(field: CawpileSortField): string {
+  return (field === 'cawpileScore' ? userBookRatings.cawpileScoreTenths : userBookRatings[field]).name;
 }
 
 const SORT_FIELD_MAP: Partial<Record<SortField, AnyColumn>> = {
@@ -149,6 +156,19 @@ export class BookSortBuilder {
           sql`(SELECT ubr.rating FROM user_book_ratings ubr WHERE ubr.book_id = books.id AND ubr.user_id = ${userId}) ${sql.raw(D)} NULLS LAST`,
         );
         break;
+      case 'cawpileScore':
+      case 'cawpileC':
+      case 'cawpileA':
+      case 'cawpileW':
+      case 'cawpileP':
+      case 'cawpileI':
+      case 'cawpileL':
+      case 'cawpileE':
+        if (userId === undefined) throw new BadRequestException(`${field} sort requires an authenticated user`);
+        result.push(
+          sql`(SELECT ubr.${sql.raw(cawpileSortColumn(field))} FROM user_book_ratings ubr WHERE ubr.book_id = books.id AND ubr.user_id = ${userId}) ${sql.raw(D)} NULLS LAST`,
+        );
+        break;
       case 'collectionOrder': {
         const collectionId = context?.defaultCollectionId;
         if (collectionId === undefined) throw new BadRequestException('collectionOrder sort requires a collection scope');
@@ -171,26 +191,26 @@ export class BookSortBuilder {
         );
         break;
       case 'publishedDate':
-        result.push(sql`coalesce(${bookMetadata.publishedDate}, make_date(${bookMetadata.publishedYear}, 1, 1)) ${sql.raw(D)} NULLS LAST`);
+        result.push(bookPublicationDateOrderBy(D));
         break;
       case 'publishedYear':
         result.push(sql`${bookMetadata.publishedYear} ${sql.raw(D)} NULLS LAST`);
         break;
       case 'series':
-        if (context?.groupBySeries) {
-          result.push(sql`series_grid.names ${sql.raw(D)} NULLS LAST`);
-        } else result.push(sql`${bookMetadata.seriesName} ${sql.raw(D)} NULLS LAST`);
+        result.push(
+          context?.groupBySeries ? sql`series_grid.names ${sql.raw(D)} NULLS LAST` : sql`${bookMetadata.seriesName} ${sql.raw(D)} NULLS LAST`,
+        );
         break;
       case 'seriesIndex': {
-        const index = context?.groupBySeries ? sql`series_grid.leaf_index` : bookMetadata.seriesIndex;
-        result.push(
-          ...seriesIndexOrderBy(
-            index,
-            context?.groupBySeries ? sql`series_grid.leaf_unit` : bookMetadata.seriesUnit,
-            context?.groupBySeries ? sql`series_grid.leaf_volume_index` : bookMetadata.seriesVolumeIndex,
-            D,
-          ),
-        );
+        const columns = context?.groupBySeries
+          ? {
+              seriesIndex: sql`series_grid.leaf_index`,
+              seriesUnit: sql`series_grid.leaf_unit`,
+              seriesVolumeIndex: sql`series_grid.leaf_volume_index`,
+              seriesOrderDate: sql`series_grid.leaf_order_date`,
+            }
+          : bookMetadata;
+        result.push(...seriesIndexOrderBy(columns, D));
         if (!context?.groupBySeries && !allSorts.some((s) => s.field === 'series')) {
           result.push(sql`${bookMetadata.seriesName} ${sql.raw(D)} NULLS LAST`);
         }

@@ -53,7 +53,6 @@ export async function failureOf(response: Response, route: Route): Promise<ScanF
   if (response.status === 413) return 'photoInvalid'
   const body = (await response.json().catch(() => null)) as { errorCode?: unknown } | null
   const code = typeof body?.errorCode === 'string' ? body.errorCode : null
-  // Upstream keeps these routes for its signed apps; the fork opens them with FORK_OPEN_APP_ROUTES.
   if (code?.startsWith('APP_ATTEST_')) return 'routesClosed'
   if (route === 'vision-scan' && code?.startsWith('VISION_SCAN_')) return VISION_SCAN_FAILURES[code] ?? 'provider'
   if (route === 'locate-text' && response.status === 400) return 'notEpub'

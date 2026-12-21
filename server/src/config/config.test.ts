@@ -14,7 +14,6 @@ function resetEnv(): void {
   delete process.env.SWAGGER_ENABLED;
   delete process.env.KOBO_CLOUDSCRAPER_PYTHON;
   delete process.env.KOREADER_PLUGIN_PATH;
-  delete process.env.FORK_OPEN_APP_ROUTES;
   delete process.env.METADATA_PROVIDER_DIRECTORY_URL;
   delete process.env.DATABASE_URL;
   delete process.env.JWT_SECRET;
@@ -60,7 +59,6 @@ describe('config', () => {
       swaggerEnabled: false,
       koboCloudscraperPython: undefined,
       koreaderPluginSourcePath: undefined,
-      openAppRoutes: true,
     });
   });
 
@@ -77,7 +75,6 @@ describe('config', () => {
     process.env.GITHUB_RELEASES_TOKEN = 'ghp_example';
     process.env.NATIVE_REDIRECT_URI = 'myfork://oauth2-callback';
     process.env.METADATA_PROVIDER_DIRECTORY_URL = ' OFF ';
-    process.env.FORK_OPEN_APP_ROUTES = 'false';
 
     expect(appConfig()).toEqual({
       nodeEnv: 'production',
@@ -92,7 +89,6 @@ describe('config', () => {
       swaggerEnabled: true,
       koboCloudscraperPython: '/opt/bookorbit-python/bin/python',
       koreaderPluginSourcePath: '/opt/koreader/bookorbit.koplugin',
-      openAppRoutes: false,
     });
   });
 

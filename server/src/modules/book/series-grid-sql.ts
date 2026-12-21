@@ -58,13 +58,15 @@ export function buildSeriesGridPageSql(
             coalesce((members.names)${truncate}, ARRAY[lower(${seriesGridGroupLabel})]) AS names,
             CASE WHEN members.keys IS NULL THEN ${bookMetadata.seriesIndex} ELSE ${changedPath ? sql`members.indices[${options.maxDepth > 0 ? sql`least(cardinality(members.keys), ${options.maxDepth})` : sql`cardinality(members.keys)`}]` : sql`members.leaf_index`} END AS leaf_index,
             CASE WHEN members.keys IS NULL THEN ${bookMetadata.seriesUnit} ELSE members.units[${options.maxDepth > 0 ? sql`least(cardinality(members.keys), ${options.maxDepth})` : sql`cardinality(members.keys)`}] END AS leaf_unit,
-            CASE WHEN members.keys IS NULL THEN ${bookMetadata.seriesVolumeIndex} ELSE members.volumes[${options.maxDepth > 0 ? sql`least(cardinality(members.keys), ${options.maxDepth})` : sql`cardinality(members.keys)`}] END AS leaf_volume_index
+            CASE WHEN members.keys IS NULL THEN ${bookMetadata.seriesVolumeIndex} ELSE members.volumes[${options.maxDepth > 0 ? sql`least(cardinality(members.keys), ${options.maxDepth})` : sql`cardinality(members.keys)`}] END AS leaf_volume_index,
+            CASE WHEN members.keys IS NULL THEN ${bookMetadata.seriesOrderDate} ELSE members.dates[${options.maxDepth > 0 ? sql`least(cardinality(members.keys), ${options.maxDepth})` : sql`cardinality(members.keys)`}] END AS leaf_order_date
           FROM (
             SELECT array_agg('series:' || bs.id::text ORDER BY bsm.display_order ${direction}) AS keys,
               array_agg(bs.name ORDER BY bsm.display_order ${direction}) AS labels,
               array_agg(lower(bs.name) ORDER BY bsm.display_order ${direction}) AS names,
               array_agg(bsm.series_unit ORDER BY bsm.display_order ${direction}) AS units,
               array_agg(bsm.series_volume_index ORDER BY bsm.display_order ${direction}) AS volumes,
+              array_agg(bsm.series_order_date ORDER BY bsm.display_order ${direction}) AS dates,
               ${changedPath ? sql`array_agg(bsm.series_index ORDER BY bsm.display_order ${direction}) AS indices` : sql`(array_agg(bsm.series_index ORDER BY bsm.display_order DESC))[1] AS leaf_index`}
             FROM book_series_memberships bsm
             JOIN book_series bs ON bs.id = bsm.series_id

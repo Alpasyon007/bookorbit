@@ -33,7 +33,7 @@ vi.mock('@/features/book-dock/composables/useBookDockSummary', () => ({
   useBookDockSummary: () => ({ summary: computed(() => ({ total: mocks.bookDockTotal })) }),
 }))
 
-vi.mock('@/composables/useBrowseCounts', () => ({ useBrowseCounts: () => ({ counts: ref(null) }) }))
+vi.mock('@/composables/useBrowseCounts', () => ({ useBrowseCounts: () => ({ counts: ref(null), hasMagazines: ref(false) }) }))
 
 vi.mock('@/features/book-requests/composables/useBookRequestVisibility', () => ({
   useBookRequestVisibility: () => ({ showBookRequests: ref(true) }),
@@ -111,19 +111,15 @@ describe('MorePage', () => {
     await mountPage()
 
     expect(entryIds()).toEqual([
-      'camera-scan',
       'authors',
       'series',
       'genres',
       'smartScopes',
       'collections',
       'statistics',
-      'statistics-activity',
-      'year-review',
       'reading-history',
       'achievements',
       'annotations',
-      'notebook',
     ])
     expect(entryIds()).not.toContain('dashboard')
     expect(entryIds()).not.toContain('offline-downloads')

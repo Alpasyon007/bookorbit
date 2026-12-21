@@ -97,7 +97,8 @@ describe('SidebarFooterBar', () => {
     expect(wrapper.find('[data-tour="github-star-cta"]').exists()).toBe(true)
     expect(wrapper.find('a[href="https://ko-fi.com/neonbookorbit"]').exists()).toBe(true)
     expect(wrapper.find('a[href^="https://apps.apple.com/"]').exists()).toBe(true)
-    expect(wrapper.find('[aria-disabled="true"]').exists()).toBe(true)
+    expect(wrapper.find('a[href^="https://play.google.com/store/apps/details"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-disabled="true"]').exists()).toBe(false)
 
     preferences.value.sidebar.enabled = true
     await wrapper.vm.$nextTick()
@@ -107,7 +108,8 @@ describe('SidebarFooterBar', () => {
     expect(wrapper.find('[data-tour="github-star-cta"]').exists()).toBe(true)
     expect(wrapper.find('a[href="https://ko-fi.com/neonbookorbit"]').exists()).toBe(true)
     expect(wrapper.find('a[href^="https://apps.apple.com/"]').exists()).toBe(true)
-    expect(wrapper.find('[aria-disabled="true"]').exists()).toBe(true)
+    expect(wrapper.find('a[href^="https://play.google.com/store/apps/details"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-disabled="true"]').exists()).toBe(false)
     expect(wrapper.getComponent(RouterLinkStub).text()).toBe('v3.8.0-custom.2')
   })
 })

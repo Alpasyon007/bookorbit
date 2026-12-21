@@ -8,6 +8,7 @@ export const yearReviewRoutes: RouteRecordRaw[] = [
   {
     path: 'year-review/:year(\\d{4})?',
     name: YEAR_REVIEW_ROUTE_NAME,
+    beforeEnter: () => ({ name: 'dashboard' }),
     component: () => import('./views/YearReviewView.vue'),
     meta: { titleRow: true, title: () => t('bookorbitpp.yearReview.title') },
   },

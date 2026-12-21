@@ -59,7 +59,7 @@ export function useSeriesRequests(seed: () => { name: string; sequence: number }
   onMounted(async () => {
     await Promise.all([fetchLibraries(), loadDestinations(), loadLanguage()])
     if (disposed) return
-    targetLibraryId.value = resolveDestination(libraries.value, undefined, hasPermission(Permission.BookRequestAutoApprove)).libraryId
+    targetLibraryId.value = hasPermission(Permission.BookRequestAutoApprove) ? resolveDestination(libraries.value).libraryId : null
     language.value = resolveLanguage(locale.value)
     optionsReady.value = true
   })

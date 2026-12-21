@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { BarChart3, CalendarDays, Gauge, Rabbit, Shapes, Sparkles, Timer } from '@lucide/vue'
+import { BarChart3, CalendarDays, Gauge, Rabbit, Shapes, Timer } from '@lucide/vue'
 import type { UserSettings } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import { useAuth } from '@/features/auth/composables/useAuth'
@@ -68,7 +68,6 @@ const years = computed(() => {
   const known = calendar.value?.availableYears ?? []
   return [...new Set([...known, currentYear.value, year.value])].sort((a, b) => b - a)
 })
-const yearReviewLink = computed(() => (router.hasRoute('year-review') ? { name: 'year-review', params: { year: String(year.value) } } : null))
 
 const tabRefs = useTemplateRef<HTMLButtonElement[]>('tabButtons')
 
@@ -125,14 +124,6 @@ onMounted(() => {
           >
             <BarChart3 class="size-3.5" aria-hidden="true" />
             {{ t(`${A}backToStatistics`) }}
-          </RouterLink>
-          <RouterLink
-            v-if="yearReviewLink"
-            :to="yearReviewLink"
-            class="flex h-8 items-center gap-1.5 rounded-md bg-primary px-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            <Sparkles class="size-3.5" aria-hidden="true" />
-            {{ t(`${A}openYearReview`) }}
           </RouterLink>
         </div>
       </template>

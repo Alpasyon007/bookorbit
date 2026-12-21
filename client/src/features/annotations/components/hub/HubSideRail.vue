@@ -29,6 +29,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+// Saving custom names requires upstream app attestation, which this client lacks.
+const canEditColorNames = false
 const colorNames = useAnnotationColorNames()
 const colorNamesOpen = ref(false)
 
@@ -59,7 +61,7 @@ function handleCloseColorNames() {
 }
 
 onMounted(() => {
-  void colorNames.load()
+  if (canEditColorNames) void colorNames.load()
 })
 
 function deviceLabel(device: AnnotationHubOverview['devices'][number]): string {
@@ -115,6 +117,7 @@ function handleOpenTrash() {
           <button
             type="button"
             class="ml-auto inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            v-if="canEditColorNames"
             data-testid="name-colors"
             @click="handleNameColors"
           >
@@ -243,6 +246,6 @@ function handleOpenTrash() {
         </div>
       </section>
     </div>
-    <AnnotationColorNamesDialog :open="colorNamesOpen" :extra-colors="breakdownColors" @close="handleCloseColorNames" />
+    <AnnotationColorNamesDialog v-if="canEditColorNames" :open="colorNamesOpen" :extra-colors="breakdownColors" @close="handleCloseColorNames" />
   </aside>
 </template>

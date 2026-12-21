@@ -21,7 +21,7 @@ import { AttestationRevocations } from './attestation-revocations';
     {
       provide: APP_ATTEST_POLICY,
       inject: [appConfig.KEY],
-      useFactory: (app: ConfigType<typeof appConfig>) => ({ ...appAttestPolicy(app.nodeEnv), openToSessions: app.openAppRoutes }),
+      useFactory: (app: ConfigType<typeof appConfig>) => appAttestPolicy(app.nodeEnv),
     },
     {
       provide: ANDROID_KEY_ATTEST_POLICY,

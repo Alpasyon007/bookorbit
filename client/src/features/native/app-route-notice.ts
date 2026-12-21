@@ -6,11 +6,6 @@ const APP_ROUTE_REFUSED = 'APP_ATTEST_REQUIRED'
 
 let shown = false
 
-/**
- * BookOrbit++: notebook, story guides, Year in Review and other app features call routes a server
- * only opens to sessions when it runs this fork with `FORK_OPEN_APP_ROUTES` on. Otherwise every one
- * of them fails with a generic error, so the first refusal says once what to change.
- */
 export function noteAppRouteRefusal(response: Response): void {
   if (shown || response.status !== 403) return
   void response

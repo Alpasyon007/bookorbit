@@ -11,6 +11,8 @@ import { annotationSourceKey } from '@/features/annotations/lib/source-label'
 const props = defineProps<{ overview: NotebookOverview; title?: string }>()
 
 const { t } = useI18n()
+// Saving custom names requires upstream app attestation, which this client lacks.
+const canEditColorNames = false
 const colorNames = useAnnotationColorNames()
 const namesOpen = ref(false)
 
@@ -45,7 +47,7 @@ function handleCloseNames() {
 }
 
 onMounted(() => {
-  void colorNames.load()
+  if (canEditColorNames) void colorNames.load()
 })
 </script>
 
@@ -74,6 +76,7 @@ onMounted(() => {
         <button
           type="button"
           class="ml-auto inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          v-if="canEditColorNames"
           data-testid="rail-name-colors"
           @click="handleOpenNames"
         >
@@ -110,6 +113,6 @@ onMounted(() => {
       </div>
     </section>
 
-    <AnnotationColorNamesDialog :open="namesOpen" :extra-colors="colorKeys" @close="handleCloseNames" />
+    <AnnotationColorNamesDialog v-if="canEditColorNames" :open="namesOpen" :extra-colors="colorKeys" @close="handleCloseNames" />
   </aside>
 </template>
