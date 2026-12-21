@@ -2,6 +2,42 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.13.0-custom.2',
+    name: 'Custom revision 2: activity, constellations and app routes',
+    date: '2026-12-21',
+    highlights: [
+      {
+        icon: 'Smartphone',
+        title: 'The BookOrbit++ app features are back',
+        body: "Notebook, Year in Review, photo scans, the reading companion and the story guide work in the BookOrbit++ Android app again. The server serves them through the fork's own routes, with the usual permissions and library access.",
+        media: [],
+      },
+      {
+        icon: 'BookOpen',
+        title: 'Constellations and a new Activity page in the app',
+        body: 'See how the people, places and terms in a story guide are tied to each other, up to the page you are on, and replay how they met. Activity shows your year as a dial, your finished books as a shelf and your achievements in orbit.',
+        media: [],
+      },
+      {
+        icon: 'BookPlus',
+        title: 'Book requests that fit a phone',
+        body: 'The app puts the title, author, format and Search on one screen, searches by a scanned barcode and opens books you already own.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.13.0-custom.2',
+    changelogBody: [
+      '### Custom changes',
+      '- Add BookOrbit++ routes under /api/v1/bookorbitpp for story guide content, fixes and edits, reading help, photo scans, the notebook, Year in Review, highlight colour names and achievement celebrations. Any signed-in session may call them, API keys may not, and permissions, library access and the AI budget apply as before. The routes upstream keeps for its own apps are unchanged.',
+      '- Add Constellations, the Activity page and a phone layout for book requests to the BookOrbit++ Android app.',
+      '- Keep offline downloads to the Android app. A browser no longer offers them and frees what earlier versions stored.',
+      '- Read the home-screen widget from the dashboard batch route, and give finished books in My Reading their page count.',
+      '- Fix a second scrollbar beside the book page on wide screens.',
+      '',
+      'This revision adds no database migrations. The matching Android app needs this server version for the features above. This is a modified fork, not an official release.',
+    ].join('\n'),
+  },
+  {
     version: 'v3.13.0-custom.1',
     name: 'Custom revision 1: upstream 3.13.0',
     date: '2026-12-21',
