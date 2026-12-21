@@ -13805,9 +13805,7 @@
       "failedToLoad": "Failed to load",
       "retry": "Retry",
       "position": "{current} of {total}",
-      "untitled": "Untitled",
-      "cover": "Cover",
-      "bookCover": "Book cover"
+      "untitled": "Untitled"
     },
     "libraryLoad": {
       "errorTitle": "Unable to load your libraries",
@@ -13841,14 +13839,7 @@
         "yourSeries": "Your Series",
         "yourAuthors": "Your Authors",
         "whereWereWe": "Where Were We",
-        "onItsWay": "On Its Way",
-        "readingDna": "Reading DNA",
-        "neglectedGems": "Neglected Gems",
-        "readingRhythm": "Reading Rhythm",
-        "diversityScore": "Diversity Score",
-        "libraryOverview": "Library Overview",
-        "yearProjection": "Year Projection",
-        "longWait": "The Long Wait"
+        "onItsWay": "On Its Way"
       },
       "widgetDescriptions": {
         "currentlyReading": "Your open books, and the day each will be done.",
@@ -13890,14 +13881,11 @@
         "title": "Dashboard libraries",
         "description": "Choose which libraries contribute books and reading data to this dashboard.",
         "allLibraries": "All accessible libraries",
-        "required": "Select at least one library.",
-        "summaryNone": "No libraries selected",
-        "summaryCount": "{count, plural, one {# library} other {# libraries}}"
+        "required": "Select at least one library."
       },
       "shelfRows": {
         "label": "Rows of books",
-        "option": "{count, plural, one {One row of books} other {# rows of books}}",
-        "hint": "Set how many rows of books each shelf shows. Narrow screens show at most two."
+        "option": "{count, plural, one {One row of books} other {# rows of books}}"
       },
       "shelfDescriptions": {
         "recentlyAdded": "The newest books in your libraries.",
@@ -13907,19 +13895,7 @@
         "upNextInSeries": "The next book of each series you are in.",
         "random": "A random pick from your libraries.",
         "smartScope": "The books one of your Smart Scopes finds."
-      },
-      "title": "Customize Dashboard",
-      "preferencesTitle": "Dashboard preferences",
-      "tabs": {
-        "widgets": "Widgets",
-        "shelves": "Shelves"
-      },
-      "reorderHintWidget": "Drag to reorder. Toggle to show or hide a widget.",
-      "reorderHintShelf": "Drag to reorder. Toggle to show or hide a shelf.",
-      "smartScope": "Smart Scope",
-      "noSmartScopes": "No Smart Scopes yet. Create one from the sidebar.",
-      "addShelf": "Add shelf",
-      "resetToDefaults": "Reset to defaults"
+      }
     },
     "welcome": {
       "emptyTitle": "Your library is empty",
@@ -13941,8 +13917,7 @@
         "aboutDays": "{count, plural, one {About # day} other {About # days}}",
         "aboutDaysPace": "{count, plural, one {About # day at this week's pace} other {About # days at this week's pace}}",
         "others": "Other open books",
-        "switchTo": "Show {title}",
-        "continueReading": "Continue reading"
+        "switchTo": "Show {title}"
       },
       "getStarted": {
         "title": "Get Started",
@@ -13975,9 +13950,7 @@
           "newAuthor": "An author new to you",
           "pageMilestone": "500 pages"
         },
-        "startBook": "{title}, {time}",
-        "title": "Monthly Challenge",
-        "complete": "Complete!"
+        "startBook": "{title}, {time}"
       },
       "onItsWay": {
         "title": "On Its Way",
@@ -14017,11 +13990,7 @@
         "goalMet": "Goal of {goal} met",
         "toGo": "{count, plural, one {# more to reach {goal}} other {# more to reach {goal}}}",
         "byNewYear": "{count} by New Year",
-        "history": "Books finished in {year}",
-        "title": "Reading Goal {year}",
-        "setGoalPrompt": "Set a reading goal to track your progress",
-        "ofGoal": "of {goal}",
-        "percentComplete": "{percentage}% complete"
+        "history": "Books finished in {year}"
       },
       "readingStreak": {
         "shortTitle": "Streak",
@@ -14032,12 +14001,7 @@
         "doneToday": "Today is counted",
         "calendar": "{count, plural, one {Reading on each day of the last # week} other {Reading on each day of the last # weeks}}",
         "dayRead": "{date}: {time}",
-        "dayNone": "{date}: no reading",
-        "title": "Reading Streak",
-        "empty": "Read today to start your streak",
-        "streakLabel": "{count, plural, =0 {day streak} one {day streak} other {days streak}}",
-        "best": "{count, plural, =0 {Best: # day} one {Best: # day} other {Best: # days}}",
-        "lastSevenDays": "Last 7 days"
+        "dayNone": "{date}: no reading"
       },
       "timeToRead": {
         "title": "Time to Read",
@@ -14100,74 +14064,6 @@
         "day": "{day}: {time}, {titles}",
         "dayTime": "{day}: {time}",
         "dayNone": "{day}: no reading"
-      },
-      "diversityScore": {
-        "title": "Diversity Score",
-        "notEnoughData": "Read at least 3 books to see your diversity score",
-        "booksAnalyzed": "{count, plural, =0 {no books analyzed} one {# book analyzed} other {# books analyzed}}",
-        "subScores": {
-          "genre": "Genre",
-          "author": "Author",
-          "era": "Era",
-          "language": "Lang"
-        }
-      },
-      "libraryOverview": {
-        "title": "Library Overview",
-        "empty": "Your library is empty. Add some books to get started.",
-        "addedThisYear": "+{count} added this year",
-        "stats": {
-          "books": "Books",
-          "authors": "Authors",
-          "series": "Series",
-          "storage": "Storage"
-        }
-      },
-      "longWait": {
-        "title": "The Long Wait",
-        "empty": "No books waiting. You've started everything!",
-        "daysWaiting": "days waiting",
-        "pages": "{count, plural, =0 {no pages} one {# page} other {# pages}}",
-        "startReading": "Start Reading"
-      },
-      "neglectedGems": {
-        "title": "Neglected Gems",
-        "empty": "All your top-rated books have been read!",
-        "rating": "{rating}/5",
-        "daysWaiting": "{count}d waiting",
-        "queued": "Queued",
-        "addToQueue": "Add to queue",
-        "shuffle": "Shuffle"
-      },
-      "readingDna": {
-        "title": "Reading DNA",
-        "notEnoughData": "Read at least 5 books to unlock your Reading DNA",
-        "basedOn": "{count, plural, =0 {Based on no books} one {Based on # book} other {Based on # books}}",
-        "traits": {
-          "length": "Length",
-          "variety": "Variety",
-          "rhythm": "Rhythm",
-          "time": "Time",
-          "speed": "Speed"
-        }
-      },
-      "readingRhythm": {
-        "title": "Reading Rhythm",
-        "empty": "Start reading to see your rhythm take shape",
-        "activeDays": "{count, plural, =0 {no active days} one {# active day} other {# active days}}",
-        "consistency": "{activeDays} · {percent}% consistency",
-        "avgPerDay": "avg {time}/day"
-      },
-      "yearProjection": {
-        "title": "Year Projection",
-        "books": "books",
-        "trendUp": "Trending up",
-        "trendDown": "Trending down",
-        "trendSteady": "Steady pace",
-        "pages": "pages",
-        "hours": "hours",
-        "readCount": "{count} read",
-        "daysLeft": "{count}d left"
       }
     }
   },
