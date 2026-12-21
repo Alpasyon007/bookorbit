@@ -11993,7 +11993,16 @@
         "submitted": "Requested the e-book and the audiobook",
         "submittedPartlyJoined": "Requested both. One was already on its way, so you were added to that request",
         "submittedJoinsBook": "Requested. It will join the copy already in your library"
-      }
+      },
+      "clearTitle": "Clear title",
+      "clearAuthor": "Clear author",
+      "scanBarcode": "Scan a barcode",
+      "scanBarcodeHint": "Point the camera at the barcode on the back of a book to search by its ISBN.",
+      "options": "Options",
+      "matches": "Matches",
+      "matchesForIsbn": "Matches for ISBN {isbn}",
+      "matchCount": "{works, plural, one {# work} other {# works}} · {sources, plural, one {# source} other {# sources}}",
+      "open": "Open"
     },
     "card": {
       "details": "Details",
@@ -12862,9 +12871,9 @@
     "betaTag": "Beta",
     "tagline": "Ask for books the library does not have yet.",
     "tabsShort": {
-      "search": "Request",
+      "search": "Find",
       "mine": "Mine",
-      "all": "All",
+      "all": "Queue",
       "series": "Series"
     },
     "views": {

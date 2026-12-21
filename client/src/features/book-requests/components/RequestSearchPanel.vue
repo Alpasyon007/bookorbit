@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter, type LocationQuery } from 'vue-router'
+import { RouterLink, useRoute, useRouter, type LocationQuery } from 'vue-router'
 import {
   BookHeadphones,
   BookOpen,
@@ -12,10 +12,12 @@ import {
   Library,
   Loader2,
   Pin,
+  ScanBarcode,
   Search,
   SlidersHorizontal,
   User,
   Users,
+  X,
 } from '@lucide/vue'
 import {
   BOOK_REQUEST_FORMATS_BY_MEDIA_KIND,
@@ -64,6 +66,9 @@ import {
   useRequestLanguageDefault,
 } from '../composables/useRequestDestinationDefault'
 import { submitFailureText, useRequestSubmission } from '../composables/useRequestSubmission'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import LiveBarcodeCamera from '@/features/camera-scan/components/LiveBarcodeCamera.vue'
 import RequestCover from './RequestCover.vue'
 import RequestPairCover from './RequestPairCover.vue'
 import { requestMediaIcon } from '../requestMedia'
@@ -128,7 +133,12 @@ const searchChoice = computed<SearchChoice>(() => (pairMode.value ? 'pair' : med
  */
 const FORMATS_BY_MEDIA = BOOK_REQUEST_FORMATS_BY_MEDIA_KIND
 
+/** The app lays the form out as its phone screen: the fields, the medium and Search, with the rest behind Options. */
+const appShell = isAppShellActive()
 const title = ref('')
+/** The ISBN the last barcode scan searched for, until the next typed search. */
+const scannedIsbn = ref<string | null>(null)
+const scanOpen = ref(false)
 const author = ref('')
 const searchCard = ref<HTMLElement | null>(null)
 const authorInput = ref<HTMLInputElement | null>(null)
@@ -285,6 +295,7 @@ watch(filteredResults, (results) => {
 
 async function runSearch() {
   if (!canSearch.value) return
+  scannedIsbn.value = null
   activeCoverUrls.value = {}
   await search({
     title: title.value.trim() || undefined,
@@ -308,6 +319,39 @@ async function searchAuthor(name: string, event: MouseEvent) {
   await runSearch()
 }
 
+function mediaQuery() {
+  return pairMode.value ? { mediaKinds: [...BOOK_REQUEST_MEDIA_KINDS] } : { mediaKind: mediaKind.value }
+}
+
+function clearTitle() {
+  title.value = ''
+}
+
+function clearAuthor() {
+  author.value = ''
+}
+
+function openScanner() {
+  scanOpen.value = true
+}
+
+function setScanOpen(open: boolean) {
+  scanOpen.value = open
+}
+
+/** A book's barcode searches the providers by its ISBN, as a scan from the camera pages does. */
+async function handleBarcode(isbn: string) {
+  scanOpen.value = false
+  title.value = ''
+  author.value = ''
+  scannedIsbn.value = isbn
+  activeCoverUrls.value = {}
+  await search({ isbn, ...mediaQuery() })
+}
+
+/** Separate records behind the works on screen, each provider's answer counted once. */
+const sourceCount = computed(() => groups.value.reduce((total, group) => total + group.candidates.length, 0))
+
 const showCacheNotice = computed(() => hasSearched.value && cacheSummary.value.cachedCount > 0)
 // Offered after every finished search: a provider whose saved answer was "nothing" leaves no result to mark.
 const showSearchFresh = computed(() => hasSearched.value && !isStreaming.value && !showCacheNotice.value)
@@ -325,7 +369,8 @@ function handleSearchSubmit(event: Event) {
 function selectSearchChoice(choice: SearchChoice) {
   pairMode.value = choice === 'pair'
   mediaKind.value = choice === 'pair' ? 'ebook' : choice
-  if (hasSearched.value) void runSearch()
+  if (scannedIsbn.value) void search({ isbn: scannedIsbn.value, ...mediaQuery() })
+  else if (hasSearched.value) void runSearch()
 }
 
 function choiceLabel(choice: SearchChoice): string {
@@ -940,6 +985,25 @@ function mediaIconFor(kind: BookRequestMediaKind) {
               class="h-full w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
               :placeholder="t('bookRequests.search.titlePlaceholder')"
             />
+            <button
+              v-if="title"
+              type="button"
+              class="-me-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+              :aria-label="t('bookRequests.search.clearTitle')"
+              @click="clearTitle"
+            >
+              <X :size="15" aria-hidden="true" />
+            </button>
+            <button
+              v-if="appShell"
+              type="button"
+              class="-me-2 flex size-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-accent"
+              :aria-label="t('bookRequests.search.scanBarcode')"
+              data-testid="request-scan-barcode"
+              @click="openScanner"
+            >
+              <ScanBarcode :size="18" aria-hidden="true" />
+            </button>
           </div>
 
           <div
@@ -955,9 +1019,18 @@ function mediaIconFor(kind: BookRequestMediaKind) {
               class="h-full w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
               :placeholder="t('bookRequests.search.authorPlaceholder')"
             />
+            <button
+              v-if="author"
+              type="button"
+              class="-me-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+              :aria-label="t('bookRequests.search.clearAuthor')"
+              @click="clearAuthor"
+            >
+              <X :size="15" aria-hidden="true" />
+            </button>
           </div>
 
-          <Button type="submit" class="w-full sm:w-auto sm:shrink-0" :disabled="isStreaming || !canSearch">
+          <Button v-if="!appShell" type="submit" class="w-full sm:w-auto sm:shrink-0" :disabled="isStreaming || !canSearch">
             <Loader2 v-if="isStreaming" class="animate-spin" aria-hidden="true" />
             {{ t('bookRequests.search.submit') }}
           </Button>
@@ -965,25 +1038,38 @@ function mediaIconFor(kind: BookRequestMediaKind) {
 
         <div class="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-t border-border bg-muted px-3 py-2.5">
           <!-- A real track, so the choices read as one control rather than as loose links. -->
-          <fieldset class="inline-flex h-9 max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-card p-[3px]">
-            <legend class="sr-only">{{ t('bookRequests.search.mediaKindLabel') }}</legend>
-            <button
-              v-for="choice in SEARCH_CHOICES"
-              :key="choice"
-              type="button"
-              class="inline-flex h-full shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
-              :class="searchChoice === choice ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-accent'"
-              :aria-pressed="searchChoice === choice"
-              :title="choice === 'pair' ? t('bookRequests.search.pair.choiceHint') : undefined"
-              @click="selectSearchChoice(choice)"
+          <div :class="appShell ? 'flex w-full items-center gap-2' : 'contents'">
+            <fieldset
+              class="inline-flex h-9 max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-card p-[3px]"
+              :class="appShell ? 'min-w-0 flex-1' : ''"
             >
-              <component :is="choiceIcon(choice)" :size="13" aria-hidden="true" />
-              {{ choiceLabel(choice) }}
-            </button>
-          </fieldset>
+              <legend class="sr-only">{{ t('bookRequests.search.mediaKindLabel') }}</legend>
+              <button
+                v-for="choice in SEARCH_CHOICES"
+                :key="choice"
+                type="button"
+                class="inline-flex h-full shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
+                :class="[
+                  searchChoice === choice ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-accent',
+                  appShell ? 'flex-1 justify-center' : '',
+                ]"
+                :aria-pressed="searchChoice === choice"
+                :title="choice === 'pair' ? t('bookRequests.search.pair.choiceHint') : undefined"
+                @click="selectSearchChoice(choice)"
+              >
+                <component :is="choiceIcon(choice)" v-if="!appShell" :size="13" aria-hidden="true" />
+                {{ choiceLabel(choice) }}
+              </button>
+            </fieldset>
+            <Button v-if="appShell" type="submit" class="shrink-0" :disabled="isStreaming || !canSearch">
+              <Loader2 v-if="isStreaming" class="animate-spin" aria-hidden="true" />
+              {{ t('bookRequests.search.submit') }}
+            </Button>
+          </div>
 
           <fieldset
             v-if="canChooseFulfillment"
+            v-show="!appShell || optionsOpen"
             class="inline-flex h-9 w-full items-center gap-0.5 rounded-lg border border-border bg-card p-[3px] sm:w-auto"
           >
             <legend class="sr-only">{{ t('bookRequests.search.fulfillmentLabel') }}</legend>
@@ -1007,7 +1093,7 @@ function mediaIconFor(kind: BookRequestMediaKind) {
             </button>
           </fieldset>
 
-          <template v-if="showDestination">
+          <template v-if="showDestination && (!appShell || optionsOpen)">
             <div class="flex w-full items-center gap-1.5 sm:w-auto">
               <!-- In a pair each select is one medium's, so the medium is said beside it, not only to a screen reader. -->
               <BookOpen v-if="pairMode" :size="14" class="shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1069,7 +1155,7 @@ function mediaIconFor(kind: BookRequestMediaKind) {
           </template>
 
           <!-- Always offered, unlike the destination: the language decides what gets grabbed. -->
-          <div class="flex w-full items-center gap-1.5 sm:w-auto">
+          <div v-show="!appShell || optionsOpen" class="flex w-full items-center gap-1.5 sm:w-auto">
             <label for="request-language" class="sr-only">{{ t('bookRequests.search.languageLabel') }}</label>
             <select
               id="request-language"
@@ -1110,7 +1196,9 @@ function mediaIconFor(kind: BookRequestMediaKind) {
             @click="toggleOptions"
           >
             <SlidersHorizontal :size="13" aria-hidden="true" />
-            {{ optionsOpen ? t('bookRequests.search.fewerOptions') : t('bookRequests.search.moreOptions') }}
+            {{
+              optionsOpen ? t('bookRequests.search.fewerOptions') : t(appShell ? 'bookRequests.search.options' : 'bookRequests.search.moreOptions')
+            }}
             <span v-if="!optionsOpen && optionsSummary" class="text-primary">{{ optionsSummary }}</span>
           </button>
 
@@ -1224,6 +1312,15 @@ function mediaIconFor(kind: BookRequestMediaKind) {
       <SearchFreshButton @search-fresh="handleSearchFresh" />
     </div>
 
+    <div v-if="groups.length && (appShell || scannedIsbn)" class="flex items-baseline justify-between gap-3 pt-1">
+      <h2 class="text-base font-semibold text-foreground">
+        {{ scannedIsbn ? t('bookRequests.search.matchesForIsbn', { isbn: scannedIsbn }) : t('bookRequests.search.matches') }}
+      </h2>
+      <p class="shrink-0 text-xs text-muted-foreground tabular-nums" data-testid="request-match-count">
+        {{ t('bookRequests.search.matchCount', { works: groups.length, sources: sourceCount }) }}
+      </p>
+    </div>
+
     <!-- One row per work. The records behind it are a footnote on the row, not rows of their own. -->
     <ul v-if="groups.length" class="space-y-2">
       <li
@@ -1282,7 +1379,19 @@ function mediaIconFor(kind: BookRequestMediaKind) {
             <span class="tabular-nums">{{ group.publishedYear ?? t('bookRequests.search.yearUnknown') }}</span>
 
             <span class="size-[3px] rounded-full bg-border" aria-hidden="true"></span>
+            <button
+              v-if="appShell"
+              type="button"
+              class="rounded-sm underline decoration-border underline-offset-2"
+              :aria-expanded="isMetadataExpanded(group)"
+              :aria-controls="`request-metadata-${group.key}`"
+              :title="sourceNames(group)"
+              @click="toggleMetadataDetails(group)"
+            >
+              {{ t('bookRequests.search.sourceCount', { count: group.candidates.length }) }}
+            </button>
             <span
+              v-else
               class="inline-flex items-center gap-1"
               :title="sourceNames(group)"
               :aria-label="t('bookRequests.search.sourcesLabel', { sources: sourceNames(group) })"
@@ -1309,6 +1418,7 @@ function mediaIconFor(kind: BookRequestMediaKind) {
             </span>
 
             <button
+              v-if="!appShell"
               type="button"
               class="inline-flex h-6 items-center gap-1 rounded-full border border-border bg-background px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
               :aria-expanded="isMetadataExpanded(group)"
@@ -1357,8 +1467,14 @@ function mediaIconFor(kind: BookRequestMediaKind) {
           </div>
         </div>
 
+        <Button v-if="appShell && !pairMode && group.availability?.ownedBookId" size="sm" variant="outline" class="shrink-0" as-child>
+          <RouterLink :to="{ name: 'book-detail', params: { bookId: group.availability.ownedBookId } }">
+            {{ t('bookRequests.search.open') }}
+          </RouterLink>
+        </Button>
+
         <Button
-          v-if="pairMode"
+          v-else-if="pairMode"
           size="sm"
           class="shrink-0"
           :variant="pairPlan(group).kind === 'none' ? 'outline' : 'default'"
@@ -1517,5 +1633,13 @@ function mediaIconFor(kind: BookRequestMediaKind) {
         </div>
       </li>
     </ul>
+
+    <Sheet v-if="appShell" :open="scanOpen" @update:open="setScanOpen">
+      <SheetContent side="bottom" class="max-h-[92dvh] gap-3 rounded-t-2xl p-4 pb-[max(1rem,var(--app-safe-bottom,0px))]">
+        <SheetTitle>{{ t('bookRequests.search.scanBarcode') }}</SheetTitle>
+        <SheetDescription>{{ t('bookRequests.search.scanBarcodeHint') }}</SheetDescription>
+        <LiveBarcodeCamera v-if="scanOpen" auto-start @detected="handleBarcode" />
+      </SheetContent>
+    </Sheet>
   </div>
 </template>
