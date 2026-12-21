@@ -11,5 +11,6 @@ import { NotebookService } from './notebook.service';
   imports: [LibraryModule, BookCoverStoreModule, AppAttestModule],
   controllers: [NotebookController],
   providers: [NotebookService, NotebookRepository],
+  exports: [NotebookService],
 })
 export class NotebookModule {}

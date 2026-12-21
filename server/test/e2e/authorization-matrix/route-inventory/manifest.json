@@ -1,7 +1,7 @@
 {
-  "totalRoutes": 807,
+  "totalRoutes": 826,
   "byPermission": {
-    "(none)": 300,
+    "(none)": 317,
     "Permission.ApiKeys": 2,
     "Permission.ManageUsers": 23,
     "Permission.ManageAppSettings": 97,
@@ -31,7 +31,7 @@
     "Permission.ManageBookRequests": 31,
     "Permission.BookRequestSelfFulfill": 19,
     "Permission.LibraryGenerateReadAloud": 16,
-    "Permission.LibraryGenerateStoryGuide": 15
+    "Permission.LibraryGenerateStoryGuide": 17
   },
   "byLibraryAccess": {
     "'viewer'": 6,

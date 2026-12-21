@@ -79,7 +79,7 @@ import { STORY_TEXT_KEY_MOVES, type StoryTextKeyMoves } from './story-text.types
       inject: [AiJobsService, StoryGuideFixesRepository, StoryGuideCopiesRepository],
     },
   ],
-  exports: [StoryGuidesService],
+  exports: [StoryGuidesService, StoryGuideFixesService],
 })
 export class StoryGuidesModule implements OnModuleInit {
   constructor(

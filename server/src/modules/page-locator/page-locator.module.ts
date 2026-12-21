@@ -10,5 +10,6 @@ import { PageLocatorService } from './page-locator.service';
   imports: [AppAttestModule, BookModule, PositionConverterModule],
   controllers: [PageLocatorController],
   providers: [PageLocatorService],
+  exports: [PageLocatorService],
 })
 export class PageLocatorModule {}

@@ -120,6 +120,7 @@ import { VisualMatchModule } from './modules/visual-match/visual-match.module';
 import { VisionScanModule } from './modules/vision-scan/vision-scan.module';
 import { ReadingHelpModule } from './modules/reading-help/reading-help.module';
 import { StoryEditsModule } from './modules/story-edits/story-edits.module';
+import { BookOrbitPpModule } from './modules/bookorbitpp/bookorbitpp.module';
 import { CustomPatchSettingsModule } from './modules/custom-patches/custom-patch-settings.module';
 import { StoryGuidesModule } from './modules/story-guides/story-guides.module';
 import { JobsModule } from './modules/jobs/jobs.module';
@@ -254,6 +255,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     VisionScanModule,
     ReadingHelpModule,
     StoryEditsModule,
+    BookOrbitPpModule,
     StoryGuidesModule,
     JobsModule,
     SetupOverviewModule,

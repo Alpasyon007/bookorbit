@@ -11,5 +11,6 @@ import { YearReviewService } from './year-review.service';
   imports: [AppAttestModule, ReadingHistoryModule, ReadingAttemptEventsModule],
   controllers: [YearReviewController],
   providers: [YearReviewService, YearReviewRepository],
+  exports: [YearReviewService],
 })
 export class YearReviewModule {}
