@@ -13,13 +13,14 @@ A personal Android app for the fork, built with Capacitor around the fork's own 
 
 ## Native features
 
-- **Downloads into the app**: a foreground service downloads books and audio into app storage with a progress notification and Cancel all. Transfers resume after interruptions and wait for the server instead of failing. The Downloads tab shows storage used, reading and listening sections, search and sorting.
+- **Downloads into the app**: a foreground service downloads books and audio into app storage with a progress notification and Cancel all. Transfers resume after interruptions and wait for the server instead of failing. The Downloads tab shows storage used, reading and listening sections, search and sorting. Only the app keeps books offline; the web client has no Downloads page.
 - **App navigation**: bottom tabs for Home, Library, Search, Downloads and More, with full-screen readers.
 - **Audiobooks** play natively (ExoPlayer in a Media3 library service): with the screen off or the app closed, from downloaded files without the server, with notification, lock-screen, headset and car controls, a native sleep timer (duration or end of chapter) and speeds up to 4x. The player sends your place to the server once a minute and at once on pause or seek, and keeps it while offline until the server is back.
 - **Android Auto** lists Continue listening and Downloaded audiobooks, plays them with chapter and speed controls, and accepts voice requests.
 - **Home-screen widget** shows the book in progress with its cover and progress. Tapping it opens the book where you left off; Listen starts audio without opening the app.
 - **Edge to edge**: the app draws under the status and navigation bars, the status bar icons follow the theme, and readers hide the system bars while reading (swipe from the edge to see them).
 - **Reader text selection**: selecting book text shows only the reader's own menu (highlight, note, dictionary and the rest) without the system Copy/Share bar over it. Text fields in the reader and every other page keep the system bar, so Paste still works.
+- **Activity, Constellations and phone-sized Requests**: a year dial and achievement orbit under More > Activity, a map of who is tied to whom from the story guide, and a request form with a barcode scan.
 - **Text recognition** (ML Kit, bundled Latin model) reads photographed pages for the page scan.
 - **Save file to device**: the book page's secondary action saves the original file to the Downloads folder; images from Year in Review open the share sheet.
 - **Share or "Open with"** ebooks, comics and audiobooks from other apps to upload them to the Library Dock.
@@ -28,7 +29,7 @@ A personal Android app for the fork, built with Capacitor around the fork's own 
 ## Requirements
 
 - Android SDK (Android Studio installs it under `%LOCALAPPDATA%\Android\Sdk`) and JDK 21.
-- The BookOrbit++ server built from the same branch. Upstream app verification is enforced. The former `FORK_OPEN_APP_ROUTES` switch is retired and cannot enable protected routes. BookOrbit++ does not provide upstream app attestation: protected Story Guide content and fixes, notebook, reading companion, activity and other app-only services are unavailable unless the client meets upstream verification requirements. Ordinary web reading and native playback remain subject to their normal route permissions.
+- The BookOrbit++ server built from the same branch. The app does not provide upstream's app attestation. The story guide, notebook, reading companion, Year in Review and photo scans use the fork's own `/api/v1/bookorbitpp` routes, so an official BookOrbit server, or an older BookOrbit++ one, does not offer them to this app.
 
 ## Build a debug APK
 

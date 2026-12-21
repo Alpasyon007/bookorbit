@@ -1,6 +1,6 @@
 ## Upstream 3.13.0 port (2026-12-21)
 
-Base: `c79c0a58346e229905ce894886e9cfe1333302fc`. Candidate: `v3.13.0-custom.1`. Retain BookOrbit++ native audio and offline readers alongside upstream PDF bookmarks. Protected companion and Story Guide reader controls are unavailable without upstream app attestation. Upstream migrations 0180 through 0184 are new and retained unchanged. Upgrade gates retain legacy collision and restart checks and add published 3.12.0-custom.3 and official 3.13.0.
+Base: `c79c0a58346e229905ce894886e9cfe1333302fc`. Candidate: `v3.13.0-custom.2`. Retain BookOrbit++ native audio and offline readers alongside upstream PDF bookmarks. Upstream's attested routes stay enforced and untouched; the BookOrbit++ app reads the same data through the fork's own `/api/v1/bookorbitpp` routes. Upstream migrations 0180 through 0184 are new and retained unchanged. Upgrade gates retain legacy collision and restart checks and add published 3.12.0-custom.3 and official 3.13.0.
 
 PostgreSQL collation warnings require backing up, rebuilding affected indexes and refreshing the recorded collation version only after rebuilding; do not suppress the warning by refreshing first.
 
@@ -17,7 +17,7 @@ This fork tracks upstream (`bookorbit/bookorbit`) stable releases and carries a 
 | `custom/3.6`   | Previous patch queue, preserved for reference.                                                                                        |
 | feature branch | One patch, based on the current patch queue. Use `BO-<issue>-<description>` when linked to an issue, otherwise `codex/<description>`. |
 
-The current stable base is official `v3.13.0` (`c79c0a58346e229905ce894886e9cfe1333302fc`). The upgrade merges that tag into the retained custom patch history with `git merge --no-commit --no-ff v3.13.0`. Candidate release: `v3.13.0-custom.1`. The previous published release is `v3.12.0-custom.3`. The fork retains sidebar, Series Grid, cover-source, series-request and bulk Story Guide patches. See [PATCH_PLAN.md](PATCH_PLAN.md) for their boundaries and migration compatibility.
+The current stable base is official `v3.13.0` (`c79c0a58346e229905ce894886e9cfe1333302fc`). The upgrade merges that tag into the retained custom patch history with `git merge --no-commit --no-ff v3.13.0`. Candidate release: `v3.13.0-custom.2`. The previous published release is `v3.13.0-custom.1`. The fork retains sidebar, Series Grid, cover-source, series-request and bulk Story Guide patches. See [PATCH_PLAN.md](PATCH_PLAN.md) for their boundaries and migration compatibility.
 
 `upstream/main` can contain unreleased changes. Updating its mirror must not change the base of the patch queue. Inspect the current `main` and `origin/main` refs before advancing them; mirror maintenance is separate from updating the stable patch branch.
 
@@ -116,11 +116,11 @@ After the exact candidate passes verification, publish it with:
 
 ```bash
 git switch custom/3.13
-git tag -a v3.13.0-custom.1 -m "custom build 3.13.0-custom.1"
-git push origin custom/3.13 v3.13.0-custom.1
+git tag -a v3.13.0-custom.2 -m "custom build 3.13.0-custom.2"
+git push origin custom/3.13 v3.13.0-custom.2
 ```
 
-Once the candidate is published, deploy with `APP_IMAGE=ghcr.io/alpasyon007/bookorbit:3.13.0-custom.1` in the deployment environment, or pin the tested image digest. Do not use upstream image names for fork builds.
+Once the candidate is published, deploy with `APP_IMAGE=ghcr.io/alpasyon007/bookorbit:3.13.0-custom.2` in the deployment environment, or pin the tested image digest. Do not use upstream image names for fork builds.
 
 Production Compose uses PostgreSQL 18 with pgvector. The app entrypoint applies database migrations before startup; there is no separate migration job. Before upgrading a running instance, back up the database and app data and test the upgrade on a restored copy. The v3.6.0 to v3.8.0 upgrade includes migrations 0132 through 0142; **0132 removes podcast tables and data**. Record the previous image digest and database backup together, because image rollback alone does not reverse migrations. Updating this repository does not deploy it or migrate an existing database.
 
