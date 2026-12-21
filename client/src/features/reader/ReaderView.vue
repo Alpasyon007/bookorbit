@@ -65,7 +65,7 @@ import type { ReaderState } from './epub/composables/useReaderState'
 import type { FoliateLocationContext, FoliateRenderer } from './epub/composables/useFoliate'
 import type { EpubReaderSettings } from '@bookorbit/types'
 import { findMatchingCfiRange } from './epub/utils'
-import { getFormatGroup } from '@bookorbit/types'
+import { getFormatGroup, isStoryGuideTextFormat } from '@bookorbit/types'
 import { resolveReaderResumeTarget } from '@/lib/reading-checkpoint'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
@@ -79,6 +79,7 @@ import { createEpubTextSource } from '@/features/reading-companion/lib/epub-text
 import StoryGuideReaderPanel from '@/features/story-guide/reader/StoryGuideReaderPanel.vue'
 import type { StoryGuideReaderLocation } from '@/features/story-guide/reader/lib/story-guide-position'
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 import { useReaderWidgetReport } from '@/features/native/widget/useReaderWidgetReport'
 
 const PdfV4ReaderView = defineAsyncComponent({
@@ -984,8 +985,7 @@ const {
 // BookOrbit++ reading companion: reads only text up to the page on screen, through Foliate.
 const companion = useReadingCompanion({
   fileId,
-  // This client does not implement upstream app attestation.
-  enabled: false,
+  enabled: isAppShellActive() && !isSpecializedReader,
   source: createEpubTextSource(
     () => foliateView.value,
     () => bookLanguage.value,
@@ -1007,8 +1007,7 @@ function handleAskCompanion() {
 const { storyGuides, ensureAppInfo } = useAppInfo()
 const storyGuideOpen = ref(false)
 const storyGuideLocation = shallowRef<StoryGuideReaderLocation | null>(null)
-// Protected guide content requires upstream app attestation.
-const canShowStoryGuide = false
+const canShowStoryGuide = isAppShellActive() && !isSpecializedReader && isStoryGuideTextFormat(fileFormat)
 const storyGuideAvailable = computed(() => canShowStoryGuide && storyGuides.value?.served !== false)
 if (canShowStoryGuide) void ensureAppInfo()
 

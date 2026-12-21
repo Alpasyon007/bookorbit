@@ -53,7 +53,7 @@ describe('streamReadingHelp', () => {
     expect(answer).toEqual({ text: 'Anna is a baker.', cached: false, careful: false })
     expect(deltas).toEqual(['Anna is ', 'a baker.'])
     const [url, init] = apiMock.mock.calls[0]!
-    expect(url).toBe('/api/v1/mobile/reading-help')
+    expect(url).toBe('/api/v1/bookorbitpp/reading-help')
     expect(init.method).toBe('POST')
     expect(JSON.parse(init.body)).toEqual(request)
   })

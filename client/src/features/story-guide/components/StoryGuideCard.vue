@@ -46,6 +46,8 @@ import StoryGuideConfirmDialog from './StoryGuideConfirmDialog.vue'
 import StoryGuideCopyName from './StoryGuideCopyName.vue'
 import StoryGuideCounts from './StoryGuideCounts.vue'
 import StoryGuideHowDialog from './StoryGuideHowDialog.vue'
+import StoryGuideOpenFromBook from '../reader/components/StoryGuideOpenFromBook.vue'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 
 const props = defineProps<{ bookId: number; bookTitle?: string | null }>()
 
@@ -56,6 +58,8 @@ const { status, presentation, reader, pending, perform } = useStoryGuideStatus((
 
 const title = computed(() => props.bookTitle?.trim() || t('book.untitled'))
 const howOpen = ref(false)
+const canRead = isAppShellActive()
+const fileId = computed(() => status.value?.fileId ?? null)
 
 const confirming = ref<StoryGuideConfirmation | null>(null)
 const busyChoice = ref<string | null>(null)
@@ -487,6 +491,7 @@ function handleCloseConfirmation() {
 
       <StoryGuideCounts v-else-if="strip.kind === 'counts'" :counts="counts" />
     </template>
+    <StoryGuideOpenFromBook v-if="canRead && guide && fileId !== null" :book-id="bookId" :file-id="fileId" />
 
     <StoryGuideConfirmDialog
       :confirmation="confirming"

@@ -49,6 +49,7 @@ import { fetchDjvuPageText } from '../djvu/composables/useDjvuPageText'
 import ReadingCompanionPanel from '@/features/reading-companion/components/ReadingCompanionPanel.vue'
 import { useReadingCompanion } from '@/features/reading-companion/composables/useReadingCompanion'
 import { createPagedTextSource } from '@/features/reading-companion/lib/text-source'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 
 const TWO_PAGE_BREAKPOINT = 900
 // A page turn that only just landed on the last page must not carry through into the next book:
@@ -239,7 +240,7 @@ function onNotesSheetSnapChange(snap: ReaderSheetSnap) {
 // BookOrbit++ reading companion: DjVu pages carry a text layer; comic archives have no text to send.
 const companion = useReadingCompanion({
   fileId: props.fileId,
-  enabled: props.source === 'djvu',
+  enabled: isAppShellActive() && props.source === 'djvu',
   source: createPagedTextSource({
     pageCount: () => pageCount.value,
     currentPage: () => (pageCount.value > 0 ? Math.min(currentPage.value, pageCount.value - 1) : null),

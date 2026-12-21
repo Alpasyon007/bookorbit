@@ -7,12 +7,12 @@ import { formatNumber } from '@/i18n/formatters'
 import AnnotationColorNamesDialog from '@/features/annotations/components/AnnotationColorNamesDialog.vue'
 import { useAnnotationColorNames } from '@/features/annotations/composables/useAnnotationColorNames'
 import { annotationSourceKey } from '@/features/annotations/lib/source-label'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 
 const props = defineProps<{ overview: NotebookOverview; title?: string }>()
 
 const { t } = useI18n()
-// Saving custom names requires upstream app attestation, which this client lacks.
-const canEditColorNames = false
+const canEditColorNames = isAppShellActive()
 const colorNames = useAnnotationColorNames()
 const namesOpen = ref(false)
 

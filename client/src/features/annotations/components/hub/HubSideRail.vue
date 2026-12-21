@@ -8,6 +8,7 @@ import { formatNumber, formatRelativeFromNow } from '@/i18n/formatters'
 import AnnotationBookThumb from '../AnnotationBookThumb.vue'
 import AnnotationActivitySpark from '../shared/AnnotationActivitySpark.vue'
 import { annotationSourceKey } from '@/features/annotations/lib/source-label'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 import { koreaderOptionalDeviceLabel } from '@/features/koreader/lib/device-label'
 import AnnotationColorNamesDialog from '../AnnotationColorNamesDialog.vue'
 import { useAnnotationColorNames } from '../../composables/useAnnotationColorNames'
@@ -29,8 +30,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-// Saving custom names requires upstream app attestation, which this client lacks.
-const canEditColorNames = false
+const canEditColorNames = isAppShellActive()
 const colorNames = useAnnotationColorNames()
 const colorNamesOpen = ref(false)
 

@@ -5,6 +5,7 @@ import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import AppSidebar from '@/components/AppSidebar.vue'
 import MobileShellBar from '@/components/MobileShellBar.vue'
 import DatabaseCollationWarning from '@/components/DatabaseCollationWarning.vue'
+import AchievementCelebrationHost from '@/features/achievements/components/AchievementCelebrationHost.vue'
 import CommandPalette from '@/features/command-palette/components/CommandPalette.vue'
 import NativeSharedFilesDialog from '@/features/native/NativeSharedFilesDialog.vue'
 import BookMetadataFetchWidget from '@/features/book-metadata-fetch/components/BookMetadataFetchWidget.vue'
@@ -121,6 +122,7 @@ function handleTabReselect() {
     <BookMetadataFetchWidget :hide-book-card="route.name === 'settings-metadata-auto-fetch'" />
     <CommandPalette />
     <NativeSharedFilesDialog />
+    <AchievementCelebrationHost v-if="appShell" />
   </component>
 </template>
 

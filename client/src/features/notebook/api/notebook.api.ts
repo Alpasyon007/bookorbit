@@ -10,7 +10,8 @@ import type {
 } from '@bookorbit/types'
 import { apiJson } from '@/lib/api-json'
 
-const BASE = '/api/v1/notebook'
+const BASE = '/api/v1/bookorbitpp/notebook'
+const TRASH = '/api/v1/notebook/trash'
 const LOAD_FAILED = 'bookorbitpp.notebook.errors.load'
 
 /** The filters every entry route shares. A `false` boolean is the same as leaving it out. */
@@ -87,5 +88,5 @@ export function fetchNotebookOnThisDay(params: { date: string; tz?: string }): P
 }
 
 export function fetchNotebookTrash(params: { cursor?: string | null; limit?: number }): Promise<NotebookTrashResponse> {
-  return apiJson<NotebookTrashResponse>(`${BASE}/trash${notebookQueryString(params)}`, undefined, LOAD_FAILED)
+  return apiJson<NotebookTrashResponse>(`${TRASH}${notebookQueryString(params)}`, undefined, LOAD_FAILED)
 }

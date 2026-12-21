@@ -20,8 +20,8 @@ import { clearStoryGuideFixesCache } from '../composables/useStoryGuideFixes'
 import { storyGuideFixture } from './lib/story-guide-fixture.test-helper'
 import type { StoryGuideReaderLocation } from './lib/story-guide-position'
 
-const CONTENT = '/api/v1/mobile/books/files/70/story-guide'
-const EDITS = '/api/v1/mobile/books/7/story-edits'
+const CONTENT = '/api/v1/bookorbitpp/books/files/70/story-guide'
+const EDITS = '/api/v1/bookorbitpp/books/7/story-edits'
 
 let guideMissing = false
 let wrapper: VueWrapper | null = null

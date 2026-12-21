@@ -4,7 +4,7 @@ import { api } from '@/lib/api'
 import { apiError, jsonBody } from '@/lib/api-json'
 
 function base(bookId: number): string {
-  return `/api/v1/mobile/books/${bookId}/story-edits`
+  return `/api/v1/bookorbitpp/books/${bookId}/story-edits`
 }
 
 /** This reader's story edits for a book changed after `since`, tombstones included. */

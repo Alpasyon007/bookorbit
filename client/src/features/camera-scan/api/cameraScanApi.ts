@@ -53,7 +53,7 @@ export async function failureOf(response: Response, route: Route): Promise<ScanF
   if (response.status === 413) return 'photoInvalid'
   const body = (await response.json().catch(() => null)) as { errorCode?: unknown } | null
   const code = typeof body?.errorCode === 'string' ? body.errorCode : null
-  if (code?.startsWith('APP_ATTEST_')) return 'routesClosed'
+  if (route !== 'locate-text' && response.status === 404) return 'routesClosed'
   if (route === 'vision-scan' && code?.startsWith('VISION_SCAN_')) return VISION_SCAN_FAILURES[code] ?? 'provider'
   if (route === 'locate-text' && response.status === 400) return 'notEpub'
   if (route === 'locate-text' && response.status === 404) return 'fileUnavailable'
@@ -82,16 +82,16 @@ async function postJson<T>(path: string, body: unknown, route: Route, signal?: A
 
 /** The server's AI model reads the books in the photo and matches them to the reader's libraries. */
 export function visionScan(request: VisionScanRequest, signal?: AbortSignal): Promise<VisionScanResponse> {
-  return postJson('/api/v1/mobile/vision-scan', request, 'vision-scan', signal)
+  return postJson('/api/v1/bookorbitpp/scan/vision', request, 'vision-scan', signal)
 }
 
 /** Library books named by text or an ISBN read on the device. No AI involved. */
 export function visualMatch(request: VisualMatchRequest, signal?: AbortSignal): Promise<VisualMatchResponse> {
-  return postJson('/api/v1/mobile/visual-match', request, 'match', signal)
+  return postJson('/api/v1/bookorbitpp/scan/match', request, 'match', signal)
 }
 
 export function locateText(fileId: number, request: LocateTextRequest, signal?: AbortSignal): Promise<LocateTextResponse> {
-  return postJson(`/api/v1/mobile/books/files/${fileId}/locate-text`, request, 'locate-text', signal)
+  return postJson(`/api/v1/bookorbitpp/scan/files/${fileId}/locate-text`, request, 'locate-text', signal)
 }
 
 /** Whether the admin turned photo scans on and gave the Vision slot a model; false on servers without them. */

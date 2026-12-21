@@ -22,7 +22,7 @@ describe('useYearReview', () => {
     const scope = effectScope()
     const state = scope.run(() => useYearReview(2026))!
     await flushPromises()
-    expect(apiMock.mock.calls[0]![0]).toBe('/api/v1/mobile/year-review/2026')
+    expect(apiMock.mock.calls[0]![0]).toBe('/api/v1/bookorbitpp/year-review/2026')
     expect(state.status.value).toBe('ready')
     expect(state.review.value?.year).toBe(2026)
     scope.stop()
@@ -51,7 +51,7 @@ describe('useYearReview', () => {
     year.value = 2025
     await nextTick()
     await flushPromises()
-    expect(apiMock.mock.calls.map(([url]) => url)).toEqual(['/api/v1/mobile/year-review/2026', '/api/v1/mobile/year-review/2025'])
+    expect(apiMock.mock.calls.map(([url]) => url)).toEqual(['/api/v1/bookorbitpp/year-review/2026', '/api/v1/bookorbitpp/year-review/2025'])
     scope.stop()
   })
 })

@@ -12,7 +12,7 @@ export type StoryGuideContentFetch =
   | { kind: 'missing'; reason: StoryGuideContentMissing['reason'] }
 
 function contentBase(fileId: number): string {
-  return `/api/v1/mobile/books/files/${fileId}/story-guide`
+  return `/api/v1/bookorbitpp/books/files/${fileId}/story-guide`
 }
 
 function isPayloadV1(body: unknown): body is StoryGuidePayloadV1 {

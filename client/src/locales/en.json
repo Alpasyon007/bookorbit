@@ -21447,7 +21447,7 @@
         "refused": "The AI model declined to read this photo.",
         "photoInvalid": "This photo could not be read. Use a JPEG, PNG or WebP photo.",
         "provider": "The AI provider could not read the photo. Try again later.",
-        "routesClosed": "Camera scans require a supported official app.",
+        "routesClosed": "This server does not have camera scans. Update it to a BookOrbit++ release that does.",
         "throttled": "Too many scans in a short time. Wait a minute and try again.",
         "notEpub": "Passages can only be found in EPUB books.",
         "fileUnavailable": "The book file could not be read.",

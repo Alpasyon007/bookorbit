@@ -57,7 +57,7 @@ describe('AchievementCelebrationHost', () => {
     const dismiss = [...document.body.querySelectorAll('button')].find((button) => button.textContent?.includes('Nice!'))
     dismiss!.click()
     await flushPromises()
-    expect(apiMock.mock.calls[1]![0]).toBe(`/api/v1/achievements/celebrations/${CLAIM.claimId}/acknowledge`)
+    expect(apiMock.mock.calls[1]![0]).toBe(`/api/v1/bookorbitpp/celebrations/${CLAIM.claimId}/acknowledge`)
     expect(document.body.textContent).not.toContain('Night Owl')
     wrapper.unmount()
   })

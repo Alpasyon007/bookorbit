@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import { usePageList } from '@embedpdf/vue/runtime'
 import { useSelection } from '@embedpdf/vue/selection'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 import { useReadingCompanion } from '@/features/reading-companion/composables/useReadingCompanion'
 import { createPagedTextSource } from '@/features/reading-companion/lib/text-source'
 
@@ -41,8 +42,7 @@ export function usePdfReadingCompanion(options: UsePdfReadingCompanionOptions) {
 
   return useReadingCompanion({
     fileId: options.fileId,
-    // This client does not implement upstream app attestation.
-    enabled: false,
+    enabled: isAppShellActive(),
     source: createPagedTextSource({
       pageCount: () => options.pageCount.value,
       currentPage: () => (options.documentReady() && options.pageCount.value > 0 ? options.currentPageIndex.value : null),

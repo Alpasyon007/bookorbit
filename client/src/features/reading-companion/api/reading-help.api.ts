@@ -74,7 +74,7 @@ export async function streamReadingHelp(request: ReadingHelpRequest, options: St
   const { signal, onDelta } = options
   let response: Response
   try {
-    response = await api('/api/v1/mobile/reading-help', {
+    response = await api('/api/v1/bookorbitpp/reading-help', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       body: JSON.stringify(request),

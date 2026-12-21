@@ -179,7 +179,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
   },
   {
     id: 'year-review',
-    visible: () => false,
+    visible: () => isAppShellActive(),
     labelKey: 'bookorbitpp.yearReview.navLabel',
     icon: Sparkles,
     zone: 'reading',
@@ -231,7 +231,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
   },
   {
     id: 'camera-scan',
-    visible: () => false,
+    visible: () => isAppShellActive(),
     labelKey: 'bookorbitpp.cameraScan.titles.hub',
     icon: ScanLine,
     zone: 'primary',
@@ -315,7 +315,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
   },
   {
     id: 'notebook',
-    visible: () => false,
+    visible: () => isAppShellActive(),
     labelKey: 'bookorbitpp.notebook.title',
     icon: NotebookPen,
     zone: 'reading',

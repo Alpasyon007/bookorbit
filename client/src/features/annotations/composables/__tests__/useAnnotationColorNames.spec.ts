@@ -36,7 +36,7 @@ describe('useAnnotationColorNames', () => {
     await names.load()
 
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/api/v1/user-preferences/annotation-colors')
+    expect(apiMock).toHaveBeenCalledWith('/api/v1/bookorbitpp/annotation-colors')
     expect(names.names.value).toEqual({ '#FACC15': 'Quotes' })
     expect(names.customName('#facc15')).toBe('Quotes')
   })
@@ -76,7 +76,7 @@ describe('useAnnotationColorNames', () => {
     await expect(names.save({ '#4ade80': '  Questions ', '#FACC15': '   ' })).resolves.toBe(true)
 
     const [url, init] = apiMock.mock.calls.at(-1)!
-    expect(url).toBe('/api/v1/user-preferences/annotation-colors')
+    expect(url).toBe('/api/v1/bookorbitpp/annotation-colors')
     expect(init?.method).toBe('PUT')
     expect(JSON.parse(String(init?.body))).toEqual({ settings: { names: { '#4ADE80': 'Questions' } } })
     expect(names.names.value).toEqual({ '#4ADE80': 'Questions' })

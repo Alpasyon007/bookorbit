@@ -30,7 +30,7 @@ describe('useAchievementCelebrations', () => {
     apiMock.mockResolvedValueOnce(respond(200, claim('a')))
     const state = useAchievementCelebrations(true)
     await state.check(true)
-    expect(apiMock.mock.calls[0]).toEqual(['/api/v1/achievements/celebrations/claim', { method: 'POST' }])
+    expect(apiMock.mock.calls[0]).toEqual(['/api/v1/bookorbitpp/celebrations/claim', { method: 'POST' }])
     expect(state.current.value?.claimId).toBe('a')
 
     apiMock.mockResolvedValueOnce(respond(204))
@@ -47,7 +47,7 @@ describe('useAchievementCelebrations', () => {
     const state = useAchievementCelebrations(true)
     await state.check(true)
     await state.acknowledge()
-    expect(apiMock.mock.calls[1]![0]).toBe('/api/v1/achievements/celebrations/a/acknowledge')
+    expect(apiMock.mock.calls[1]![0]).toBe('/api/v1/bookorbitpp/celebrations/a/acknowledge')
     expect(state.current.value?.claimId).toBe('b')
   })
 

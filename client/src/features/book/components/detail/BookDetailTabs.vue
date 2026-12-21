@@ -6,6 +6,8 @@ import { ChevronDown, NotebookPen } from '@lucide/vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { normalizeBookDetailTab, type BookDetailTab } from '@/features/book/lib/book-detail-tabs'
 import { useTabOverflow } from '@/features/book/composables/useTabOverflow'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
+import { notebookBookLocation } from '@/features/notebook/lib/notebook-routes'
 
 const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean }>()
 const route = useRoute()
@@ -35,6 +37,8 @@ const entries = computed<TabEntry[]>(() => {
   if (props.hasChapters) result.push({ key: 'chapters', label: t('book.detail.tabs.chapters'), tab: 'chapters' })
   result.push({ key: 'reading-log', label: t('book.detail.tabs.readingLog'), tab: 'reading-log' })
   result.push({ key: 'highlights', label: t('book.detail.tabs.highlights'), tab: 'highlights' })
+  // The book's notebook lives on its own page, so it is a link rather than a tab.
+  if (isAppShellActive()) result.push({ key: 'notebook', label: t('bookorbitpp.notebook.entryPoint'), to: notebookBookLocation(props.bookId) })
   return result
 })
 

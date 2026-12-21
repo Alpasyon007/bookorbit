@@ -8,7 +8,7 @@ import {
 import { api, getAccessToken } from '@/lib/api'
 import { createRequestGeneration } from '@/lib/async'
 
-const ENDPOINT = '/api/v1/user-preferences/annotation-colors'
+const ENDPOINT = '/api/v1/bookorbitpp/annotation-colors'
 const COLOR_KEY = /^#[0-9A-F]{6}$/
 
 /** Colour names are stored under the uppercase `#RRGGBB` the server keys them by. */
@@ -83,8 +83,8 @@ async function fetchNames(subject: string): Promise<boolean> {
 
 /**
  * A reader's own names for highlight colours ("Quotes", "Questions"), shared by every view that
- * shows a colour. Loaded once per account; a server that keeps the route to attested apps simply
- * leaves the built-in names in place.
+ * shows a colour. Loaded once per account; a server without the
+ * BookOrbit++ routes simply leaves the built-in names in place.
  */
 export function useAnnotationColorNames() {
   async function load(): Promise<boolean> {

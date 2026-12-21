@@ -9,7 +9,7 @@ export class YearReviewRequestError extends Error {
 }
 
 export async function fetchYearReview(year: number, signal?: AbortSignal): Promise<YearReviewResponse> {
-  const res = await api(`/api/v1/mobile/year-review/${year}`, { signal })
+  const res = await api(`/api/v1/bookorbitpp/year-review/${year}`, { signal })
   if (!res.ok) throw new YearReviewRequestError(res.status)
   return res.json() as Promise<YearReviewResponse>
 }
