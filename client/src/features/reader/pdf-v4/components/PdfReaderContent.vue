@@ -32,6 +32,7 @@ import { usePdfHighlights } from '../composables/usePdfHighlights'
 import { usePdfInteractionMode } from '../composables/usePdfInteractionMode'
 import { usePdfSidebarLayout, type PdfSidebarTab } from '../composables/usePdfSidebarLayout'
 import { usePdfReadingCompanion } from '../composables/usePdfReadingCompanion'
+import { useBackHandler } from '@/features/native/back/backHandlers'
 import ReadingCompanionPanel from '@/features/reading-companion/components/ReadingCompanionPanel.vue'
 import BookmarkEditDialog from '../../epub/components/BookmarkEditDialog.vue'
 import NoteDialog from '../../shared/components/NoteDialog.vue'
@@ -476,10 +477,18 @@ function handleScreenScrollKey(event: KeyboardEvent) {
   return true
 }
 
+// A docked sidebar is part of the page rather than something over it, so Back leaves it open.
+useBackHandler(() => {
+  if (companion.open.value) companion.close()
+  else if (sidebar.open.value && sidebar.layout.value !== 'dock') handleSidebarClose()
+  else return false
+  return true
+})
+
 function handleKeydown(event: KeyboardEvent) {
   if (!documentReady.value) return
   if (event.key === 'Tab') revealHeader()
-  const target = event.target as HTMLElement | null
+  const target = event.target instanceof HTMLElement ? event.target : null
   const editing = target?.matches('input, textarea, select, button, a, [role="button"], [role="menuitem"], [contenteditable="true"]') === true
 
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {

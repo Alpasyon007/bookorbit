@@ -1,12 +1,16 @@
-import { mount } from '@vue/test-utils'
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest'
 import { nextTick } from 'vue'
 import SelectionActionBar from '../SelectionActionBar.vue'
 import { BOOK_LINK_MAX_MEMBERS, BOOK_MERGE_MAX_BOOKS } from '@bookorbit/types'
 import { i18n } from '@/i18n'
+import { runBackHandlers } from '@/features/native/back/backHandlers'
 import type { MergeSelectionState } from '@/features/book/lib/book-merge'
 import type { LinkSelectionState } from '@/features/book/lib/book-link'
 import type { BulkRunInFlight } from '@/features/jobs/composables/useBulkRunTracker'
+
+// A bar left mounted would go on answering the Back button.
+enableAutoUnmount(afterEach)
 
 const appInfoState = vi.hoisted(() => ({ building: true, supported: true }))
 vi.mock('@/features/settings/composables/useAppInfo', () => ({
@@ -364,6 +368,33 @@ describe('SelectionActionBar demo restriction', () => {
   })
 })
 
+describe('SelectionActionBar and the Android Back button', () => {
+  beforeEach(() => {
+    permissionState.allowed = new Set(['library_edit_metadata'])
+    permissionState.demoRestricted = false
+  })
+
+  it('closes an open step first, then ends the selection', async () => {
+    const wrapper = mountBar()
+    await wrapper.find('[data-testid="action-bulk-refresh-metadata"]').trigger('click')
+    expect(wrapper.find('[data-testid="bulk-refresh-confirm"]').exists()).toBe(true)
+
+    expect(runBackHandlers('panel')).toBe(true)
+    await nextTick()
+    expect(wrapper.find('[data-testid="bulk-refresh-confirm"]').exists()).toBe(false)
+    expect(wrapper.emitted('exit')).toBeUndefined()
+
+    expect(runBackHandlers('panel')).toBe(true)
+    expect(wrapper.emitted('exit')).toHaveLength(1)
+  })
+
+  it('leaves Back alone while hidden', async () => {
+    const wrapper = mountBar()
+    await wrapper.setProps({ visible: false })
+    expect(runBackHandlers('panel')).toBe(false)
+  })
+})
+
 describe('SelectionActionBar merge action', () => {
   const mergeStubs = {
     stubs: {
@@ -537,6 +568,12 @@ describe('SelectionActionBar bulk run pill', () => {
       global: globalStubs,
     })
   }
+
+  it('leaves the Android Back button alone', () => {
+    const wrapper = mountPill()
+    expect(runBackHandlers('panel')).toBe(false)
+    expect(wrapper.emitted('exit')).toBeUndefined()
+  })
 
   it('names the run by its kind and shows how far it got in place of the actions', () => {
     const wrapper = mountPill()

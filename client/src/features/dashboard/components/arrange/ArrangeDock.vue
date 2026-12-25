@@ -5,6 +5,7 @@ import { ChevronDown, Plus, RotateCcw, SlidersHorizontal } from '@lucide/vue'
 import { SCROLLER_TYPE, type ScrollerType, type SmartScope } from '@bookorbit/types'
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useBackHandler } from '@/features/native/back/backHandlers'
 import { useDashboardLabels } from '../../composables/useDashboardLabels'
 import { SHELF_ICONS } from '../../lib/shelf-icons'
 import { WIDGET_ACTION, WIDGET_MAIN_ACTION } from '../../lib/widget-actions'
@@ -72,6 +73,11 @@ function handleReset() {
 function handleCancel() {
   emit('cancel')
 }
+
+useBackHandler(() => {
+  if (!props.saving) handleCancel()
+  return true
+})
 
 function handleDone() {
   emit('done')

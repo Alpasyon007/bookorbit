@@ -11,6 +11,7 @@ import { i18n } from './i18n'
 import { useLocaleStore } from './stores/locale'
 import { bootstrapSession } from './features/auth/composables/useSessionBootstrap'
 import { installNativeDownloads } from './features/native/nativeDownloads'
+import { startBackNavigation } from './features/native/back/backNavigation'
 import { markAppShellDocument } from './features/app-shell/composables/useAppShell'
 
 // Chrome 124+ blocks aria-hidden from being applied to an element that contains
@@ -53,5 +54,6 @@ await bootstrapSession()
 
 app.use(router)
 installNativeDownloads()
+startBackNavigation(router)
 markAppShellDocument()
 app.mount('#app')

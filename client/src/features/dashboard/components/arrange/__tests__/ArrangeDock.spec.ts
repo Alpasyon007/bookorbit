@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { SmartScope } from '@bookorbit/types'
 
+import { runBackHandlers } from '@/features/native/back/backHandlers'
 import ArrangeDock from '../ArrangeDock.vue'
 
 const PROPS = { cards: [], shelves: [], smartScopes: [], isFull: false, saving: false, failed: false } as const
@@ -38,5 +39,16 @@ describe('ArrangeDock', () => {
     const saving = show({ saving: true })
     expect(button(saving, 'Done').attributes('disabled')).toBeDefined()
     expect(button(saving, 'Cancel').attributes('disabled')).toBeDefined()
+  })
+
+  it('cancels on the Android Back button, but not halfway through a save', async () => {
+    const wrapper = show({ saving: true })
+    expect(runBackHandlers('panel')).toBe(true)
+    expect(wrapper.emitted('cancel')).toBeUndefined()
+
+    await wrapper.setProps({ saving: false })
+    expect(runBackHandlers('panel')).toBe(true)
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    wrapper.unmount()
   })
 })

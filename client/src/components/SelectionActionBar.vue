@@ -46,6 +46,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useBackHandler } from '@/features/native/back/backHandlers'
 import BulkReadingStateDialog from '@/features/book/components/BulkReadingStateDialog.vue'
 import type { BulkReadingStatePatch } from '@/features/book/composables/useBookStatus'
 import {
@@ -425,22 +426,33 @@ watch(
   },
 )
 
+const steps = [confirmingDelete, exportMenuOpen, ratingMenuOpen, refreshConfirmOpen, embedConfirmOpen, storyGuideConfirmOpen, fieldMenuOpen]
+
+function closeSteps() {
+  confirmingDelete.value = false
+  exportMenuOpen.value = false
+  ratingMenuOpen.value = false
+  refreshConfirmOpen.value = false
+  embedConfirmOpen.value = false
+  storyGuideConfirmOpen.value = false
+  readingStateOpen.value = false
+  deleteInput.value = ''
+  resetFieldEditor()
+}
+
 watch(
   () => props.visible,
   (v) => {
-    if (!v) {
-      confirmingDelete.value = false
-      exportMenuOpen.value = false
-      ratingMenuOpen.value = false
-      refreshConfirmOpen.value = false
-      embedConfirmOpen.value = false
-      storyGuideConfirmOpen.value = false
-      readingStateOpen.value = false
-      deleteInput.value = ''
-      resetFieldEditor()
-    }
+    if (!v) closeSteps()
   },
 )
+
+useBackHandler(() => {
+  if (!props.visible || props.inFlight) return false
+  if (steps.some((step) => step.value)) closeSteps()
+  else emit('exit')
+  return true
+})
 </script>
 
 <template>

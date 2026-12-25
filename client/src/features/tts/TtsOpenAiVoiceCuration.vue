@@ -4,6 +4,7 @@ import { AlertCircle, Loader2, Pencil, Plus, RefreshCw, Square, Trash2, Volume2,
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useBackHandler } from '@/features/native/back/backHandlers'
 import * as ttsApi from './api/tts.api'
 import type { TtsDbProvider, StaticVoiceConfig } from './api/tts.api'
 import { detectPreset, mergeVoices, PRESET_VOICES, toStaticVoiceConfig } from './lib/voice-presets'
@@ -235,6 +236,11 @@ function handleClose() {
   stopPreview()
   emit('close')
 }
+
+useBackHandler(() => {
+  handleClose()
+  return true
+}, 'dialog')
 </script>
 
 <template>

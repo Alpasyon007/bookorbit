@@ -8,6 +8,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.core.splashscreen.SplashScreen;
 import app.bookorbitpp.android.audio.AudioPlaybackPlugin;
 import app.bookorbitpp.android.audio.PlayerPlugin;
+import app.bookorbitpp.android.back.BackPlugin;
 import app.bookorbitpp.android.downloads.DownloadsPlugin;
 import app.bookorbitpp.android.downloads.StorageAccess;
 import app.bookorbitpp.android.downloads.WebDownloads;
@@ -62,6 +63,7 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host, 
         registerPlugin(WidgetPlugin.class);
         registerPlugin(app.bookorbitpp.android.systembars.ImmersiveModePlugin.class);
         registerPlugin(QuietSelectionPlugin.class);
+        registerPlugin(BackPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // No WebView on this device: Capacitor shows its own notice and there is nothing to wire up.

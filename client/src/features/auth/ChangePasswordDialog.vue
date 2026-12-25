@@ -5,6 +5,7 @@ import { X } from '@lucide/vue'
 import { api } from '@/lib/api'
 import { useAuth } from './composables/useAuth'
 import { useChangePasswordDialog } from '@/composables/useChangePasswordDialog'
+import { useBackHandler } from '@/features/native/back/backHandlers'
 
 const { t } = useI18n()
 const { me } = useAuth()
@@ -15,6 +16,11 @@ const newPassword = ref('')
 const confirmPassword = ref('')
 const error = ref<string | null>(null)
 const loading = ref(false)
+
+useBackHandler(() => {
+  if (!isForced.value) close()
+  return true
+}, 'dialog')
 
 async function handleSubmit() {
   error.value = null

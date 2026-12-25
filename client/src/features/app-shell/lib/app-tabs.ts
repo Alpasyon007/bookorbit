@@ -23,7 +23,7 @@ export interface AppTab {
   rootName: string | null
 }
 
-const HOME_ROOT_NAME = 'dashboard'
+export const HOME_ROOT_NAME = 'dashboard'
 
 export const APP_TABS: readonly AppTab[] = [
   { id: 'home', labelKey: 'bookorbitpp.appShell.tabs.home', icon: House, rootName: HOME_ROOT_NAME },

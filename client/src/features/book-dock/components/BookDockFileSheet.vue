@@ -480,7 +480,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex">
+  <!-- On a phone the sheet covers its backdrop, so the Android Back button sends Escape here instead. -->
+  <div class="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" :aria-label="file.fileName" @keydown.esc.self="emit('close')">
     <div class="hidden sm:block flex-1 bg-scrim" @click="$emit('close')" />
 
     <div

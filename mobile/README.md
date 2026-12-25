@@ -19,6 +19,7 @@ A personal Android app for the fork, built with Capacitor around the fork's own 
 - **Android Auto** lists Continue listening and Downloaded audiobooks, plays them with chapter and speed controls, and accepts voice requests.
 - **Home-screen widget** shows the book in progress with its cover and progress. Tapping it opens the book where you left off; Listen starts audio without opening the app.
 - **Edge to edge**: the app draws under the status and navigation bars, the status bar icons follow the theme, and readers hide the system bars while reading (swipe from the edge to see them).
+- **Back button** closes what is open on top (a menu, sheet, dialog or reader panel), then goes to the previous page. It leaves the app only from Home or the sign-in page.
 - **Reader text selection**: selecting book text shows only the reader's own menu (highlight, note, dictionary and the rest) without the system Copy/Share bar over it. Text fields in the reader and every other page keep the system bar, so Paste still works.
 - **Activity, Constellations and phone-sized Requests**: a year dial and achievement orbit under More > Activity, a map of who is tied to whom from the story guide, and a request form with a barcode scan.
 - **Text recognition** (ML Kit, bundled Latin model) reads photographed pages for the page scan.

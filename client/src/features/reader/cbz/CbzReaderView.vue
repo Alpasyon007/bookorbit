@@ -46,6 +46,7 @@ import ComicNoteMarkers from './components/ComicNoteMarkers.vue'
 import { useComicNotes, type ComicNote } from './composables/useComicNotes'
 import { fetchDjvuPageText } from '../djvu/composables/useDjvuPageText'
 // BookOrbit++ reading companion
+import { useBackHandler } from '@/features/native/back/backHandlers'
 import ReadingCompanionPanel from '@/features/reading-companion/components/ReadingCompanionPanel.vue'
 import { useReadingCompanion } from '@/features/reading-companion/composables/useReadingCompanion'
 import { createPagedTextSource } from '@/features/reading-companion/lib/text-source'
@@ -259,6 +260,14 @@ watch(companion.open, (open) => {
 })
 watch(notesOpen, (open) => {
   if (open) companion.close()
+})
+
+// Docked notes are part of the page rather than something over it, so Back leaves them open.
+useBackHandler(() => {
+  if (companion.open.value) companion.close()
+  else if (notesPanelOpen.value && notesLayout.value !== 'dock') closeNotes()
+  else return false
+  return true
 })
 
 // Narrowing the window must not strand an overlay over the page.

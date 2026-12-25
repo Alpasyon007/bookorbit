@@ -58,6 +58,7 @@ import { SLEEP_TIMER_PRESETS, useSleepTimer, type SleepTimerControls } from './c
 import { useUpNext, type UpNextItem } from './composables/useUpNext'
 import { useReadingSession } from '../shared/composables/useReadingSession'
 import { useFullscreen } from '../shared/composables/useFullscreen'
+import { useBackHandler } from '@/features/native/back/backHandlers'
 import { useSystemBarsTheme } from '@/features/native/system-bars/systemBars'
 
 const { t } = useI18n()
@@ -79,6 +80,13 @@ const chaptersTab = ref<'chapters' | 'bookmarks' | 'upNext'>('chapters')
 const showSettings = ref(false)
 const showSleepTimer = ref(false)
 const showSpeedPicker = ref(false)
+
+useBackHandler(() => {
+  if (!showSleepTimer.value && !showSpeedPicker.value) return false
+  showSleepTimer.value = false
+  showSpeedPicker.value = false
+  return true
+})
 const { isFullscreen, toggleFullscreen } = useFullscreen()
 // The player's backdrop is always dark, whatever the app theme, so the status bar icons stay light.
 useSystemBarsTheme('dark')

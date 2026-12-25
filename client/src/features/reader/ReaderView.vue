@@ -22,6 +22,7 @@ import { useCustomFonts } from './epub/composables/useCustomFonts'
 import { useVisibility } from './shared/composables/useVisibility'
 import { useWakeLock } from './shared/composables/useWakeLock'
 import { useFullscreen } from './shared/composables/useFullscreen'
+import { useBackHandler } from '@/features/native/back/backHandlers'
 import { useQuietTextSelection } from '@/features/native/selection/quietSelection'
 import { useBookmarks } from './epub/composables/useBookmarks'
 import { useAnnotations } from './epub/composables/useAnnotations'
@@ -258,7 +259,7 @@ function handleToggleBookmark() {
   void toggleBookmark()
 }
 
-function closeAnyPanel() {
+function closeOpenPanel(keepPinnedSidebar = false): boolean {
   if (showTapZones.value) {
     showTapZones.value = false
   } else if (companion.open.value) {
@@ -267,14 +268,30 @@ function closeAnyPanel() {
     storyGuideOpen.value = false
   } else if (showSearch.value) {
     closeSearch()
-  } else if (showSidebar.value) {
+  } else if (showSidebar.value && !(keepPinnedSidebar && isSidebarPinned.value)) {
     closeSidebar()
   } else if (showSettings.value) {
     showSettings.value = false
   } else {
-    handleMiddleTap()
+    return false
   }
+  return true
 }
+
+function closeAnyPanel() {
+  if (!closeOpenPanel()) handleMiddleTap()
+}
+
+function closeSelectionMenu(): boolean {
+  if (showDictionary.value) showDictionary.value = false
+  else if (showTranslation.value) showTranslation.value = false
+  else if (selection.visible.value) selection.dismiss()
+  else return false
+  return true
+}
+
+// A pinned sidebar is part of the page rather than something over it, so Back leaves it open.
+useBackHandler(() => closeSelectionMenu() || closeOpenPanel(true))
 
 const { showHelpModal } = useReaderKeyboardShortcuts(
   {
