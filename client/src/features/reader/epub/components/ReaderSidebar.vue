@@ -253,7 +253,7 @@ function togglePinned() {
 <template>
   <div class="flex" :class="pinned ? 'order-first shrink-0' : 'fixed inset-0 z-50'">
     <div
-      class="sidebar-panel flex h-full w-[17.1rem] max-w-full flex-col border-e border-border bg-card text-card-foreground sm:w-[18rem] md:w-[19.35rem] lg:w-[20.25rem]"
+      class="sidebar-panel flex h-full w-[17.1rem] max-w-full flex-col border-e border-border bg-card pt-(--app-safe-top) pb-(--app-safe-bottom) text-card-foreground sm:w-[18rem] md:w-[19.35rem] lg:w-[20.25rem]"
       :class="{
         'shadow-2xl motion-safe:animate-in motion-safe:duration-250 ltr:motion-safe:slide-in-from-left rtl:motion-safe:slide-in-from-right': !pinned,
       }"

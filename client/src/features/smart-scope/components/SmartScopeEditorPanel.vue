@@ -169,7 +169,10 @@ async function save() {
     </Transition>
 
     <Transition name="smartScope-slide">
-      <div v-if="open" class="fixed inset-y-0 right-0 z-50 flex flex-col w-full sm:w-[750px] bg-card border-l border-border shadow-2xl">
+      <div
+        v-if="open"
+        class="fixed inset-y-0 right-0 z-50 flex flex-col w-full sm:w-[750px] pt-(--app-safe-top) pb-(--app-safe-bottom) bg-card border-l border-border shadow-2xl"
+      >
         <!-- Header -->
         <div class="flex items-start gap-4 px-6 py-5 border-b border-border shrink-0">
           <div class="flex-1 min-w-0">

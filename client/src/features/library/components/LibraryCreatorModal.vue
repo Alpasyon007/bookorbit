@@ -591,7 +591,7 @@ onMounted(async () => {
         aria-describedby="library-creator-description"
         tabindex="-1"
       >
-        <header class="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
+        <header class="flex shrink-0 items-center gap-3 border-b border-border px-4 pt-[calc(0.75rem+var(--app-safe-top,0px))] pb-3 sm:px-5">
           <button
             v-if="!isWide && activeSection !== null"
             type="button"
@@ -715,7 +715,7 @@ onMounted(async () => {
           </main>
         </div>
 
-        <footer class="shrink-0 border-t border-border bg-card px-4 py-3 sm:px-5">
+        <footer class="shrink-0 border-t border-border bg-card px-4 pt-3 pb-[calc(0.75rem+var(--app-safe-bottom,0px))] sm:px-5">
           <p v-if="displayedError && !pendingLeave" class="mb-2.5 flex items-start gap-2 text-xs text-destructive" role="alert">
             <TriangleAlert :size="14" class="mt-px shrink-0" aria-hidden="true" />
             <span>{{ displayedError }}</span>

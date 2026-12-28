@@ -60,7 +60,7 @@ function handleClose() {
   <Transition v-else name="companion-slide">
     <aside
       v-if="companion.open.value"
-      class="fixed inset-y-0 end-0 z-50 flex w-[22.5rem] max-w-[calc(100vw-2rem)] flex-col border-s border-border bg-card text-card-foreground shadow-2xl"
+      class="fixed inset-y-0 end-0 z-50 flex w-[22.5rem] max-w-[calc(100vw-2rem)] flex-col border-s border-border bg-card pt-(--app-safe-top) pb-(--app-safe-bottom) text-card-foreground shadow-2xl"
       :aria-label="t('bookorbitpp.readingCompanion.title')"
     >
       <ReadingCompanionContent :companion="companion" show-close @close="handleClose">

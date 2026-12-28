@@ -36,7 +36,8 @@ html[data-app-shell] [data-slot='sheet-content'].top-0.inset-x-0 {
 }
 
 @media (width < 40rem) {
-  html[data-app-shell] [role='dialog'].max-sm\:h-dvh {
+  html[data-app-shell] [role='dialog'].max-sm\:h-dvh,
+  html[data-app-shell] [role='dialog'].h-\[100dvh\] {
     border-top: var(--app-safe-top) solid transparent;
     border-bottom: var(--app-safe-bottom) solid transparent;
   }

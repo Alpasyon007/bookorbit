@@ -496,7 +496,7 @@ onBeforeUnmount(() => {
       tabindex="-1"
       @keydown="onPanelKeydown"
     >
-      <header class="flex shrink-0 items-center gap-3 border-b border-border bg-card px-3 py-2.5">
+      <header class="flex shrink-0 items-center gap-3 border-b border-border bg-card px-3 pt-[calc(0.625rem+var(--app-safe-top,0px))] pb-2.5">
         <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary" aria-hidden="true">
           <FolderTree :size="18" />
         </span>
@@ -529,7 +529,7 @@ onBeforeUnmount(() => {
           {{ t('library.folderBrowser.notice.undo') }}
         </button>
       </div>
-      <footer class="flex shrink-0 items-center gap-2 border-t border-border bg-card px-3 pb-3 pt-2.5">
+      <footer class="flex shrink-0 items-center gap-2 border-t border-border bg-card px-3 pb-[calc(0.75rem+var(--app-safe-bottom,0px))] pt-2.5">
         <button
           type="button"
           class="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pe-2 ps-1 text-start hover:bg-muted"
@@ -561,7 +561,7 @@ onBeforeUnmount(() => {
       </footer>
       <div v-if="sheetOpen" class="absolute inset-0 z-40 flex flex-col justify-end bg-scrim" @click.self="closeSheet">
         <div
-          class="flex h-[82%] flex-col overflow-hidden rounded-t-2xl border-t border-border bg-background shadow-2xl"
+          class="flex h-[82%] flex-col overflow-hidden rounded-t-2xl border-t border-border bg-background pb-(--app-safe-bottom) shadow-2xl"
           role="dialog"
           :aria-label="t('library.folderBrowser.plan.label')"
         >

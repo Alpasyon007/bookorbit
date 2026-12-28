@@ -491,13 +491,13 @@ onMounted(() => {
       <div class="h-px w-full bg-linear-to-r from-transparent via-primary to-transparent shrink-0 opacity-60" />
 
       <button
-        class="absolute top-3 right-3 z-10 size-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+        class="absolute top-[calc(0.75rem+var(--app-safe-top,0px))] right-3 z-10 size-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
         @click="$emit('close')"
       >
         <X class="size-4" />
       </button>
 
-      <div class="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0 pr-12">
+      <div class="flex items-center gap-3 px-4 pt-[calc(0.75rem+var(--app-safe-top,0px))] pb-3 border-b border-border shrink-0 pr-12">
         <div class="relative size-12 rounded-lg bg-muted flex items-center justify-center shrink-0 overflow-hidden">
           <img
             :src="currentBookDockCoverUrl"
@@ -694,7 +694,7 @@ onMounted(() => {
           <p class="text-xs text-muted-foreground">{{ t('bookDock.sheet.added', { date: formatDate(file.createdAt) }) }}</p>
         </div>
 
-        <div class="flex items-center justify-between gap-2 px-4 py-3 border-t border-border shrink-0">
+        <div class="flex items-center justify-between gap-2 px-4 pt-3 pb-[calc(0.75rem+var(--app-safe-bottom,0px))] border-t border-border shrink-0">
           <button
             class="flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 transition-all active:scale-95"
             @click="handleDiscard"
