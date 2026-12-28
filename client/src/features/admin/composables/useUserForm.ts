@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { type AccessLevel, type AuthUser, type PasswordResetLink, type Permission, type UserLibraryGrant } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import { checkIdentityText } from '@/features/auth/lib/identity-text'
 import { grantingPermissions, isRestrictionPermission, presetPermissions, toggledPermissions, type PermissionPreset } from '../lib/permission-presets'
 
 export type UserFormSection = 'profile' | 'libraries' | 'permissions' | 'restrictions' | 'apiKeys'
@@ -29,6 +30,7 @@ export interface UserFormSaveResult {
 
 interface FormSnapshot {
   name: string
+  username: string
   email: string
   kindleEmail: string
   active: boolean
@@ -107,6 +109,7 @@ export function useUserForm(
   function currentSnapshot(): FormSnapshot {
     return {
       name: name.value,
+      username: username.value.trim(),
       email: email.value.trim(),
       kindleEmail: kindleEmail.value.trim(),
       active: active.value,
@@ -135,6 +138,7 @@ export function useUserForm(
     const next = currentSnapshot()
     let changes = 0
     if (base.name !== next.name) changes++
+    if (base.username !== next.username) changes++
     if (base.kindleEmail !== next.kindleEmail) changes++
     if (base.email !== next.email) changes++
     if (base.active !== next.active) changes++
@@ -249,6 +253,7 @@ export function useUserForm(
 
   async function profileFailure(response: Response, fallback: string) {
     const body = await response.json().catch(() => ({}))
+    if (body.errorCode === 'USERNAME_TAKEN') return fail('usernameTaken', 'profile')
     if (body.errorCode === 'KINDLE_RECIPIENT_CONFLICT') return fail('kindleConflict', 'profile')
     if (Array.isArray(body.message) && body.message.includes('INVALID_KINDLE_EMAIL')) return fail('invalidKindleEmail', 'profile')
     return fail(fallback, 'profile', typeof body.message === 'string' ? body.message : undefined)
@@ -256,7 +261,12 @@ export function useUserForm(
 
   function validate(): UserFormSaveResult | null {
     if (!name.value.trim()) return fail('nameRequired', 'profile')
-    if (!isEdit.value && !username.value.trim()) return fail('usernameRequired', 'profile')
+    const nextUsername = username.value.trim()
+    if (!nextUsername) return fail('usernameRequired', 'profile')
+    if (isEdit.value && nextUsername !== snapshot.value?.username) {
+      if (nextUsername.length < 3 || nextUsername.length > 100) return fail('usernameLength', 'profile')
+      if (checkIdentityText(nextUsername)) return fail('usernameUnsafe', 'profile')
+    }
     if (!isEdit.value && !isSharedAccount.value && !email.value.trim()) return fail('emailRequired', 'profile')
     return null
   }
@@ -267,6 +277,7 @@ export function useUserForm(
     const next = currentSnapshot()
     const profile = {
       name: next.name !== base.name ? next.name : undefined,
+      username: next.username !== base.username ? next.username : undefined,
       email: next.email !== base.email ? next.email || undefined : undefined,
       active: next.active !== base.active ? next.active : undefined,
       kindleEmail: next.kindleEmail !== base.kindleEmail ? next.kindleEmail || undefined : undefined,
@@ -278,7 +289,7 @@ export function useUserForm(
         body: JSON.stringify(profile),
       })
       if (!userRes.ok) return profileFailure(userRes, 'updateUser')
-      Object.assign(base, { name: next.name, email: next.email, active: next.active, kindleEmail: next.kindleEmail })
+      Object.assign(base, { name: next.name, username: next.username, email: next.email, active: next.active, kindleEmail: next.kindleEmail })
     }
     if (base.permissions !== next.permissions) {
       const permissionsRes = await api(`/api/v1/users/${userId}/permissions`, {

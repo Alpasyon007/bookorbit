@@ -69,7 +69,8 @@ describe('AuditLogQueryDto', () => {
   });
 
   it('defaults sign-in grouping to UTC and rejects unknown time zones', async () => {
-    const defaults = plainToInstance(AuditSignInQueryDto, {});
+    const defaults = plainToInstance(AuditSignInQueryDto, { userId: '2' });
+    expect(defaults.userId).toBe(2);
     expect(await validate(defaults)).toHaveLength(0);
     expect(defaults.tz).toBe('UTC');
     expect(await validate(plainToInstance(AuditSignInQueryDto, { tz: 'America/Denver' }))).toHaveLength(0);

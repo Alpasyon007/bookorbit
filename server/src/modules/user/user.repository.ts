@@ -20,6 +20,7 @@ import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { AuthenticationPolicyService } from '../../common/services/authentication-policy.service';
+import { UsernameTakenException } from './username-taken.exception';
 
 type Db = NodePgDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -72,6 +73,12 @@ export interface UserListQuery {
   provisioningMethod?: string;
   sortBy: UserListSortField;
   sortDir: UserListSortDirection;
+}
+
+function rethrowAccountConflict(error: unknown): never {
+  if (isUniqueViolation(error, ['users_username_unique', 'users_username_lower_uidx'])) throw new UsernameTakenException();
+  if (isUniqueViolation(error, ['users_email_unique', 'users_email_lower_uidx'])) throw new ConflictException('Email already in use');
+  throw error;
 }
 
 @Injectable()
@@ -412,15 +419,7 @@ export class UserRepository {
         .insert(schema.users)
         .values(data)
         .returning({ id: schema.users.id, username: schema.users.username, name: schema.users.name })
-        .catch((error: unknown) => {
-          if (isUniqueViolation(error, ['users_username_unique', 'users_username_lower_uidx'])) {
-            throw new ConflictException('Username already taken');
-          }
-          if (isUniqueViolation(error, ['users_email_unique', 'users_email_lower_uidx'])) {
-            throw new ConflictException('Email already in use');
-          }
-          throw error;
-        });
+        .catch(rethrowAccountConflict);
       await this.insertPermissions(tx, user.id, permissionNames);
       await this.assignViewerLibraries(user.id, libraryIds, tx);
       if (kindleEmail) await this.addKindleRecipient(tx, user.id, kindleEmail);
@@ -486,7 +485,7 @@ export class UserRepository {
   async updateManagedUser(
     requestingUserId: number,
     targetUserId: number,
-    data: Partial<Pick<typeof schema.users.$inferInsert, 'name' | 'email' | 'active'>> & { kindleEmail?: string },
+    data: Partial<Pick<typeof schema.users.$inferInsert, 'username' | 'name' | 'email' | 'active'>> & { kindleEmail?: string },
   ): Promise<{ status: ManagedUserMutationStatus; user?: Awaited<ReturnType<UserRepository['update']>> }> {
     return this.db.transaction(async (tx) => {
       await this.authenticationPolicy.lockAdministratorAvailability(tx);
@@ -513,7 +512,8 @@ export class UserRepository {
           settings: schema.users.settings,
           createdAt: schema.users.createdAt,
           updatedAt: schema.users.updatedAt,
-        });
+        })
+        .catch(rethrowAccountConflict);
       await this.authenticationPolicy.assertUsableOidcSuperuser(tx);
       return user ? { status: 'updated', user } : { status: 'target_not_found' };
     });

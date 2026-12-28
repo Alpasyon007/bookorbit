@@ -43,6 +43,7 @@ export interface AuditLogQuery extends AuditLogFilters {
 }
 
 export interface AuditSignInQuery {
+  userId?: number;
   search?: string;
   actorUsername?: string;
   ip?: string;
@@ -230,6 +231,7 @@ export class AuditRepository {
     const pattern = normalized ? `%${escapeLike(normalized)}%` : undefined;
     const where = and(
       inArray(log.action, SIGN_IN_ACTIONS),
+      query.userId !== undefined ? eq(log.userId, query.userId) : undefined,
       query.actorUsername?.trim() ? eq(log.actorUsername, query.actorUsername.trim()) : undefined,
       query.ip?.trim() ? eq(log.ip, query.ip.trim()) : undefined,
       query.dateFrom ? gte(log.createdAt, query.dateFrom) : undefined,
@@ -347,17 +349,17 @@ export class AuditRepository {
       .limit(batchSize);
   }
 
+  /** One option per account under its current username, however many it has had. */
   async findActors(query: string | undefined, limit: number) {
     const normalizedQuery = query?.trim();
-    const where = normalizedQuery ? ilike(log.actorUsername, `%${escapeLike(normalizedQuery)}%`) : undefined;
+    const pattern = normalizedQuery ? `%${escapeLike(normalizedQuery)}%` : undefined;
+    const username = sql<string>`coalesce(${schema.users.username}, ${log.actorUsername})`;
     return this.db
-      .selectDistinct({
-        userId: log.userId,
-        username: log.actorUsername,
-      })
+      .selectDistinct({ userId: log.userId, username })
       .from(log)
-      .where(where)
-      .orderBy(asc(log.actorUsername))
+      .leftJoin(schema.users, eq(schema.users.id, log.userId))
+      .where(pattern ? or(ilike(log.actorUsername, pattern), ilike(schema.users.username, pattern)) : undefined)
+      .orderBy(asc(username))
       .limit(limit);
   }
 

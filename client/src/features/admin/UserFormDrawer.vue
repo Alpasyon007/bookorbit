@@ -431,11 +431,10 @@ async function handleSubmit() {
                   v-model="username"
                   type="text"
                   required
-                  :readonly="isEdit"
-                  class="h-9 w-full rounded-lg border border-input px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                  :class="isEdit ? 'bg-muted text-muted-foreground' : 'bg-background text-foreground'"
+                  autocomplete="off"
+                  class="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
-                <p v-if="isEdit" class="settings-hint">{{ t('adminFeature.userForm.usernameFixedHint') }}</p>
+                <p v-if="isEdit" class="settings-hint">{{ t('adminFeature.userForm.usernameChangeHint') }}</p>
               </div>
             </div>
 

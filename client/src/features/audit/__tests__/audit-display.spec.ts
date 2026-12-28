@@ -150,6 +150,14 @@ describe('audit display helpers', () => {
     expect(getAuditFacts(makeEntry())).toEqual([])
   })
 
+  it('names both usernames of a renamed account', () => {
+    const renamed = makeEntry({ action: AuditAction.UserUpdate, meta: { previousUsername: 'ada', newUsername: 'ada.l' } })
+    expect(getAuditFacts(renamed)).toEqual([
+      { key: 'previousUsername', value: 'ada' },
+      { key: 'newUsername', value: 'ada.l' },
+    ])
+  })
+
   it('names the API key an action was taken with', () => {
     const viaKey = makeEntry({ meta: { viaApiKey: 'Backup script' } })
     expect(getAuditFacts(viaKey)).toEqual([{ key: 'viaApiKey', value: 'Backup script' }])

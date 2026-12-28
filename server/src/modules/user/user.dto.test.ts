@@ -44,6 +44,14 @@ describe('User DTO validation', () => {
     expect(await hasErrors(good)).toBe(false);
   });
 
+  it('UpdateUserDto takes an optional username under the sign-up rules', async () => {
+    for (const username of ['ab', 'x'.repeat(101), ' alice', 'ali\u202Ece', '', null, 7]) {
+      expect(await hasErrors(plainToInstance(UpdateUserDto, { username }))).toBe(true);
+    }
+    expect(await hasErrors(plainToInstance(UpdateUserDto, { username: 'alice.b' }))).toBe(false);
+    expect(await hasErrors(plainToInstance(UpdateUserDto, { name: 'Alice' }))).toBe(false);
+  });
+
   it('SetPermissionsDto requires an array of permission enums', async () => {
     expect(await hasErrors(plainToInstance(SetPermissionsDto, { permissionNames: [1, 2] }))).toBe(true);
     expect(await hasErrors(plainToInstance(SetPermissionsDto, { permissionNames: [Permission.LibraryDownload] }))).toBe(false);

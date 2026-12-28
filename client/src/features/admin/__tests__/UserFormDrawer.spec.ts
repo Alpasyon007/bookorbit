@@ -83,6 +83,14 @@ async function openSection(wrapper: Drawer, label: string) {
   await flushPromises()
 }
 
+async function clickSave(wrapper: Drawer) {
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'Save')
+    ?.trigger('click')
+  await flushPromises()
+}
+
 function checkboxFor(wrapper: Drawer, label: string) {
   const field = wrapper.findAll('label').find((candidate) => candidate.text().includes(label))
   return field?.find<HTMLInputElement>('input[type="checkbox"]')
@@ -304,6 +312,47 @@ describe('UserFormDrawer saving', () => {
       ],
     ])
     expect(wrapper.emitted('saved')).toHaveLength(1)
+  })
+
+  it('renames an account without resending the rest of its profile', async () => {
+    const wrapper = await mountDrawer()
+    await wrapper.get('#user-form-username').setValue(' ada.l ')
+    await clickSave(wrapper)
+
+    const patch = apiMock.mock.calls.find(([path, init]) => path === '/api/v1/users/7' && init?.method === 'PATCH')
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ username: 'ada.l' })
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+  })
+
+  it.each([
+    ['  ', 'Username is required'],
+    ['ab', 'The username must be between 3 and 100 characters.'],
+    ['ada\u202Eevil', 'The username cannot contain hidden or text-direction characters.'],
+  ])('refuses the username %j before asking the server', async (username, message) => {
+    const wrapper = await mountDrawer()
+    await wrapper.get('#user-form-username').setValue(username)
+    await clickSave(wrapper)
+
+    expect(wrapper.find('[role="alert"]').text()).toBe(message)
+    expect(apiMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
+  })
+
+  it('leaves a short username that nobody edited alone', async () => {
+    const wrapper = await mountDrawer({ user: { ...USER, username: 'al' } })
+    await wrapper.get('#user-form-name').setValue('Al')
+    await clickSave(wrapper)
+
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+  })
+
+  it('says when the new username belongs to someone else', async () => {
+    const wrapper = await mountDrawer()
+    apiMock.mockResolvedValue({ ok: false, status: 409, json: async () => ({ message: 'Username already taken', errorCode: 'USERNAME_TAKEN' }) })
+    await wrapper.get('#user-form-username').setValue('grace')
+    await clickSave(wrapper)
+
+    expect(wrapper.find('[role="alert"]').text()).toBe('That username is already in use.')
+    expect(wrapper.emitted('saved')).toBeUndefined()
   })
 
   it('surfaces a failed step and moves to the section that owns it', async () => {

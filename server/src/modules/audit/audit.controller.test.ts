@@ -96,9 +96,17 @@ describe('AuditController', () => {
     const auditService = { getSignIns: vi.fn().mockResolvedValue({ data: [], total: 0 }) };
     const controller = new AuditController(auditService as never);
 
-    await controller.getSignIns({ tz: 'America/Denver', actorUsername: 'test1', dateTo: '2026-10-16T09:12:00.000Z', page: 2, pageSize: 25 });
+    await controller.getSignIns({
+      tz: 'America/Denver',
+      userId: 2,
+      actorUsername: 'test1',
+      dateTo: '2026-10-16T09:12:00.000Z',
+      page: 2,
+      pageSize: 25,
+    });
 
     expect(auditService.getSignIns).toHaveBeenCalledWith({
+      userId: 2,
       search: undefined,
       actorUsername: 'test1',
       ip: undefined,

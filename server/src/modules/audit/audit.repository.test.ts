@@ -28,7 +28,7 @@ function makeRepository(options?: { data?: unknown[]; total?: number }) {
   const actorOrderBy = { limit: actorLimit };
   const actorWhere = { orderBy: vi.fn().mockReturnValue(actorOrderBy) };
   const actorFrom = { where: vi.fn().mockReturnValue(actorWhere) };
-  const actorSelect = vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue(actorFrom) });
+  const actorSelect = vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ leftJoin: vi.fn().mockReturnValue(actorFrom) }) });
 
   const db = {
     select: vi.fn((selection?: unknown) => (selection ? countSelect : dataSelect)),

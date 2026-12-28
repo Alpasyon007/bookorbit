@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { flushPromises, mount, shallowMount } from '@vue/test-utils'
+import UserFormDrawer from '../UserFormDrawer.vue'
 import UsersPage from '../UsersPage.vue'
 import UserRosterTable from '../components/UserRosterTable.vue'
 
 const { apiMock, authState, permState, policyState } = vi.hoisted(() => ({
   apiMock: vi.fn<(input: string, init?: RequestInit) => Promise<unknown>>(),
-  authState: { userId: 1 },
+  authState: { userId: 1, refresh: vi.fn<() => Promise<void>>() },
   permState: { isSuperuser: true, denied: [] as string[] },
   policyState: { passwordLoginEnabled: true },
 }))
@@ -31,6 +32,7 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
 vi.mock('@/features/auth/composables/useAuth', () => ({
   useAuth: () => ({
     user: computed(() => ({ id: authState.userId })),
+    me: authState.refresh,
   }),
 }))
 
@@ -142,6 +144,7 @@ beforeEach(() => {
   permState.isSuperuser = true
   permState.denied = []
   authState.userId = 1
+  authState.refresh.mockReset().mockResolvedValue()
   policyState.passwordLoginEnabled = true
   stubApi()
 })
@@ -554,6 +557,21 @@ describe('UsersPage superuser access', () => {
     await openUserAccess(wrapper)
 
     expect(wrapper.find('section[aria-labelledby="superuser-access-heading"]').exists()).toBe(false)
+  })
+
+  it('reloads the signed-in account only after its own edit', async () => {
+    for (const [userId, refreshes] of [
+      [1, 0],
+      [USER.id, 1],
+    ] as const) {
+      authState.userId = userId
+      const wrapper = mount(UsersPage)
+      await flushPromises()
+      await openUserAccess(wrapper)
+      wrapper.findComponent(UserFormDrawer).vm.$emit('saved')
+      await flushPromises()
+      expect(authState.refresh).toHaveBeenCalledTimes(refreshes)
+    }
   })
 
   it('explains why self and shared targets cannot be promoted', async () => {

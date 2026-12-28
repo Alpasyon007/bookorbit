@@ -16,6 +16,7 @@ export type AuditView = 'changes' | 'signins' | 'security' | 'all'
 export type AuditRangePreset = 'today' | '7d' | '30d' | 'all' | 'custom'
 
 export interface AuditPersonFilter {
+  userId: number | null
   username: string
   name: string
 }
@@ -28,6 +29,11 @@ export interface AuditTargetFilter {
 
 export const AUDIT_PAGE_SIZE = 50
 const SEARCH_DEBOUNCE_MS = 300
+
+/** By account where there is one: a renamed account's earlier events carry its old username. */
+function personParams(person: { userId: number | null; username: string }): Record<string, string> {
+  return person.userId === null ? { actorUsername: person.username } : { userId: String(person.userId) }
+}
 
 function startOfLocalDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
@@ -85,9 +91,8 @@ export function useAuditLog() {
 
   /** The filters every endpoint shares. The view and category are added per request; sign-ins have no target. */
   function baseParams(options: { target?: boolean } = {}): URLSearchParams {
-    const params = new URLSearchParams()
+    const params = new URLSearchParams(person.value ? personParams(person.value) : {})
     if (appliedSearch.value) params.set('search', appliedSearch.value)
-    if (person.value) params.set('actorUsername', person.value.username)
     if (target.value && options.target !== false) {
       params.set('resource', target.value.resource)
       params.set('resourceId', String(target.value.resourceId))
@@ -230,7 +235,7 @@ export function useAuditLog() {
   async function fetchAround(entry: AuditLogEntry): Promise<AuditLogEntry[]> {
     const at = Date.parse(entry.createdAt)
     const params = new URLSearchParams({
-      actorUsername: entry.actorUsername,
+      ...personParams({ userId: entry.userId, username: entry.actorUsername }),
       kind: 'changes',
       dateFrom: new Date(at - 40 * 60_000).toISOString(),
       dateTo: new Date(at + 40 * 60_000).toISOString(),

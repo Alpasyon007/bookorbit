@@ -27,7 +27,7 @@ const HEADER_ACTIONS_TARGET = '#settings-header-actions'
 
 const { t } = useI18n()
 const { isSuperuser, hasPermission } = usePermissions()
-const { user: currentUser } = useAuth()
+const { user: currentUser, me: refreshCurrentUser } = useAuth()
 const { loginOptions, fetchLoginOptions } = useLoginOptions()
 const passwordLoginEnabled = computed(() => loginOptions.value?.passwordLoginEnabled === true)
 
@@ -329,6 +329,7 @@ async function confirmDeleteUser() {
 async function onSaved(newResetLink?: PasswordResetLink) {
   drawerOpen.value = false
   if (newResetLink) resetLink.value = newResetLink
+  if (editingUser.value && editingUser.value.id === currentUser.value?.id) void refreshCurrentUser().catch(() => undefined)
   await reload()
 }
 

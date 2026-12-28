@@ -47,8 +47,12 @@ function toggleCategory(category: AuditCategory) {
   emit('update:category', props.category === category ? null : category)
 }
 
+function isSelected(actor: AuditActorOption): boolean {
+  return props.person?.userId === actor.userId && (actor.userId !== null || props.person?.username === actor.username)
+}
+
 function togglePerson(actor: AuditActorOption, name: string) {
-  emit('update:person', props.person?.username === actor.username ? null : { username: actor.username, name })
+  emit('update:person', isSelected(actor) ? null : { userId: actor.userId, username: actor.username, name })
 }
 
 function clearAll() {
@@ -114,19 +118,19 @@ function close() {
         />
       </label>
       <ul class="mt-1.5 max-h-56 overflow-y-auto">
-        <li v-for="{ actor, person: option } in people" :key="actor.username">
+        <li v-for="{ actor, person: option } in people" :key="`${actor.userId}-${actor.username}`">
           <button
             type="button"
             class="flex h-[34px] w-full min-w-0 items-center gap-2 rounded-sm px-2 text-start text-[13px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-            :class="person?.username === actor.username ? 'bg-primary/10 hover:bg-primary/10' : ''"
-            :aria-pressed="person?.username === actor.username"
+            :class="isSelected(actor) ? 'bg-primary/10 hover:bg-primary/10' : ''"
+            :aria-pressed="isSelected(actor)"
             @click="togglePerson(actor, option.name)"
           >
             <AuditPersonLabel :person="option" class="min-w-0" />
             <span v-if="option.kind === 'user' && option.name !== actor.username" class="truncate font-mono text-xs text-muted-foreground"
               >@{{ actor.username }}</span
             >
-            <Check v-if="person?.username === actor.username" :size="15" class="ms-auto shrink-0 text-primary" aria-hidden="true" />
+            <Check v-if="isSelected(actor)" :size="15" class="ms-auto shrink-0 text-primary" aria-hidden="true" />
           </button>
         </li>
         <li v-if="people.length === 0" class="px-2 py-3 text-center text-xs text-muted-foreground">{{ t('audit.filterMenu.noPeople') }}</li>

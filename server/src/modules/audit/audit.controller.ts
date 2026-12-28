@@ -45,6 +45,7 @@ export class AuditController {
   @RequirePermission(Permission.ViewAuditLog)
   getSignIns(@Query() query: AuditSignInQueryDto) {
     return this.auditService.getSignIns({
+      userId: query.userId,
       search: query.search,
       actorUsername: query.actorUsername,
       ip: query.ip,

@@ -271,6 +271,38 @@ describe('UserService', () => {
     await expect(service.updateUser(2, { email: 'dup@example.com' }, reqUser({ isSuperuser: true }))).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('updateUser rejects a username another account holds, whatever its case', async () => {
+    userRepo.findByIdWithPermissions.mockResolvedValue({ id: 2, username: 'alice', isSuperuser: false });
+    userRepo.findByUsernameIgnoreCase.mockResolvedValue({ id: 9 });
+
+    await expect(service.updateUser(2, { username: 'Bob' }, reqUser({ isSuperuser: true }))).rejects.toMatchObject({
+      status: 409,
+      response: { message: 'Username already taken', errorCode: 'USERNAME_TAKEN' },
+    });
+    expect(userRepo.updateManagedUser).not.toHaveBeenCalled();
+  });
+
+  it('updateUser reports the previous username only when it changed', async () => {
+    userRepo.findByIdWithPermissions.mockResolvedValue({ id: 2, username: 'alice', isSuperuser: false });
+    userRepo.findByUsernameIgnoreCase.mockResolvedValue({ id: 2 });
+    userRepo.updateManagedUser.mockResolvedValue({ status: 'updated', user: { id: 2, username: 'Alice' } });
+
+    await expect(service.updateUser(2, { username: 'Alice' }, reqUser({ isSuperuser: true }))).resolves.toEqual({
+      id: 2,
+      username: 'Alice',
+      previousUsername: 'alice',
+    });
+    await expect(service.updateUser(2, { username: 'alice' }, reqUser({ isSuperuser: true }))).resolves.not.toHaveProperty('previousUsername');
+    await expect(service.updateUser(2, { name: 'x' }, reqUser({ isSuperuser: true }))).resolves.not.toHaveProperty('previousUsername');
+  });
+
+  it('updateUser blocks a non-superuser from renaming a superuser account', async () => {
+    userRepo.findByIdWithPermissions.mockResolvedValue({ id: 2, username: 'root', isSuperuser: true });
+
+    await expect(service.updateUser(2, { username: 'other' }, reqUser())).rejects.toBeInstanceOf(ForbiddenException);
+    expect(userRepo.updateManagedUser).not.toHaveBeenCalled();
+  });
+
   it('updateUser throws if repository update returns null after checks', async () => {
     userRepo.findByIdWithPermissions.mockResolvedValue({ id: 2, isSuperuser: false });
     userRepo.updateManagedUser.mockResolvedValue({ status: 'updated' });

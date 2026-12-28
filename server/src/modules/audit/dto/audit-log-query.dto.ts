@@ -104,6 +104,12 @@ export class AuditSignInQueryDto {
   actorUsername?: string;
 
   @IsOptional()
+  @Transform(toInt)
+  @IsInt()
+  @IsPositive()
+  userId?: number;
+
+  @IsOptional()
   @IsString()
   @MaxLength(45)
   ip?: string;

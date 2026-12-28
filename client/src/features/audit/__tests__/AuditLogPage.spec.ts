@@ -166,7 +166,7 @@ describe('AuditLogPage', () => {
 
     expect(wrapper.findComponent(AuditEventSheet).props('set')).toBeNull()
     expect(wrapper.find('[aria-label="Remove filter: Neon"]').exists()).toBe(true)
-    expect(requested('/api/v1/audit-log?').at(-1)).toContain('actorUsername=neon')
+    expect(requested('/api/v1/audit-log?').at(-1)).toContain('userId=1')
   })
 
   it('narrows to one target, and Clear all removes every filter', async () => {

@@ -121,7 +121,19 @@ export function getAuditTargetView(
 }
 
 export type AuditFactKey =
-  'format' | 'size' | 'download' | 'dockFile' | 'rejected' | 'failed' | 'cleaned' | 'skipped' | 'remaining' | 'sharingLevel' | 'viaApiKey'
+  | 'previousUsername'
+  | 'newUsername'
+  | 'format'
+  | 'size'
+  | 'download'
+  | 'dockFile'
+  | 'rejected'
+  | 'failed'
+  | 'cleaned'
+  | 'skipped'
+  | 'remaining'
+  | 'sharingLevel'
+  | 'viaApiKey'
 
 /** The facts an event's meta carries, as plain values the drawer labels. */
 export function getAuditFacts(entry: AuditLogEntry): Array<{ key: AuditFactKey; value: string | number }> {
@@ -139,6 +151,10 @@ export function getAuditFacts(entry: AuditLogEntry): Array<{ key: AuditFactKey; 
   if (entry.action === AuditAction.BookRequestReject) {
     add('rejected', meta.rejected)
     add('failed', meta.failed)
+  }
+  if (entry.action === AuditAction.UserUpdate) {
+    add('previousUsername', meta.previousUsername)
+    add('newUsername', meta.newUsername)
   }
   if (entry.action.startsWith('maintenance.')) {
     add('cleaned', meta.cleaned)

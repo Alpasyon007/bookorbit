@@ -459,6 +459,55 @@ describe('Users admin lifecycle (e2e)', { timeout: 180_000 }, () => {
       expectError(response, 409, 'Username already taken');
     });
 
+    it('renames an account, keeps its session, and finds its whole history under the new username', async () => {
+      const target = await createUserAndLogin(ctx, { username: `rename-${randomUUID().slice(0, 8)}` });
+      const next = `renamed-${randomUUID().slice(0, 8)}`;
+      const headers = authHeader(ctx.adminToken);
+      const patch = (payload: Record<string, unknown>) =>
+        ctx.app.inject({ method: 'PATCH', url: `/api/v1/users/${target.userId}`, headers: authHeader(manageUsersAdmin.accessToken), payload });
+
+      expectError(await patch({ username: regularA.username.toUpperCase() }), 409, 'Username already taken');
+      expect((await patch({ username: ' padded' })).statusCode).toBe(400);
+      const selfRename = await ctx.app.inject({
+        method: 'PATCH',
+        url: '/api/v1/users/me',
+        headers: authHeader(target.accessToken),
+        payload: { username: next },
+      });
+      expectError(selfRename, 400, 'should not exist');
+
+      expect((await patch({ username: next })).json()).toMatchObject({ username: next, previousUsername: target.username });
+      const me = await ctx.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: authHeader(target.accessToken) });
+      expect(me.json()).toMatchObject({ id: target.userId, username: next });
+      await waitForAuditAction(ctx, target.userId, AuditAction.UserUpdate);
+      const renameEvent = await ctx.db.query.auditLog.findFirst({
+        where: and(eq(schema.auditLog.resourceId, target.userId), eq(schema.auditLog.action, AuditAction.UserUpdate)),
+      });
+      expect(renameEvent).toMatchObject({
+        description: `Renamed user #${target.userId} from '${target.username}' to '${next}'`,
+        meta: { previousUsername: target.username, newUsername: next },
+      });
+
+      const login = (username: string) =>
+        ctx.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { username, password: target.password } });
+      expect((await login(target.username)).statusCode).toBe(401);
+      expect((await login(next)).statusCode).toBe(200);
+
+      await vi.waitFor(async () => {
+        const events = await ctx.app.inject({ method: 'GET', url: `/api/v1/audit-log?kind=signins&userId=${target.userId}`, headers });
+        const names = (events.json().data as Array<{ actorUsername: string }>).map((event) => event.actorUsername);
+        expect(names).toEqual(expect.arrayContaining([target.username, next]));
+      });
+      const groups = await ctx.app.inject({ method: 'GET', url: `/api/v1/audit-log/sign-ins?userId=${target.userId}`, headers });
+      expect((groups.json().data as Array<{ actorUsername: string }>).map((group) => group.actorUsername).toSorted()).toEqual(
+        [target.username, next].toSorted(),
+      );
+      for (const q of [target.username, next]) {
+        const actors = await ctx.app.inject({ method: 'GET', url: `/api/v1/audit-log/actors?q=${q}`, headers });
+        expect(actors.json()).toEqual([expect.objectContaining({ userId: target.userId, username: next })]);
+      }
+    });
+
     it('creates one account when concurrent admin requests use case variants of the same username', async () => {
       const username = `User-${randomUUID()}`;
       const create = (candidate: string) =>

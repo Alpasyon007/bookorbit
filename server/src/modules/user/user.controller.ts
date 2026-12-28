@@ -46,6 +46,11 @@ import { MAX_USER_AVATAR_BYTES } from './user-avatar.service';
 import { UserAvatarService } from './user-avatar.service';
 import { UserService } from './user.service';
 
+function usernameChange(res: unknown): { previousUsername: string; newUsername: string } | undefined {
+  const user = res as { username: string; previousUsername?: string } | undefined;
+  return user?.previousUsername ? { previousUsername: user.previousUsername, newUsername: user.username } : undefined;
+}
+
 @Controller('users')
 export class UserController {
   constructor(
@@ -231,7 +236,13 @@ export class UserController {
     action: AuditAction.UserUpdate,
     resource: AuditResource.User,
     getResourceId: (req) => parseInt(req.params['id'] as string, 10),
-    description: (req) => `Updated user #${req.params['id']}`,
+    getMeta: (_, res) => usernameChange(res),
+    description: (req, res) => {
+      const change = usernameChange(res);
+      return change
+        ? `Renamed user #${req.params['id']} from '${change.previousUsername}' to '${change.newUsername}'`
+        : `Updated user #${req.params['id']}`;
+    },
   })
   updateUser(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto, @CurrentUser() requestingUser: RequestUser) {
     return this.userService.updateUser(id, dto, requestingUser);

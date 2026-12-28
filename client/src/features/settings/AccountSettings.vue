@@ -447,7 +447,7 @@ function closeUnlinkDialog() {
                 readonly
                 class="input-field w-full truncate bg-muted/50 text-muted-foreground"
               />
-              <p class="settings-hint">{{ t('settings.account.profile.usernameHint') }}</p>
+              <p class="settings-hint">{{ t('settings.account.profile.usernameAdminHint') }}</p>
             </div>
             <div class="space-y-1.5">
               <label for="account-email" class="settings-label">{{ t('settings.account.profile.email') }}</label>

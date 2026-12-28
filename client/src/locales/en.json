@@ -912,6 +912,7 @@
         "updateFailed": "Failed to update profile",
         "updated": "Profile updated",
         "usernameHint": "Your username cannot be changed.",
+        "usernameAdminHint": "Only an administrator can change your username.",
         "passwordHint": "Change the password you use to sign in.",
         "passwordHintOidc": "Your password is managed by your identity provider.",
         "passwordHintShared": "Shared accounts sign in through a magic link and have no password."
@@ -6121,7 +6122,10 @@
         "createSharedAccount": "Failed to create shared account",
         "createUser": "Failed to create user",
         "nameRequired": "Full name is required",
-        "usernameRequired": "Username is required"
+        "usernameRequired": "Username is required",
+        "usernameTaken": "That username is already in use.",
+        "usernameLength": "The username must be between 3 and 100 characters.",
+        "usernameUnsafe": "The username cannot contain hidden or text-direction characters."
       },
       "drawerDescription": "Edit this account's profile, library access, permissions and restrictions.",
       "startingPermissionsHint": "Starting permissions are preselected. Adjust them in Permissions before saving.",
@@ -6155,6 +6159,7 @@
       "lockedUntil": "Locked until {time}",
       "lockedHint": "Too many failed sign-in attempts. Unlock from the users list.",
       "usernameFixedHint": "Usernames cannot be changed.",
+      "usernameChangeHint": "Used to sign in to BookOrbit. KOReader and OPDS usernames are separate.",
       "emailHint": "Used for password resets and notifications.",
       "libraryAccessHint": "Books outside these libraries are invisible to this user.",
       "selectAll": "Select all",
@@ -7223,6 +7228,8 @@
       "only": "Only {name}"
     },
     "facts": {
+      "previousUsername": "Previous username",
+      "newUsername": "New username",
       "format": "Format",
       "size": "Size",
       "download": "Download",

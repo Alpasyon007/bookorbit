@@ -109,7 +109,7 @@ describe('useAuditLog', () => {
     const { auditLog } = mountComposable()
     auditLog.view.value = 'security'
     auditLog.securityGroup.value = 'failed'
-    auditLog.person.value = { username: 'test1', name: 'Test One' }
+    auditLog.person.value = { userId: 2, username: 'test1', name: 'Test One' }
     auditLog.category.value = 'access'
     auditLog.target.value = { resource: 'library', resourceId: 88, label: 'Novels' }
     auditLog.ip.value = '192.168.8.230'
@@ -119,7 +119,7 @@ describe('useAuditLog', () => {
     expect(params(urls('/api/v1/audit-log').at(-1)!)).toEqual({
       kind: 'security',
       securityGroup: 'failed',
-      actorUsername: 'test1',
+      userId: '2',
       category: 'access',
       resource: 'library',
       resourceId: '88',
@@ -228,6 +228,7 @@ describe('useAuditLog', () => {
   it('looks 40 minutes either side of an event for the same person, and returns a target’s history oldest first', async () => {
     const event = {
       id: 9,
+      userId: 1,
       actorUsername: 'neon',
       createdAt: '2026-10-16T06:15:23.000Z',
       resource: 'library',
@@ -242,7 +243,7 @@ describe('useAuditLog', () => {
 
     const [aroundUrl, historyUrl] = apiMock.mock.calls.map(([input]) => String(input)).slice(-2)
     expect(params(aroundUrl!)).toEqual({
-      actorUsername: 'neon',
+      userId: '1',
       kind: 'changes',
       dateFrom: '2026-10-16T05:35:23.000Z',
       dateTo: '2026-10-16T06:55:23.000Z',
@@ -263,7 +264,7 @@ describe('useAuditLog', () => {
         : response({ data: [], total: 0 }),
     )
     const { auditLog } = mountComposable()
-    auditLog.person.value = { username: 'neon', name: 'Neon' }
+    auditLog.person.value = { userId: null, username: 'neon', name: 'Neon' }
 
     await auditLog.exportLog('csv')
 

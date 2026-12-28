@@ -17,6 +17,7 @@ import { UpdateMeDto } from './dto/update-me.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateMeSettingsDto } from './dto/update-me-settings.dto';
 import { UpdateSeriesCollapsePreferencesDto } from './dto/update-series-collapse-preferences.dto';
+import { UsernameTakenException } from './username-taken.exception';
 import { USER_DELETING, UserEventsService, type UserDeletingEvent } from './user-events.service';
 import { PASSWORD_RESET_LIFETIME_MINUTES, UserRepository, type IssuedResetToken, type UserListQuery } from './user.repository';
 import { AppSettingsService } from '../app-settings/app-settings.service';
@@ -149,7 +150,7 @@ export class UserService {
   }
 
   private async createManagedAccount(dto: CreateUserDto | CreateSharedUserDto, shared: boolean) {
-    if (await this.userRepo.findByUsernameIgnoreCase(dto.username)) throw new ConflictException('Username already taken');
+    if (await this.userRepo.findByUsernameIgnoreCase(dto.username)) throw new UsernameTakenException();
     if (dto.email && (await this.userRepo.findByEmail(dto.email))) throw new ConflictException('Email already in use');
     const libraryIds = await this.resolveNewUserLibraryIds(dto.libraryIds);
     await this.assertKnownLibraryIds(libraryIds);
@@ -189,6 +190,8 @@ export class UserService {
       throw new ForbiddenException('Only administrators can edit administrator accounts');
     }
 
+    const renamed = dto.username !== undefined && dto.username !== target.username;
+    if (renamed) await this.assertUsernameAvailable(dto.username!, id);
     if (dto.email !== undefined && dto.email !== null) {
       await this.assertEmailAvailable(dto.email, id);
     }
@@ -198,7 +201,7 @@ export class UserService {
     if (result.status === 'requester_not_superuser') throw new ForbiddenException('Only administrators can edit administrator accounts');
     if (result.status === 'last_superuser') throw new ConflictException('Cannot deactivate the last administrator');
     if (!result.user) throw new NotFoundException('User not found');
-    return result.user;
+    return renamed ? { ...result.user, previousUsername: target.username } : result.user;
   }
 
   async updateMe(userId: number, dto: UpdateMeDto) {
@@ -464,6 +467,11 @@ export class UserService {
     const libraryIds = await this.appSettingsService.getDefaultLibraryAccessLibraryIds();
     if (libraryIds.length === 0) return;
     await this.userRepo.assignViewerLibraries(userId, libraryIds);
+  }
+
+  private async assertUsernameAvailable(username: string, targetUserId: number): Promise<void> {
+    const existing = await this.userRepo.findByUsernameIgnoreCase(username);
+    if (existing && existing.id !== targetUserId) throw new UsernameTakenException();
   }
 
   private async assertEmailAvailable(email: string, targetUserId: number): Promise<void> {

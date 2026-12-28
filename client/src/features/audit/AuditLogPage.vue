@@ -122,7 +122,7 @@ function selectEntry(entry: AuditLogEntry) {
 
 function onlyPerson(entry: AuditLogEntry) {
   const who = getAuditPerson(entry)
-  person.value = { username: entry.actorUsername, name: who.kind === 'system' ? t('audit.person.system') : who.name }
+  person.value = { userId: entry.userId, username: entry.actorUsername, name: who.kind === 'system' ? t('audit.person.system') : who.name }
   openSet.value = null
 }
 
