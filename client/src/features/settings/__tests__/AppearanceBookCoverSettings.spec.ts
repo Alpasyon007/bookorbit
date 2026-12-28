@@ -1,10 +1,12 @@
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BUILT_IN_COVER_SEARCH_SOURCES, GOOGLE_BOOKS_COVER_SEARCH_SOURCE } from '@bookorbit/types'
 
 const coverSearchPreferenceMock = await vi.hoisted(async () => {
   const { ref } = await import('vue')
   return {
-    defaultProvider: ref<'duckduckgo' | 'itunes' | 'all'>('duckduckgo'),
+    defaultProvider: ref('duckduckgo'),
     isLoading: ref(false),
     isSaving: ref(false),
     load: vi.fn<() => Promise<boolean>>(),
@@ -15,6 +17,20 @@ const coverSearchPreferenceMock = await vi.hoisted(async () => {
 vi.mock('@/features/book/composables/useCoverSearchPreferences', () => ({
   useCoverSearchPreferences: () => coverSearchPreferenceMock,
 }))
+
+const sourcesMock = await vi.hoisted(async () => {
+  const { shallowRef } = await import('vue')
+  const { BUILT_IN_COVER_SEARCH_SOURCES } = await import('@bookorbit/types')
+  return { sources: shallowRef(BUILT_IN_COVER_SEARCH_SOURCES), load: vi.fn<() => Promise<void>>() }
+})
+
+vi.mock('@/features/book/composables/useCoverSearchSources', () => ({ useCoverSearchSources: () => sourcesMock }))
+
+const demoState = vi.hoisted(() => ({ publicDemo: false }))
+vi.mock('@/composables/usePublicDemo', async () => {
+  const { computed } = await import('vue')
+  return { usePublicDemo: () => ({ publicDemo: computed(() => demoState.publicDemo) }) }
+})
 
 import AppearanceBookCoverSettings from '../AppearanceBookCoverSettings.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
@@ -43,9 +59,12 @@ beforeEach(() => {
   coverSearchPreferenceMock.isSaving.value = false
   coverSearchPreferenceMock.load.mockResolvedValue(true)
   coverSearchPreferenceMock.update.mockResolvedValue(true)
+  sourcesMock.sources.value = BUILT_IN_COVER_SEARCH_SOURCES
+  sourcesMock.load.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
+  demoState.publicDemo = false
   showSpineOnComics.value = false
   bookDetailCoverTint.value = 'off'
 })
@@ -59,6 +78,33 @@ describe('AppearanceBookCoverSettings', () => {
     await wrapper.find('#default-cover-search-provider').setValue('itunes')
 
     expect(coverSearchPreferenceMock.update).toHaveBeenCalledWith('itunes')
+  })
+
+  it('shows a saved Google Books key as the listed source and falls back when it is not offered', async () => {
+    coverSearchPreferenceMock.defaultProvider.value = 'metadata:google'
+    sourcesMock.sources.value = [...BUILT_IN_COVER_SEARCH_SOURCES, GOOGLE_BOOKS_COVER_SEARCH_SOURCE]
+    const wrapper = mountSettings()
+    const select = wrapper.get<HTMLSelectElement>('#default-cover-search-provider')
+
+    expect(sourcesMock.load).toHaveBeenCalledOnce()
+    expect(select.findAll('option').filter((option) => option.text() === 'Google Books')).toHaveLength(1)
+    expect(select.element.value).toBe('google')
+
+    await select.setValue('google')
+    expect(coverSearchPreferenceMock.update).toHaveBeenCalledWith('google')
+
+    sourcesMock.sources.value = BUILT_IN_COVER_SEARCH_SOURCES
+    await nextTick()
+    expect(select.element.value).toBe('duckduckgo')
+  })
+
+  it('neither shows nor loads the cover search provider for a public demo visitor', () => {
+    demoState.publicDemo = true
+    const wrapper = mountSettings()
+
+    expect(wrapper.find('#default-cover-search-provider').exists()).toBe(false)
+    expect(coverSearchPreferenceMock.load).not.toHaveBeenCalled()
+    expect(sourcesMock.load).not.toHaveBeenCalled()
   })
 
   it('reflects and toggles showSpineOnComics from the dedicated switch', async () => {

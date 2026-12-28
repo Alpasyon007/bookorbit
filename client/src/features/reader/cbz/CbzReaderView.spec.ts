@@ -9,6 +9,7 @@ import ComicNoteMarkers from './components/ComicNoteMarkers.vue'
 import ComicNotesPanel from './components/ComicNotesPanel.vue'
 import NextIssueCard from './components/NextIssueCard.vue'
 import ReaderBottomSheet from '../shared/components/ReaderBottomSheet.vue'
+import ReaderOverflowMenu from '../shared/components/ReaderOverflowMenu.vue'
 
 const NEXT_BOOK = { bookId: 91, fileId: 501, format: 'cbz', title: 'Issue 10', seriesIndex: '10' }
 
@@ -181,7 +182,9 @@ vi.mock('../shared/composables/useVisibility', () => ({
   useVisibility: () => ({
     headerVisible: ref(false),
     footerVisible: ref(false),
+    isPinned: ref(false),
     handleMiddleTap: vi.fn<() => void>(),
+    togglePinned: vi.fn<() => void>(),
     showHeader: vi.fn<() => void>(),
     showFooter: vi.fn<() => void>(),
     setVisibilityLock: vi.fn<(locked: boolean) => void>(),
@@ -726,6 +729,7 @@ describe('CbzReaderView', () => {
     })
 
     it('on a phone, opening a note turns to its page and puts the sheet away', async () => {
+      stubViewport(390)
       mocks.savedMode = 'paginated'
       mocks.pageCount = 10
       mocks.savedPageNumber = 1
@@ -735,7 +739,9 @@ describe('CbzReaderView', () => {
       const wrapper = mountWithControls()
       await flushPromises()
       expect(wrapper.find('[data-testid="comic-notes-aside"]').exists()).toBe(false)
-      await wrapper.get('[data-testid="comic-notes-toggle"]').trigger('click')
+      const actions = wrapper.findComponent(ReaderOverflowMenu).props('actions')
+      actions.find((action) => action.id === 'notes')!.run()
+      await nextTick()
       expect(wrapper.findComponent(ReaderBottomSheet).props('open')).toBe(true)
 
       wrapper.findComponent(ComicNotesPanel).vm.$emit('open', note)

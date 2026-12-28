@@ -66,6 +66,7 @@ import { formatBytes } from '@/lib/formatting'
 import { formatRelativeTimeFromNow } from '@/i18n/formatters'
 import { useViewDisplaySettings } from '@/composables/useViewDisplaySettings'
 import { useLibraries } from '@/features/library/composables/useLibraries'
+import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { useLibraryUploadEvents } from '@/features/library/composables/useLibraryUploadEvents'
 import { useScrollRestoreOnActivate } from '@/features/book/composables/useScrollRestoreOnActivate'
 import { useScanProgress } from '@/features/scanner/composables/useScanProgress'
@@ -108,6 +109,7 @@ function handleRetryPatchSettings() {
 }
 const { libraries, loaded: librariesLoaded } = useLibraries()
 const { hasPermission, isDemoRestrictedAccount } = usePermissions()
+const { hasLibraryPermission } = useLibraryPermissions()
 
 const libraryId = shallowRef<number | null>(route.params.id ? Number(route.params.id) : null)
 const currentLibrary = computed(() => libraries.value.find((l) => l.id === libraryId.value))
@@ -409,7 +411,9 @@ const selectedFormatsLabel = computed(() => (selectedFormats.value.length > 0 ? 
 const isNarrowed = computed(() => filterRuleCount.value > 0 || debouncedQuery.value.trim().length > 0)
 
 const canManageLibraries = computed(() => hasPermission('manage_libraries'))
-const canUpload = computed(() => hasPermission('library_upload'))
+const canUpload = computed(
+  () => !!currentLibrary.value && !currentLibrary.value.readOnly && hasLibraryPermission('library_upload', libraryId.value, 'editor'),
+)
 const canExport = computed(() => hasPermission('library_download') && !isDemoRestrictedAccount.value)
 const hasPageMenu = computed(() => canExport.value || ((canManageLibraries.value || canUpload.value) && currentLibrary.value !== undefined))
 
@@ -615,6 +619,7 @@ const {
   hideInFlight,
   handleBulkRefreshMetadata,
   handleBulkReExtractCover,
+  handleBulkResetSortTitles,
   handleBulkEmbedAudioCover,
   handleBulkBuildStoryGuides,
   handleDownloadFiles,
@@ -1185,6 +1190,7 @@ defineOptions({ name: 'HomeView' })
     </Transition>
 
     <SelectionActionBar
+      allow-sort-title-reset
       allow-generation
       @build-story-guides="handleBulkBuildStoryGuides"
       @open-generation="generation.open"
@@ -1195,6 +1201,7 @@ defineOptions({ name: 'HomeView' })
       :count="querySelection ? querySelection.total : selectedCount"
       :in-flight="inFlight"
       :query-scoped="querySelection !== null"
+      :sort-title-reset-count="querySelection?.editionTotal"
       @send="sendBookOpen = true"
       @download="handleDownloadFiles"
       @export-metadata="openMetadataExport(querySelection ? 'all-matching' : 'selected')"
@@ -1210,6 +1217,7 @@ defineOptions({ name: 'HomeView' })
       @edit-individually="handleEditIndividually"
       @refresh-metadata="handleBulkRefreshMetadata"
       @re-extract-cover="handleBulkReExtractCover"
+      @reset-sort-titles="handleBulkResetSortTitles"
       @embed-audio-cover="handleBulkEmbedAudioCover"
       @set-status="handleBulkSetStatus"
       @set-rating="handleBulkSetRating"

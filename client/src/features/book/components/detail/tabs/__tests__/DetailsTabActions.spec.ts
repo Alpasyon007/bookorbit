@@ -176,22 +176,14 @@ describe('offline and Up Next actions', () => {
     durationSeconds: 3600,
   } as BookDetail['files'][number]
 
-  it('offers Up Next only for a book with audio, and no downloads in a browser', async () => {
-    const AddToUpNextButton = (await import('@/features/reader/audiobook/AddToUpNextButton.vue')).default
+  it('offers no downloads in a browser', async () => {
     const OfflineDownloadButton = (await import('@/features/offline/components/OfflineDownloadButton.vue')).default
 
-    const ebookOnly = mountTab()
-    expect(ebookOnly.findComponent(OfflineDownloadButton).exists()).toBe(false)
-    expect(ebookOnly.findComponent(AddToUpNextButton).exists()).toBe(false)
-
-    const withAudio = mountTab({ files: [...makeBook().files, audioFile] })
-    expect(withAudio.findComponent(AddToUpNextButton).props('item')).toEqual({
-      bookId: 12,
-      fileId: 201,
-      title: 'Cover Behavior Test',
-      authors: ['Author One'],
-      coverVersion: 'legacy:2024-01-01T00:00:00.000Z',
-    })
+    expect(
+      mountTab({ files: [...makeBook().files, audioFile] })
+        .findComponent(OfflineDownloadButton)
+        .exists(),
+    ).toBe(false)
   })
 
   it('offers downloads for every book in the app', async () => {

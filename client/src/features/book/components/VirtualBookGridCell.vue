@@ -44,6 +44,7 @@ function handleUpdateBook(updated: BookCard) {
     :cover-aspect-ratio="coverAspectRatio"
     :show-label="showLabel"
     :selection-mode="selectionMode"
+    :media-kind="mediaKind"
   />
   <BookCoverCard
     v-else

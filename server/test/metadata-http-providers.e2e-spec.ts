@@ -1,9 +1,16 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import type { BookDetail, MetadataHttpProviderView, MetadataProviderDirectory, MetadataProviderInfo } from '@bookorbit/types';
+import type {
+  BookDetail,
+  MetadataHttpProviderView,
+  MetadataProviderDirectory,
+  MetadataProviderInfo,
+  MetadataSearchCandidateEvent,
+} from '@bookorbit/types';
 import { and, eq } from 'drizzle-orm';
 import sharp from 'sharp';
+import { fetch as undiciFetch } from 'undici';
 
 import * as schema from '../src/db/schema';
 import {
@@ -18,12 +25,25 @@ import {
 } from './e2e/authorization-matrix/authorization-matrix-harness';
 import { createEpubFixture } from './e2e/metadata-write/metadata-write-fixture-builder';
 
+// Covers are fetched through undici's own fetch, pinned to the address that was checked.
+vi.mock('undici', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('undici')>();
+  return { ...actual, fetch: vi.fn(actual.fetch) };
+});
+
 const SCENARIO_TIMEOUT_MS = 90_000;
 const KEY = 'fake-provider';
 const COLOR = '#336699';
 const ICON = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
 const TITLE = 'Zero Coupling Novel';
 const COVER_URL = 'https://93.184.216.34/fixture-cover.png';
+const AUDIOBOOK_TITLE = 'Zero Coupling Audiobook';
+const AUDIOBOOK_EDITIONS = [
+  { providerId: 'audio-abridged', abridged: true },
+  { providerId: 'audio-unabridged', abridged: false },
+  { providerId: 'audio-unspecified' },
+  { providerId: 'audio-invalid', abridged: 'false' },
+].map((edition) => ({ title: AUDIOBOOK_TITLE, mediaType: 'audiobook', ...edition }));
 
 /**
  * A provider BookOrbit has never heard of, served by the test itself. Nothing in BookOrbit names
@@ -65,15 +85,22 @@ class FakeProvider {
         color: COLOR,
         version: '1.0.0',
         lookup: true,
-        mediaTypes: ['book'],
+        mediaTypes: ['book', 'audiobook'],
         searchParams: ['isbn', 'limit'],
-        supportedFields: ['title', 'description', 'publisher', 'communityRating', 'cover'],
+        supportedFields: ['title', 'description', 'publisher', 'communityRating', 'cover', 'abridged'],
         bookUrlTemplate: 'https://fake.example/books/{id}',
       });
     }
-    if (path === '/search') return send(200, { matches: [this.record('fp-1')] });
+    if (path === '/search') {
+      const matches = url.searchParams.get('mediaType') === 'audiobook' ? AUDIOBOOK_EDITIONS : [this.record('fp-1')];
+      return send(200, { matches });
+    }
     const lookup = /^\/book\/(.+)$/.exec(path);
-    if (lookup) return lookup[1] === 'fp-1' ? send(200, this.record('fp-1')) : send(404, { error: 'Not found' });
+    if (lookup) {
+      const id = lookup[1];
+      const book = id === 'fp-1' ? this.record(id) : AUDIOBOOK_EDITIONS.find((edition) => edition.providerId === id);
+      if (book) return send(200, book);
+    }
     send(404, { error: 'Not found' });
   }
 
@@ -206,11 +233,12 @@ describe('External metadata providers (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, 
     const image = await sharp({ create: { width: 318, height: 500, channels: 3, background: '#336699' } })
       .png()
       .toBuffer();
-    const originalFetch = globalThis.fetch;
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (url === COVER_URL) return Promise.resolve(new Response(new Uint8Array(image), { headers: { 'content-type': 'image/png' } }));
-      return originalFetch(input, init);
+    const coverFetch = vi.mocked(undiciFetch);
+    const originalFetch = coverFetch.getMockImplementation()!;
+    coverFetch.mockImplementation((input, init) => {
+      if (input !== COVER_URL) return originalFetch(input, init);
+      const response = new Response(new Uint8Array(image), { headers: { 'content-type': 'image/png' } });
+      return Promise.resolve(response as unknown as Awaited<ReturnType<typeof undiciFetch>>);
     });
     try {
       expect((await call(admin, 'PUT', '/custom-patches/policy', { settings: { ...policy, extendedCoverSearchEnabled: false } })).statusCode).toBe(
@@ -232,7 +260,7 @@ describe('External metadata providers (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, 
       const applied = await call(admin, 'POST', `/books/${bookId}/cover/from-url`, { url: COVER_URL });
       expect(applied.statusCode, applied.body).toBe(204);
     } finally {
-      fetchSpy.mockRestore();
+      coverFetch.mockImplementation(originalFetch);
       await call(admin, 'PUT', '/custom-patches/policy', { settings: policy });
       await call(admin, 'PUT', '/custom-patches/preferences', { settings: preferences });
     }
@@ -262,6 +290,34 @@ describe('External metadata providers (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, 
 
     const lookup = await call(reader, 'GET', `/metadata-fetch/lookup?provider=${KEY}&id=fp-1`);
     expect(lookup.json()).toMatchObject({ provider: KEY, providerId: 'fp-1', title: TITLE, communityRating: 4.2 });
+  });
+
+  it('preserves boolean abridged values in audiobook search and lookup', async () => {
+    const params = new URLSearchParams({ title: AUDIOBOOK_TITLE, providers: KEY, mediaKind: 'audiobook', resultsPerProvider: '4' });
+    const headers = authHeader(reader.accessToken);
+    const stream = await fetch(`${apiBase}/api/v1/metadata-fetch/stream?${params}`, { headers });
+    expect(stream.status).toBe(200);
+    const candidates = (await stream.text())
+      .split('\n')
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => JSON.parse(line.slice('data:'.length)) as MetadataSearchCandidateEvent);
+
+    for (const [providerId, abridged] of [
+      ['audio-abridged', true],
+      ['audio-unabridged', false],
+      ['audio-unspecified', undefined],
+      ['audio-invalid', undefined],
+    ] as const) {
+      const result = candidates.find((candidate) => candidate.providerId === providerId);
+      expect(result).toMatchObject({ provider: KEY, providerId });
+      expect(result?.abridged).toBe(abridged);
+
+      const lookup = await fetch(`${apiBase}/api/v1/metadata-fetch/lookup?provider=${KEY}&id=${providerId}`, { headers });
+      expect(lookup.status).toBe(200);
+      const found = (await lookup.json()) as MetadataSearchCandidateEvent;
+      expect(found).toMatchObject({ provider: KEY, providerId });
+      expect(found.abridged).toBe(abridged);
+    }
   });
 
   it('accepts the provider in field rules, and a refresh then stores its id, rating and link', async () => {

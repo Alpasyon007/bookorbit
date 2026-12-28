@@ -4,6 +4,7 @@ import {
   BUILT_IN_COVER_SEARCH_SOURCES,
   DEFAULT_CUSTOM_PATCH_POLICY,
   DEFAULT_CUSTOM_PATCH_PREFERENCES,
+  GOOGLE_BOOKS_COVER_SEARCH_SOURCE,
   type CoverSearchSource,
 } from '@bookorbit/types'
 import { useCoverSearchSources } from './useCoverSearchSources'
@@ -76,6 +77,20 @@ describe('useCoverSearchSources', () => {
       preferences.value.coverSearch.enabled = true
       policy.value.extendedCoverSearchEnabled = false
       expect(keys()).toEqual(['duckduckgo', 'itunes', 'audiobookcovers', 'metadata:foyles'])
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('offers the built-in Google Books source once the server lists it, whatever the metadata preferences say', async () => {
+    preferences.value.coverSearch.enabled = false
+    apiMock.mockImplementation(async () => Response.json([...BUILT_IN_COVER_SEARCH_SOURCES, GOOGLE_BOOKS_COVER_SEARCH_SOURCE]))
+    const scope = effectScope()
+    const model = scope.run(() => useCoverSearchSources())!
+    try {
+      expect(model.sources.value).not.toContainEqual(GOOGLE_BOOKS_COVER_SEARCH_SOURCE)
+      await model.load()
+      expect(model.sources.value).toContainEqual(GOOGLE_BOOKS_COVER_SEARCH_SOURCE)
     } finally {
       scope.stop()
     }

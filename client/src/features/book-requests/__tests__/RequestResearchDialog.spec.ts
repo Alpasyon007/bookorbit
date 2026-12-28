@@ -63,7 +63,7 @@ describe('RequestResearchDialog', () => {
     answerWith()
     const one = await render()
     expect(one.text()).toContain('Search again for this request?')
-    expect(one.text()).toContain('BookOrbit searches every enabled source again and sends the best release it finds.')
+    expect(one.text()).toContain('BookOrbit searches every enabled source again and sends the best release that fits what was asked for')
 
     const many = await render({ count: 3 })
     expect(many.text()).toContain('Search again for 3 requests?')

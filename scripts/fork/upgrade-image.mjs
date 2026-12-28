@@ -11,10 +11,10 @@ export async function upgradeImage({ upstream = false, legacy = false, duplicate
   const previous = duplicate
     ? "ghcr.io/alpasyon007/bookorbit@sha256:cec9087dc6bd155847536a8d8cef9b28ee095f23e98de78126714b97f2125b16"
     : upstream
-      ? "ghcr.io/bookorbit/bookorbit@sha256:35efa51e56a50dc37df2d864da497395f3900cf8dd747ce8d8dc12e721b3d898"
+      ? "ghcr.io/bookorbit/bookorbit@sha256:7311c33f36776d505b85e865b7a79e34590bfc9bdba1c02e2b87ee817ea067e4"
       : legacy
         ? "ghcr.io/alpasyon007/bookorbit@sha256:8f7e97281dd6a0ce07213f592139c8f7ee0459571cd524f1855759e5085cd1c4"
-        : "ghcr.io/alpasyon007/bookorbit@sha256:d8baad751f8653dff0722feec86bcf056d3b79b4e9fe3d14eab937843e8cd763";
+        : "ghcr.io/alpasyon007/bookorbit@sha256:b41064dbb691dca709967cb11933026812532e3286947396136c0ac84e2272d9";
   const image = process.env.IMAGE;
   const version = process.env.FORK_SMOKE_VERSION;
   validateUpgradeIdentity(image, version);
@@ -135,7 +135,7 @@ export async function upgradeImage({ upstream = false, legacy = false, duplicate
     start(previous);
     await smokeImage({
       baseUrl,
-      expectedVersion: upstream ? "v3.13.0" : legacy ? "v3.9.0-custom.2" : duplicate ? "v3.11.0-custom.1" : "v3.12.0-custom.3",
+      expectedVersion: upstream ? "v3.14.0" : legacy ? "v3.9.0-custom.2" : duplicate ? "v3.11.0-custom.1" : "v3.13.0-custom.2",
       setupToken,
       onAuthenticated: async (auth) => {
         token = auth.token;
@@ -165,7 +165,7 @@ export async function upgradeImage({ upstream = false, legacy = false, duplicate
     }
     const before = snapshot();
     const oldCount = Number(sql("SELECT count(*) FROM drizzle.__drizzle_migrations;"));
-    assert.equal(oldCount, upstream ? 185 : legacy ? 163 : duplicate ? 173 : 180, "Pinned source must have its complete migration history");
+    assert.equal(oldCount, upstream ? 194 : legacy ? 163 : duplicate ? 173 : 185, "Pinned source must have its complete migration history");
     if (legacy) {
       assert.equal(
         sql("SELECT created_at FROM drizzle.__drizzle_migrations WHERE hash='040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924';"),
@@ -185,7 +185,7 @@ export async function upgradeImage({ upstream = false, legacy = false, duplicate
     await ready();
     await checkApi();
     const count = Number(sql("SELECT count(*) FROM drizzle.__drizzle_migrations;"));
-    assert.equal(count, upstream || (!legacy && !duplicate) ? 185 : duplicate ? 187 : 186, "Canonical upstream migrations through 0184 must apply");
+    assert.equal(count, upstream || (!legacy && !duplicate) ? 194 : duplicate ? 196 : 195, "Canonical upstream migrations through 0193 must apply");
     const checkSchema = () => {
       assert.equal(
         sql("SELECT count(*) FROM drizzle.__drizzle_migrations WHERE hash='040743c9f0a43c2f2fda13780a55d1395c694b4839f193b48d61fd2a385d9924';"),
@@ -224,7 +224,7 @@ export async function upgradeImage({ upstream = false, legacy = false, duplicate
     checkSchema();
     validateUpgradeState(before, snapshot(), count, Number(sql("SELECT count(*) FROM drizzle.__drizzle_migrations;")), true);
     console.log(
-      `${upstream ? "Official 3.13.0" : legacy ? "Published 3.9 custom.2" : "Published 3.12 custom.3"} image upgrade, upstream schema and idempotent restart passed with retained bulk run data`,
+      `${upstream ? "Official 3.14.0" : legacy ? "Published 3.9 custom.2" : duplicate ? "Published 3.11 custom.1" : "Published 3.13 custom.2"} image upgrade, upstream schema and idempotent restart passed with retained bulk run data`,
     );
   } catch (error) {
     try {

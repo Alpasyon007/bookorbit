@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Image } from '@lucide/vue'
-import { DEFAULT_COVER_SEARCH_PROVIDER } from '@bookorbit/types'
+import { resolveCoverSearchSource } from '@bookorbit/types'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import {
   useDisplaySettings,
@@ -19,6 +19,7 @@ import BookCardFormatBadges from '@/features/book/components/BookCardFormatBadge
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
 import { useCoverSearchPreferences } from '@/features/book/composables/useCoverSearchPreferences'
 import { useCoverSearchSources } from '@/features/book/composables/useCoverSearchSources'
+import { usePublicDemo } from '@/composables/usePublicDemo'
 
 const { t } = useI18n()
 
@@ -129,11 +130,7 @@ const coverSearchProviderOptions = computed(() => [
   ...coverSearchSources.value.map(({ key, label }) => ({ id: key, label })),
   { id: 'all', label: t('book.detail.coverSearch.allSources') },
 ])
-const displayedDefaultProvider = computed(() =>
-  coverSearchProviderOptions.value.some(({ id }) => id === defaultCoverSearchProvider.value)
-    ? defaultCoverSearchProvider.value
-    : DEFAULT_COVER_SEARCH_PROVIDER,
-)
+const displayedDefaultProvider = computed(() => resolveCoverSearchSource(defaultCoverSearchProvider.value, coverSearchSources.value))
 
 const overlayOptions = computed<{ key: CardOverlayKey; label: string; hint: string }[]>(() => [
   {
@@ -328,7 +325,11 @@ async function handleDefaultCoverSearchProviderChange(event: Event) {
   if (!saved) toast.error(t('settings.appearance.bookCovers.coverSearch.saveError'))
 }
 
+// A demo visitor cannot search for covers, so the provider choice is neither shown nor loaded.
+const { publicDemo } = usePublicDemo()
+
 onMounted(async () => {
+  if (publicDemo.value) return
   void loadCoverSearchSources()
   const loaded = await loadCoverSearchPreferences()
   if (!loaded) toast.error(t('settings.appearance.bookCovers.coverSearch.loadError'))
@@ -341,7 +342,7 @@ onMounted(async () => {
       {{ t('settings.appearance.bookCovers.title') }}
     </p>
     <div class="settings-card mb-4">
-      <div class="settings-row">
+      <div v-if="!publicDemo" class="settings-row">
         <div>
           <label for="default-cover-search-provider" class="settings-label">
             {{ t('settings.appearance.bookCovers.coverSearch.label') }}

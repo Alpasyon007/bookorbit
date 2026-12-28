@@ -1,6 +1,7 @@
 import { eq, sql, type SQL } from 'drizzle-orm';
-import { DEFAULT_CUSTOM_PATCH_PREFERENCES, type SeriesGridOptions } from '@bookorbit/types';
+import { DEFAULT_CUSTOM_PATCH_PREFERENCES, type SeriesGridOptions, type TitleOrderMode } from '@bookorbit/types';
 import { normalizeMetadataTextKeySql } from '../../common/utils/metadata-text-normalize.utils';
+import { KEY_COLLATION, titleOrderColumns } from '../../common/utils/title-order-sql.utils';
 import { bookMetadata, bookSeries } from '../../db/schema';
 import { bookLastReadJoinSql } from '../../db/book-last-read';
 
@@ -22,7 +23,10 @@ export function buildSeriesGridPageSql(
   userId: number,
   sortByAuthor = false,
   options: SeriesGridOptions = DEFAULT_CUSTOM_PATCH_PREFERENCES.seriesGrid,
+  titleOrder?: TitleOrderMode,
 ): SQL {
+  const seriesKey = sql.raw(titleOrderColumns(titleOrder).seriesKey);
+  const keyCollation = sql.raw(KEY_COLLATION);
   const direction = options.hierarchyOrder === 'reverse' ? sql`DESC` : sql`ASC`;
   const truncate = options.maxDepth > 0 ? sql`[1:${options.maxDepth}]` : sql``;
   const changedPath = options.hierarchyOrder === 'reverse' || options.maxDepth > 0;
@@ -34,7 +38,7 @@ export function buildSeriesGridPageSql(
   return sql`
       WITH ${link.prefixCte}
       ranked AS MATERIALIZED (
-        SELECT books.id, series_grid.keys, series_grid.labels,
+        SELECT books.id, series_grid.keys, series_grid.labels,${namesOrder ? sql` series_grid.names,` : sql``}
           row_number() OVER (ORDER BY ${sql.join(orderBy, sql`, `)}) AS rank
         FROM books
         LEFT JOIN book_metadata ON book_metadata.book_id = books.id
@@ -55,7 +59,7 @@ export function buildSeriesGridPageSql(
         LEFT JOIN LATERAL (
           SELECT coalesce((members.keys)${truncate}, ARRAY[${seriesGridGroupKey}]) AS keys,
             coalesce((members.labels)${truncate}, ARRAY[${seriesGridGroupLabel}]) AS labels,
-            coalesce((members.names)${truncate}, ARRAY[lower(${seriesGridGroupLabel})]) AS names,
+            coalesce((members.names)${truncate}, ARRAY[coalesce(book_series.${seriesKey}, public.bookorbit_natural_key_v1(${legacySeriesName}))]) AS names,
             CASE WHEN members.keys IS NULL THEN ${bookMetadata.seriesIndex} ELSE ${changedPath ? sql`members.indices[${options.maxDepth > 0 ? sql`least(cardinality(members.keys), ${options.maxDepth})` : sql`cardinality(members.keys)`}]` : sql`members.leaf_index`} END AS leaf_index,
             CASE WHEN members.keys IS NULL THEN ${bookMetadata.seriesUnit} ELSE members.units[${options.maxDepth > 0 ? sql`least(cardinality(members.keys), ${options.maxDepth})` : sql`cardinality(members.keys)`}] END AS leaf_unit,
             CASE WHEN members.keys IS NULL THEN ${bookMetadata.seriesVolumeIndex} ELSE members.volumes[${options.maxDepth > 0 ? sql`least(cardinality(members.keys), ${options.maxDepth})` : sql`cardinality(members.keys)`}] END AS leaf_volume_index,
@@ -63,7 +67,7 @@ export function buildSeriesGridPageSql(
           FROM (
             SELECT array_agg('series:' || bs.id::text ORDER BY bsm.display_order ${direction}) AS keys,
               array_agg(bs.name ORDER BY bsm.display_order ${direction}) AS labels,
-              array_agg(lower(bs.name) ORDER BY bsm.display_order ${direction}) AS names,
+              array_agg(bs.${seriesKey} ORDER BY bsm.display_order ${direction}) AS names,
               array_agg(bsm.series_unit ORDER BY bsm.display_order ${direction}) AS units,
               array_agg(bsm.series_volume_index ORDER BY bsm.display_order ${direction}) AS volumes,
               array_agg(bsm.series_order_date ORDER BY bsm.display_order ${direction}) AS dates,
@@ -78,17 +82,17 @@ export function buildSeriesGridPageSql(
       expanded AS MATERIALIZED (
         SELECT ranked.id, ranked.rank, ranked.keys[1:member.depth::integer] AS prefix, member.depth,
           member.depth = cardinality(ranked.keys) AS is_terminal
-          ${namesOrder ? sql`, ranked.labels[member.depth::integer] AS label` : sql``}
+          ${namesOrder ? sql`, ranked.names[member.depth::integer] AS name_key` : sql``}
         FROM ranked CROSS JOIN LATERAL unnest(ranked.keys) WITH ORDINALITY AS member(key, depth)
       ),
       ${
         namesOrder
           ? sql`
       prefix_values AS MATERIALIZED (
-        SELECT prefix, min(rank) AS first_rank, bool_or(NOT is_terminal) AS has_children, min(label) AS label FROM expanded GROUP BY prefix
+        SELECT prefix, min(rank) AS first_rank, bool_or(NOT is_terminal) AS has_children, min(name_key ${keyCollation}) AS name_key FROM expanded GROUP BY prefix
       ),
       prefixes AS MATERIALIZED (
-        SELECT *, row_number() OVER (ORDER BY lower(label) ${options.groupOrder === 'name-desc' ? sql`DESC` : sql`ASC`} NULLS LAST, prefix ASC) AS name_rank FROM prefix_values
+        SELECT *, row_number() OVER (ORDER BY name_key ${keyCollation} ${options.groupOrder === 'name-desc' ? sql`DESC` : sql`ASC`} NULLS LAST, prefix ASC) AS name_rank FROM prefix_values
       ),`
           : sql`
       prefixes AS MATERIALIZED (

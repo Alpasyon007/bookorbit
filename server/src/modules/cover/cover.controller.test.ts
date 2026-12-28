@@ -7,6 +7,7 @@ describe('CoverController', () => {
   const coverService = {
     searchCovers: vi.fn(),
     listCoverSources: vi.fn(),
+    listProviders: vi.fn(),
     proxyImage: vi.fn(),
     uploadCover: vi.fn(),
     uploadCoverFromUrl: vi.fn(),
@@ -53,6 +54,11 @@ describe('CoverController', () => {
       { key: 'metadata:hardcover', label: 'Hardcover', media: ['ebook', 'audio'] },
     ]);
     expect(coverService.listCoverSources).toHaveBeenCalledWith(12);
+  });
+
+  it('lists the available built-in providers', async () => {
+    coverService.listProviders.mockResolvedValue(['duckduckgo', 'google']);
+    await expect(controller.listProviders()).resolves.toEqual(['duckduckgo', 'google']);
   });
 
   it('writes proxied image content to the response object', async () => {

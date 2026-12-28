@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search, Loader2, Image as ImageIcon, Check } from '@lucide/vue'
-import { COVER_SEARCH_FAILED_SOURCES_HEADER, DEFAULT_COVER_SEARCH_PROVIDER, type CoverSearchResult } from '@bookorbit/types'
+import { COVER_SEARCH_FAILED_SOURCES_HEADER, DEFAULT_COVER_SEARCH_PROVIDER, resolveCoverSearchSource, type CoverSearchResult } from '@bookorbit/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useCoverSearchPreferences } from '@/features/book/composables/useCoverSearchPreferences'
 import { useCoverSearchSources } from '@/features/book/composables/useCoverSearchSources'
@@ -42,7 +42,7 @@ const resultAspectClass = computed(() => (isAudiobookSearch.value ? 'aspect-squa
 const mediumSources = computed(() => sources.value.filter((source) => source.media.includes(isAudiobookSearch.value ? 'audio' : 'ebook')))
 
 function availableProvider(key: string) {
-  return key === 'all' || mediumSources.value.some((source) => source.key === key) ? key : DEFAULT_COVER_SEARCH_PROVIDER
+  return resolveCoverSearchSource(key, mediumSources.value)
 }
 
 function clearSearch() {
@@ -265,9 +265,8 @@ function handleOpenChange(val: boolean) {
             ]"
             @click="handleSelect(String(res.url))"
           >
-            <img :src="res.previewUrl" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+            <img :src="res.previewUrl" class="size-full object-contain" alt="" loading="lazy" decoding="async" />
             <div
-              v-if="res.width && res.height"
               class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2"
             >
               <div class="p-2 rounded-full bg-primary text-white scale-75 group-hover:scale-100 transition-transform">
@@ -276,6 +275,7 @@ function handleOpenChange(val: boolean) {
               <span class="text-xs font-bold text-white uppercase tracking-widest">{{ t('book.detail.coverSearch.selectCover') }}</span>
             </div>
             <div
+              v-if="res.width > 0 && res.height > 0"
               class="absolute top-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold text-white backdrop-blur-md shadow-sm"
               :class="res.width >= 1000 ? 'bg-green-500/80' : 'bg-black/50'"
             >

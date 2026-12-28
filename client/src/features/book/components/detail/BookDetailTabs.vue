@@ -8,11 +8,13 @@ import { normalizeBookDetailTab, type BookDetailTab } from '@/features/book/lib/
 import { useTabOverflow } from '@/features/book/composables/useTabOverflow'
 import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 import { notebookBookLocation } from '@/features/notebook/lib/notebook-routes'
+import { usePublicDemo } from '@/composables/usePublicDemo'
 
 const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+const { publicDemo } = usePublicDemo()
 
 interface TabEntry {
   key: string
@@ -33,7 +35,7 @@ const activeTab = computed(() => {
 const entries = computed<TabEntry[]>(() => {
   const result: TabEntry[] = [{ key: 'details', label: t('book.detail.tabs.details'), tab: 'details' }]
   if (props.canEditMetadata) result.push({ key: 'edit', label: t('book.detail.tabs.editMetadata'), tab: 'edit' })
-  result.push({ key: 'files', label: t('book.detail.tabs.files'), tab: 'files' })
+  if (!publicDemo.value) result.push({ key: 'files', label: t('book.detail.tabs.files'), tab: 'files' })
   if (props.hasChapters) result.push({ key: 'chapters', label: t('book.detail.tabs.chapters'), tab: 'chapters' })
   result.push({ key: 'reading-log', label: t('book.detail.tabs.readingLog'), tab: 'reading-log' })
   result.push({ key: 'highlights', label: t('book.detail.tabs.highlights'), tab: 'highlights' })

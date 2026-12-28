@@ -6,8 +6,8 @@ import { BookMetadataLockModule } from '../book-metadata-lock/book-metadata-lock
 import { CustomPatchSettingsModule } from '../custom-patches/custom-patch-settings.module';
 import { FileWriteModule } from '../file-write/file-write.module';
 import { LibraryModule } from '../library/library.module';
-import { MetadataModule } from '../metadata/metadata.module';
 import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
+import { MetadataModule } from '../metadata/metadata.module';
 import { MetadataPreferencesModule } from '../metadata-preferences/metadata-preferences.module';
 import { MetadataScoreModule } from '../metadata-score/metadata-score.module';
 import { COVER_PROVIDERS } from './constants';
@@ -17,10 +17,11 @@ import { CoverSlotBackfillService } from './cover-slot-backfill.service';
 import type { CoverProvider } from './providers/cover-provider';
 import { AudiobookCoversCoverProvider } from './providers/audiobookcovers-cover-provider';
 import { DuckDuckGoCoverProvider } from './providers/duckduckgo-cover-provider';
+import { GoogleBooksCoverProvider } from './providers/google-books-cover-provider';
 import { ITunesCoverProvider } from './providers/itunes-cover-provider';
 import { CoverProviderRegistry } from './provider-registry';
 
-const PROVIDER_CLASSES = [DuckDuckGoCoverProvider, ITunesCoverProvider, AudiobookCoversCoverProvider];
+const PROVIDER_CLASSES = [DuckDuckGoCoverProvider, ITunesCoverProvider, AudiobookCoversCoverProvider, GoogleBooksCoverProvider];
 
 @Module({
   imports: [
@@ -31,8 +32,8 @@ const PROVIDER_CLASSES = [DuckDuckGoCoverProvider, ITunesCoverProvider, Audioboo
     CustomPatchSettingsModule,
     FileWriteModule,
     LibraryModule,
-    MetadataModule,
     MetadataFetchModule,
+    MetadataModule,
     MetadataPreferencesModule,
     MetadataScoreModule,
   ],

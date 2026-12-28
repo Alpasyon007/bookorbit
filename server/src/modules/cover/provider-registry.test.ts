@@ -1,7 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import { DEFAULT_CUSTOM_PATCH_POLICY, DEFAULT_CUSTOM_PATCH_PREFERENCES } from '@bookorbit/types';
 
-import { CoverProvider, DUCKDUCKGO_PROVIDER_KEY, ITUNES_PROVIDER_KEY } from './providers/cover-provider';
+import {
+  AUDIOBOOKCOVERS_PROVIDER_KEY,
+  CoverProvider,
+  DUCKDUCKGO_PROVIDER_KEY,
+  GOOGLE_BOOKS_PROVIDER_KEY,
+  ITUNES_PROVIDER_KEY,
+} from './providers/cover-provider';
 import { CoverProviderRegistry } from './provider-registry';
 
 function makeProvider(key: CoverProvider['key']): CoverProvider {
@@ -14,15 +20,14 @@ function makeProvider(key: CoverProvider['key']): CoverProvider {
 describe('CoverProviderRegistry', () => {
   const duckduckgo = makeProvider(DUCKDUCKGO_PROVIDER_KEY);
   const itunes = makeProvider(ITUNES_PROVIDER_KEY);
+  const audiobookcovers = makeProvider(AUDIOBOOKCOVERS_PROVIDER_KEY);
   const metadataSources = vi.fn();
   const search = vi.fn();
   const getPolicy = vi.fn().mockResolvedValue(DEFAULT_CUSTOM_PATCH_POLICY);
   const getPreferences = vi.fn().mockResolvedValue(DEFAULT_CUSTOM_PATCH_PREFERENCES);
-  const registry = new CoverProviderRegistry(
-    [duckduckgo, itunes],
-    { sources: metadataSources, search } as never,
-    { getPolicy, getPreferences } as never,
-  );
+  const makeRegistry = (providers: CoverProvider[]) =>
+    new CoverProviderRegistry(providers, { sources: metadataSources, search } as never, { getPolicy, getPreferences } as never);
+  const registry = makeRegistry([duckduckgo, itunes, audiobookcovers]);
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -39,6 +44,14 @@ describe('CoverProviderRegistry', () => {
     await expect(registry.select(7)).resolves.toEqual([duckduckgo]);
   });
 
+  it('lists an optional provider only when it is available', async () => {
+    const google = { ...makeProvider(GOOGLE_BOOKS_PROVIDER_KEY), isAvailable: vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true) };
+    const registryWithGoogle = makeRegistry([duckduckgo, google]);
+
+    await expect(registryWithGoogle.listAvailable()).resolves.toEqual([DUCKDUCKGO_PROVIDER_KEY]);
+    await expect(registryWithGoogle.listAvailable()).resolves.toEqual([DUCKDUCKGO_PROVIDER_KEY, GOOGLE_BOOKS_PROVIDER_KEY]);
+  });
+
   it('returns all compatible sources, including catalogue providers and ebook-only sites', async () => {
     expect((await registry.select(7, 'all')).map(({ key }) => key)).toEqual([
       'duckduckgo',
@@ -47,7 +60,7 @@ describe('CoverProviderRegistry', () => {
       'metadata:openLibrary',
       'metadata:foyles',
     ]);
-    expect((await registry.select(7, 'all', true)).map(({ key }) => key)).toEqual(['duckduckgo', 'itunes', 'metadata:hardcover']);
+    expect((await registry.select(7, 'all', true)).map(({ key }) => key)).toEqual(['duckduckgo', 'itunes', 'audiobookcovers', 'metadata:hardcover']);
   });
 
   it('returns the requested provider', async () => {
@@ -88,6 +101,53 @@ describe('CoverProviderRegistry', () => {
     await expect(registry.select(7, 'unknown')).rejects.toThrow(BadRequestException);
     await expect(registry.select(7, 'metadata:disabled')).rejects.toThrow(BadRequestException);
     await expect(registry.select(7, 'metadata:openLibrary', true)).rejects.toThrow(BadRequestException);
+  });
+
+  describe('Google Books', () => {
+    const isAvailable = vi.fn();
+    const google = { ...makeProvider(GOOGLE_BOOKS_PROVIDER_KEY), isAvailable };
+    const registryWithGoogle = makeRegistry([duckduckgo, itunes, audiobookcovers, google]);
+    const listedKeys = async () => (await registryWithGoogle.list(7)).map(({ key }) => key);
+    const searchedKeys = async (isAudiobook = false) => (await registryWithGoogle.select(7, 'all', isAudiobook)).map(({ key }) => key);
+
+    beforeEach(() => {
+      metadataSources.mockResolvedValue([
+        { key: 'metadata:google', provider: 'google', label: 'Google Books', media: ['ebook'] },
+        { key: 'metadata:foyles', provider: 'foyles', label: 'Foyles', media: ['ebook'] },
+      ]);
+    });
+
+    it('replaces the metadata source with the built-in one while that is available', async () => {
+      isAvailable.mockResolvedValue(true);
+
+      await expect(registryWithGoogle.list(7)).resolves.toContainEqual({ key: 'google', label: 'Google Books', media: ['ebook'] });
+      expect(await listedKeys()).toEqual(['duckduckgo', 'itunes', 'audiobookcovers', 'google', 'metadata:foyles']);
+      expect(await searchedKeys()).toEqual(['duckduckgo', 'itunes', 'google', 'metadata:foyles']);
+      expect(await searchedKeys(true)).toEqual(['duckduckgo', 'itunes', 'audiobookcovers']);
+      await expect(registryWithGoogle.select(7, 'google')).resolves.toEqual([google]);
+      await expect(registryWithGoogle.select(7, 'metadata:google')).resolves.toEqual([google]);
+    });
+
+    it('keeps the metadata source and refuses the built-in one while that is unavailable', async () => {
+      isAvailable.mockResolvedValue(false);
+
+      expect(await listedKeys()).toEqual(['duckduckgo', 'itunes', 'audiobookcovers', 'metadata:google', 'metadata:foyles']);
+      expect(await searchedKeys()).toEqual(['duckduckgo', 'itunes', 'metadata:google', 'metadata:foyles']);
+      await expect(registryWithGoogle.select(7, 'google')).rejects.toThrow(BadRequestException);
+      await expect(registryWithGoogle.select(7, 'metadata:google')).resolves.toMatchObject([{ key: 'metadata:google' }]);
+    });
+
+    it('offers only the built-in source when built-in metadata covers are switched off', async () => {
+      getPolicy.mockResolvedValue({ ...DEFAULT_CUSTOM_PATCH_POLICY, extendedCoverSearchEnabled: false });
+      isAvailable.mockResolvedValue(true);
+      expect(await listedKeys()).toEqual(['duckduckgo', 'itunes', 'audiobookcovers', 'google', 'metadata:foyles']);
+      await expect(registryWithGoogle.select(7, 'metadata:google')).resolves.toEqual([google]);
+
+      isAvailable.mockResolvedValue(false);
+      expect(await listedKeys()).toEqual(['duckduckgo', 'itunes', 'audiobookcovers', 'metadata:foyles']);
+      await expect(registryWithGoogle.select(7, 'google')).rejects.toThrow(BadRequestException);
+      await expect(registryWithGoogle.select(7, 'metadata:google')).rejects.toThrow(BadRequestException);
+    });
   });
 
   it('maps real Open Library cover URLs without inventing dimensions or rendering missing-image placeholders', async () => {

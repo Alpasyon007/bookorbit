@@ -29,14 +29,14 @@ describe('BookSortBuilder', () => {
     const result = service.build([]);
 
     expect(result).toHaveLength(2);
-    expect(result[0]).toMatchObject({ type: 'sql', text: ' ASC NULLS LAST' });
+    expect(result[0]).toMatchObject({ type: 'sql', text: '  ASC NULLS LAST' });
   });
 
   it('still falls back to title for an empty sort inside a collection query', () => {
     const result = service.build([], 7, undefined, { defaultCollectionId: 42 });
 
     expect(result).toHaveLength(2);
-    expect(result[0]).toMatchObject({ type: 'sql', text: ' ASC NULLS LAST' });
+    expect(result[0]).toMatchObject({ type: 'sql', text: '  ASC NULLS LAST' });
     expect(result[0]?.values).not.toContain(42);
   });
 
@@ -80,8 +80,7 @@ describe('BookSortBuilder', () => {
 
     expect(ascResult).toHaveLength(2);
     expect(descResult).toHaveLength(2);
-    expect(raw).toHaveBeenNthCalledWith(1, 'ASC');
-    expect(raw).toHaveBeenNthCalledWith(2, 'DESC');
+    expect(raw.mock.calls).toEqual([['COLLATE "C"'], ['ASC'], ['COLLATE "C"'], ['DESC']]);
   });
 
   it('preserves sort tiers and uses the precomputed leaf index in grouped mode', () => {
@@ -98,12 +97,15 @@ describe('BookSortBuilder', () => {
     expect(result).toHaveLength(9);
     expect(result[1]?.values[0]?.values[0]).toMatchObject({ text: 'series_grid.leaf_unit' });
     expect(result[2]?.values[0]).toMatchObject({ text: 'series_grid.leaf_order_date' });
-    expect(result[7]).toMatchObject({ text: '  NULLS LAST', values: [expect.anything(), { type: 'raw', value: 'ASC' }] });
+    expect(result[7]).toMatchObject({
+      text: '   NULLS LAST',
+      values: [expect.anything(), { type: 'raw', value: 'COLLATE "C"' }, { type: 'raw', value: 'ASC' }],
+    });
   });
 
   it('uses the precomputed hierarchy names for an explicit grouped series sort', () => {
     const result = service.build([{ field: 'series', dir: 'desc' }], 7, undefined, { groupBySeries: true });
-    expect(result[0]).toMatchObject({ text: 'series_grid.names  NULLS LAST' });
+    expect(result[0]).toMatchObject({ text: 'series_grid.names   NULLS LAST' });
   });
 
   it('builds the first published year sort on its own column', () => {
@@ -119,7 +121,7 @@ describe('BookSortBuilder', () => {
 
     expect(result).toHaveLength(3);
     expect(result[0]).toMatchObject({ type: 'sql' });
-    expect(result[1]).toMatchObject({ type: 'sql', text: ' ASC NULLS LAST' });
+    expect(result[1]).toMatchObject({ type: 'sql', text: '  ASC NULLS LAST' });
     expect(raw).toHaveBeenCalledWith('DESC');
   });
 
@@ -155,13 +157,13 @@ describe('BookSortBuilder', () => {
     expect(result[1]?.values[1]).toMatchObject({ value: 'DESC' });
   });
 
-  it('builds fileSize sort with a correlated subquery', () => {
+  it('builds fileSize sort over every file of the book', () => {
     const raw = (sql as unknown as { raw: vi.Mock }).raw;
 
     const result = service.build([{ field: 'fileSize', dir: 'desc' }]);
 
     expect(result).toHaveLength(2);
-    expect(raw).toHaveBeenCalledWith(expect.stringContaining('SELECT bf.size_bytes FROM book_files'));
+    expect(raw).toHaveBeenCalledWith('(SELECT sum(bf.size_bytes) FROM book_files bf WHERE bf.book_id = books.id) DESC NULLS LAST');
   });
 
   it('builds format sort with a correlated subquery', () => {
@@ -318,9 +320,10 @@ describe('BookSortBuilder', () => {
 
     const result = service.build([{ field: 'seriesIndex', dir: 'desc' }]);
 
-    // Unit rank, issue date, run, unnumbered issue, number, literal tie break, then the series name and the book id.
-    expect(result).toHaveLength(8);
-    for (const call of [1, 2, 3, 4, 5, 6]) expect(raw).toHaveBeenNthCalledWith(call, 'DESC');
+    // Unit rank, issue date, run, unnumbered issue, number, literal tie break, then the series key, series id and book id.
+    expect(result).toHaveLength(9);
+    expect(raw.mock.calls.map(([value]) => value).filter((value) => value !== 'COLLATE "C"')).toEqual(Array(7).fill('DESC'));
+    expect(raw).toHaveBeenCalledWith('COLLATE "C"');
   });
 
   it('does not add series name fallback when series is already sorted', () => {
@@ -331,10 +334,8 @@ describe('BookSortBuilder', () => {
       { field: 'seriesIndex', dir: 'desc' },
     ]);
 
-    expect(result).toHaveLength(8);
-    expect(raw).toHaveBeenNthCalledWith(1, 'ASC');
-    for (const call of [2, 3, 4, 5, 6]) expect(raw).toHaveBeenNthCalledWith(call, 'DESC');
-    expect(raw).toHaveBeenCalledTimes(6);
+    expect(result).toHaveLength(9);
+    expect(raw.mock.calls.map(([value]) => value)).toEqual(['COLLATE "C"', 'ASC', 'ASC', ...Array(5).fill('DESC')]);
   });
 
   it('adds multiple sorts in the requested order', () => {
@@ -358,7 +359,7 @@ describe('BookSortBuilder', () => {
     const result = service.build([{ field: 'unknown', dir: 'asc' } as never]);
 
     expect(result).toHaveLength(2);
-    expect(raw).not.toHaveBeenCalled();
+    expect(raw).toHaveBeenCalledExactlyOnceWith('COLLATE "C"');
   });
 
   it('skips invalid sort directions', () => {
@@ -367,7 +368,7 @@ describe('BookSortBuilder', () => {
     const result = service.build([{ field: 'title', dir: 'asc; DROP TABLE books' } as never]);
 
     expect(result).toHaveLength(2);
-    expect(raw).not.toHaveBeenCalled();
+    expect(raw).toHaveBeenCalledExactlyOnceWith('COLLATE "C"');
   });
 
   describe('custom metadata field sorts', () => {
@@ -401,7 +402,7 @@ describe('BookSortBuilder', () => {
       const result = service.build([{ field: 'custom:7', dir: 'asc' }], 42, new Map());
 
       expect(result).toHaveLength(2);
-      expect(raw).not.toHaveBeenCalled();
+      expect(raw).toHaveBeenCalledExactlyOnceWith('COLLATE "C"');
     });
 
     it('drops the tier when no field types were resolved at all', () => {
@@ -423,8 +424,7 @@ describe('BookSortBuilder', () => {
       );
 
       expect(result).toHaveLength(2);
-      expect(raw).toHaveBeenCalledTimes(1);
-      expect(raw).toHaveBeenCalledWith('DESC');
+      expect(raw.mock.calls).toEqual([['COLLATE "C"'], ['DESC']]);
     });
 
     it('ignores custom-looking fields that are not valid references', () => {
@@ -433,7 +433,7 @@ describe('BookSortBuilder', () => {
       const result = service.build([{ field: 'custom:0 OR 1=1', dir: 'asc' } as never], 42, new Map([[0, 'text']]));
 
       expect(result).toHaveLength(2);
-      expect(raw).not.toHaveBeenCalled();
+      expect(raw).toHaveBeenCalledExactlyOnceWith('COLLATE "C"');
     });
   });
 });

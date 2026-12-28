@@ -39,6 +39,7 @@ describe('SearchCoversQueryDto', () => {
     expect((await validateInput({ title: 'Dune', provider: 'duckduckgo' })).errors).toHaveLength(0);
     expect((await validateInput({ title: 'Dune', provider: 'itunes' })).errors).toHaveLength(0);
     expect((await validateInput({ title: 'Dune', provider: 'audiobookcovers' })).errors).toHaveLength(0);
+    expect((await validateInput({ title: 'Dune', provider: 'google' })).errors).toHaveLength(0);
     expect((await validateInput({ title: 'Dune', provider: 'all' })).errors).toHaveLength(0);
     expect((await validateInput({ title: 'Dune', provider: 'hachette-uk' })).errors).toHaveLength(1);
     expect((await validateInput({ title: 'Dune', provider: 'metadata:openLibrary' })).errors).toHaveLength(0);

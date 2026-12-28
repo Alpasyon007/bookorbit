@@ -118,6 +118,7 @@ describe('MorePage', () => {
       'collections',
       'statistics',
       'reading-history',
+      'reading-timeline',
       'achievements',
       'annotations',
     ])

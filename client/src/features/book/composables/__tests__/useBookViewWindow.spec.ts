@@ -23,6 +23,7 @@ vi.mock('@/lib/api', () => ({
 
 vi.mock('../useBookEvents', () => ({
   useBookEvents: () => ({
+    onBooksChanged: () => () => undefined,
     onBookProgressChanged: (callback: () => void) => {
       bookEventsMock.progressChangedCallback = callback
       return () => undefined
@@ -39,7 +40,7 @@ vi.mock('@vueuse/core', async (importOriginal) => {
 })
 
 import { SHARED_VIEW_SCOPE } from '@/lib/view-scope'
-import { BOOK_WINDOW_BLOCK_SIZE, DIRECT_SERIES_BOOKS_KEY } from '../useBookWindow'
+import { BLOCK_SETTLE_MS, BOOK_WINDOW_BLOCK_SIZE, DIRECT_SERIES_BOOKS_KEY } from '../useBookWindow'
 import { useBookViewWindow } from '../useBookViewWindow'
 import { useEffectiveSeriesCollapse } from '../useEffectiveSeriesCollapse'
 
@@ -195,10 +196,13 @@ describe('useBookViewWindow', () => {
   })
 
   it('sends grouping only in Series Grid and keeps search, sorting, and paging in the same query', async () => {
+    vi.useFakeTimers()
     mockApi(250)
     const { win, viewMode } = setup({ viewMode: 'series-grid', collapse: true, collapseLinked: true, q: 'Dune' })
     await flush()
     win.handleRange(110, 119)
+    await flush()
+    vi.advanceTimersByTime(BLOCK_SETTLE_MS)
     await flush()
 
     expect(listRequests()).toEqual([0, 1])
@@ -226,7 +230,6 @@ describe('useBookViewWindow', () => {
     seriesGridOptions!.value = next
     await flush()
     expect(listRequestBodies().at(-1)).toMatchObject({ groupBySeries: true, seriesGridOptions: next, pagination: { page: 0, size: 100 } })
-    expect(fetchMock.mock.calls[0]![1]?.signal?.aborted).toBe(true)
     expect(win.query.value).toMatchObject({ seriesGridOptions: next })
 
     viewMode.value = 'grid'
@@ -435,13 +438,17 @@ describe('useBookViewWindow', () => {
     expect(win.hasMorePrefix.value).toBe(true)
   })
 
-  it('handleRange loads far blocks and handleFirstVisibleIndex tracks the viewport', async () => {
+  it('handleRange loads far blocks once they settle and handleFirstVisibleIndex tracks the viewport', async () => {
+    vi.useFakeTimers()
     mockApi(500)
     const { win } = setup()
     await flush()
     fetchMock.mockClear()
 
     win.handleRange(300, 320)
+    await flush()
+    expect(listRequests()).toEqual([])
+    vi.advanceTimersByTime(BLOCK_SETTLE_MS)
     await flush()
     expect(listRequests()).toEqual([3])
 

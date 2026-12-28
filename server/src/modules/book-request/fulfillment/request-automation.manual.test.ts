@@ -54,6 +54,7 @@ function joined(overrides: Partial<BookRequestRow> = {}) {
       targetLibraryId: 2,
       mediaKind: 'ebook',
       authors: ['Frank Herbert'],
+      narrator: null,
       ...overrides,
     } as BookRequestRow,
     requesterUsername: 'bob',
@@ -281,6 +282,52 @@ describe('RequestAutomationService.runManualPass', () => {
       await service.runManualPass(7, 'approved', settingsWith({ profiles: emptyReleaseProfiles() }));
 
       expect(fulfillment.grab).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  /** Asking again does not change whose recording was asked for, and the claim is never left behind. */
+  describe('an audiobook and who reads it', () => {
+    const recordings = [
+      release({ guid: 'brick', title: 'Dune [m4b]', narrators: ['Scott Brick'], score: 95 }),
+      release({ guid: 'vance', title: 'Dune [m4b]', narrators: ['Simon Vance'], score: 85 }),
+    ];
+
+    it('grabs the recording that names the narrator over a better scored one', async () => {
+      const { service, fulfillment } = makeService({ request: { mediaKind: 'audiobook', narrator: 'Simon Vance' }, releases: recordings });
+
+      await service.runManualPass(7, 'approved', settingsWith());
+
+      expect(fulfillment.grab).toHaveBeenCalledExactlyOnceWith(7, { indexerId: 9, releaseGuid: 'vance' }, null);
+    });
+
+    it.each(['approved', 'failed'] as const)('hands it back to %s when no release names the narrator', async (handBackTo) => {
+      const { service, fulfillment } = makeService({ request: { mediaKind: 'audiobook', narrator: 'Ray Porter' }, releases: recordings });
+
+      await service.runManualPass(7, handBackTo, settingsWith());
+
+      expect(fulfillment.grab).not.toHaveBeenCalled();
+      expect(fulfillment.setRequestStatus).toHaveBeenLastCalledWith(
+        7,
+        handBackTo,
+        expect.stringContaining('Ray Porter'),
+        { code: 'NARRATOR_NOT_FOUND', meta: { narrator: 'Ray Porter' } },
+        FROM_SEARCHING,
+      );
+    });
+
+    it.each(['approved', 'failed'] as const)('hands it back to %s when the instance holds several recordings for a person', async (handBackTo) => {
+      const { service, fulfillment } = makeService({ request: { mediaKind: 'audiobook' }, releases: recordings });
+
+      await service.runManualPass(7, handBackTo, settingsWith({ holdForNarrator: true }));
+
+      expect(fulfillment.grab).not.toHaveBeenCalled();
+      expect(fulfillment.setRequestStatus).toHaveBeenLastCalledWith(
+        7,
+        handBackTo,
+        expect.any(String),
+        { code: 'NARRATOR_UNDECIDED', meta: { count: 2 } },
+        FROM_SEARCHING,
+      );
     });
   });
 

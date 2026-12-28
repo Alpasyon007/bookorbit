@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { COVER_SEARCH_FAILED_SOURCES_HEADER } from '@bookorbit/types'
+import { COVER_SEARCH_FAILED_SOURCES_HEADER, GOOGLE_BOOKS_COVER_SEARCH_SOURCE } from '@bookorbit/types'
 
 const sourcesMock = await vi.hoisted(async () => {
   const { shallowRef } = await import('vue')
@@ -277,6 +277,49 @@ describe('CoverSearchDrawer', () => {
     })
   })
 
+  describe('Google Books source option', () => {
+    it('offers Google Books only for book searches when the server enables it', async () => {
+      const wrapper = mountDrawer({ open: false })
+      await wrapper.setProps({ open: true })
+      await flushPromises()
+      expect(wrapper.find('option[value="google"]').exists()).toBe(false)
+
+      sourcesMock.load.mockImplementationOnce(async () => {
+        sourcesMock.sources.value = [...sourcesMock.builtin, GOOGLE_BOOKS_COVER_SEARCH_SOURCE]
+      })
+      await wrapper.setProps({ open: false })
+      await wrapper.setProps({ open: true })
+      await flushPromises()
+      expect(wrapper.find('option[value="google"]').exists()).toBe(true)
+
+      await wrapper.find('select').setValue('google')
+      await wrapper.find('input[type="checkbox"]').trigger('change')
+      expect(wrapper.find('option[value="google"]').exists()).toBe(false)
+      expect(wrapper.find('select').element.value).toBe('duckduckgo')
+    })
+
+    it.each([
+      ['metadata:google', 'google'],
+      ['google', 'metadata:google'],
+    ])('opens a preference saved as %s on the listed %s source', async (savedKey, listedKey) => {
+      coverSearchPreferenceMock.defaultProvider.value = savedKey
+      sourcesMock.sources.value = [...sourcesMock.builtin, { ...GOOGLE_BOOKS_COVER_SEARCH_SOURCE, key: listedKey }]
+      const wrapper = mountDrawer()
+      await flushPromises()
+
+      expect(wrapper.find('select').element.value).toBe(listedKey)
+      expect(coverSearchPreferenceMock.defaultProvider.value).toBe(savedKey)
+    })
+
+    it('falls back when the preferred Google Books source is not offered', async () => {
+      coverSearchPreferenceMock.defaultProvider.value = 'google'
+      const wrapper = mountDrawer()
+      await flushPromises()
+
+      expect(wrapper.find('select').element.value).toBe('duckduckgo')
+    })
+  })
+
   describe('aspect ratio', () => {
     it('uses portrait aspect class for regular books', () => {
       const wrapper = mountDrawer({ isAudiobook: false })
@@ -482,6 +525,17 @@ describe('CoverSearchDrawer', () => {
 
       expect(wrapper.get('[role="status"]').text()).toContain('Foyles')
       expect(wrapper.get('img').attributes('src')).toBe('https://img/a?thumb')
+    })
+
+    it('offers a cover of unknown size without a size badge', async () => {
+      vi.stubGlobal('fetch', () => Promise.resolve(okResponse([makeCoverResult('https://img/a', 0, 0)])))
+      const wrapper = mountDrawer()
+      await (wrapper.vm as unknown as DrawerVm).performSearch()
+      await flushPromises()
+
+      const result = wrapper.get('button[aria-label^="Select Cover"]')
+      expect(result.text()).toContain('Select Cover')
+      expect(result.text()).not.toContain('0x0')
     })
 
     it('emits select and closes drawer when handleSelect is called', async () => {

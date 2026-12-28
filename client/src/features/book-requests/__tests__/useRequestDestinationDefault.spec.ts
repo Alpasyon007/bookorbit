@@ -36,7 +36,8 @@ async function freshBoth() {
     destination: module.useRequestDestinationDefault(),
     language: module.useRequestLanguageDefault(),
     requestLanguageOptions: module.requestLanguageOptions,
-    reset: module.resetRequestDefaults,
+    reset: module.resetRequestPreferences,
+    setups: module.useRequestLibrarySetups(),
   }
 }
 
@@ -378,6 +379,28 @@ describe('useRequestLanguageDefault', () => {
 
     await expect(oldSave).resolves.toBe(false)
     expect(language.defaultLanguage.value).toBe('it')
+  })
+
+  /** A setup names libraries of the account it was saved by, and decides what the next request form starts on. */
+  it("drops the previous account's library setups, and a read or save of theirs that lands later", async () => {
+    const { language, setups, reset } = await freshBoth()
+    apiMock.mockResolvedValueOnce(response({ settings: { librarySetups: [{ libraryId: 4, media: 'audiobook' }] } }))
+    await language.load()
+    expect(setups.setupFor(4)).not.toBeNull()
+
+    reset()
+    expect(setups.setupFor(4)).toBeNull()
+
+    const staleRead = deferredResponse()
+    apiMock.mockReturnValueOnce(staleRead.promise)
+    const oldSave = setups.saveSetup({ libraryId: 5, media: 'ebook' })
+    reset()
+    staleRead.resolve(response({ settings: { librarySetups: [{ libraryId: 4, media: 'audiobook' }] } }))
+
+    await expect(oldSave).resolves.toBe(false)
+    expect(setups.librarySetups.value).toEqual([])
+    // The save reads the list first, and without that answer it must not write to the next account.
+    expect(apiMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([])
   })
 
   it('offers only languages a release can be matched against, named and sorted for the reader', async () => {

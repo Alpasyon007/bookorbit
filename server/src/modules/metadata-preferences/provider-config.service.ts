@@ -37,7 +37,7 @@ const HARDCOVER_TEST_MAX_BYTES = 1024 * 1024;
 const AMAZON_TEST_QUERY = 'books';
 const PROVIDER_TEST_TIMEOUT_MS = 10_000;
 const DEFAULT_CONFIG: ProviderConfigurations = {
-  google: { enabled: false, apiKey: '' },
+  google: { enabled: false, apiKey: '', coverSearchEnabled: false },
   amazon: { enabled: true, domain: 'amazon.com', cookie: '' },
   goodreads: { enabled: true },
   hardcover: { enabled: false, apiKey: '' },
@@ -68,6 +68,7 @@ function mergeGoogleConfig(base: ProviderConfigurations['google'], value: unknow
   return {
     enabled: asBoolean(next.enabled, base.enabled),
     apiKey: asString(next.apiKey, base.apiKey),
+    coverSearchEnabled: asBoolean(next.coverSearchEnabled, base.coverSearchEnabled ?? false),
   };
 }
 
@@ -302,10 +303,10 @@ export class ProviderConfigService implements OnModuleInit {
       },
     };
 
-    if (!normalized.google.enabled || normalized.google.apiKey) return normalized;
+    if (normalized.google.apiKey) return normalized;
     return {
       ...normalized,
-      google: { ...normalized.google, enabled: false },
+      google: { ...normalized.google, enabled: false, coverSearchEnabled: false },
     };
   }
 

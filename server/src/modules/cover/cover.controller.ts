@@ -21,6 +21,12 @@ export class CoverController {
     return this.coverService.listCoverSources(user.id);
   }
 
+  @Get('cover/providers')
+  @RequirePermission(Permission.LibraryEditMetadata)
+  listProviders() {
+    return this.coverService.listProviders();
+  }
+
   @Get('cover/search')
   @RequirePermission(Permission.LibraryEditMetadata)
   async searchCovers(@Query() query: SearchCoversQueryDto, @Res({ passthrough: true }) response: FastifyReply, @CurrentUser() user: RequestUser) {
