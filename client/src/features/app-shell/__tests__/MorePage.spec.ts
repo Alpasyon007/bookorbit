@@ -49,13 +49,31 @@ vi.mock('@/features/jobs/composables/useJobsSummary', async (importOriginal) => 
 
 vi.mock('@/features/whats-new/composables/useWhatsNew', () => ({ useWhatsNew: () => ({ hasUnseen: ref(false) }) }))
 
+const appUpdate = vi.hoisted(() => ({ supported: false, available: false }))
+
+vi.mock('@/features/native/update/useAppUpdate', () => ({
+  useAppUpdate: () => ({
+    supported: appUpdate.supported,
+    available: computed(() => appUpdate.available),
+    release: ref(appUpdate.available ? { versionName: '3.14.0-custom.2' } : null),
+  }),
+}))
+
 vi.mock('@/components/legal/useLegalNotices', () => ({ useLegalNotices: () => ({ openLegalNotices: mocks.openLegalNotices }) }))
 
 const Page = { template: '<div />' }
 
 /** Every destination the page can link to, so RouterLink resolves them without the app's real router. */
 function linkedRoutes(): RouteRecordRaw[] {
-  const names = new Set<string>(['dashboard', 'app-more', 'whats-new', 'tools-entity-manager', 'tools-duplicate-books', 'tools-chapter-health'])
+  const names = new Set<string>([
+    'dashboard',
+    'app-more',
+    'app-update',
+    'whats-new',
+    'tools-entity-manager',
+    'tools-duplicate-books',
+    'tools-chapter-health',
+  ])
   for (const entry of SIDEBAR_NAV_REGISTRY) {
     if (typeof entry.to === 'object' && 'name' in entry.to) names.add(String(entry.to.name))
   }
@@ -183,5 +201,18 @@ describe('MorePage', () => {
     const account = wrapper!.get('[data-testid="more-account"]')
     expect(account.text()).toContain('Ada Reader')
     expect(account.attributes('href')).toBe('/settings-account-profile')
+  })
+
+  it('links to the app update only in an app that can update itself, and says when there is one', async () => {
+    await mountPage()
+    expect(wrapper!.find('[data-testid="more-app-update"]').exists()).toBe(false)
+    expect(wrapper!.find('[data-testid="more-update-available"]').exists()).toBe(false)
+
+    wrapper!.unmount()
+    Object.assign(appUpdate, { supported: true, available: true })
+    await mountPage()
+    expect(wrapper!.get('[data-testid="more-app-update"]').attributes('href')).toBe('/app-update')
+    expect(wrapper!.get('[data-testid="more-update-available"]').text()).toContain('3.14.0-custom.2')
+    Object.assign(appUpdate, { supported: false, available: false })
   })
 })

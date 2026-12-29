@@ -16,6 +16,9 @@ jobs:
   checks:
     if: github.repository != 'bookorbit/bookorbit'
     uses: ./.github/workflows/fork-checks.yml
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
   publish:
     name: Publish verified image

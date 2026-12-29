@@ -18,14 +18,19 @@ def keystorePropertiesFile = rootProject.file('keystore.properties')
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
 
+// A release passes its own version (scripts/fork/android-version.mjs); a build made by hand gets the base release's,
+// which every published revision of that release is newer than.
+def appVersionCode = (project.findProperty('appVersionCode') ?: '3140000') as int
+def appVersionName = project.findProperty('appVersionName') ?: '3.14.0-local'
+
 android {
     namespace = "app.bookorbitpp.android"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "app.bookorbitpp.android"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 31300
-        versionName "3.13.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

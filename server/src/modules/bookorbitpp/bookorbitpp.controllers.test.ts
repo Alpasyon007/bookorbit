@@ -5,12 +5,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { INTERACTIVE_ONLY_KEY } from '../../common/decorators/api-key-policy.decorator';
 import { PERMISSION_KEY } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { BookOrbitPpAppUpdateController } from './app-update-routes.controller';
 import { BookOrbitPpPersonalController } from './personal-routes.controller';
 import { BookOrbitPpReadingHelpController } from './reading-help-routes.controller';
 import { BookOrbitPpScanController } from './scan-routes.controller';
 import { BookOrbitPpStoryGuideController } from './story-guide-routes.controller';
 
-const CONTROLLERS = [BookOrbitPpPersonalController, BookOrbitPpReadingHelpController, BookOrbitPpScanController, BookOrbitPpStoryGuideController];
+const CONTROLLERS = [
+  BookOrbitPpAppUpdateController,
+  BookOrbitPpPersonalController,
+  BookOrbitPpReadingHelpController,
+  BookOrbitPpScanController,
+  BookOrbitPpStoryGuideController,
+];
 const user = { id: 7 } as RequestUser;
 
 describe('BookOrbit++ routes', () => {

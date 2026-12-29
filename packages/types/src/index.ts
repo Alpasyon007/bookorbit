@@ -75,6 +75,7 @@ export * from "./user-statistics";
 export * from "./migration";
 export * from "./notification";
 export * from "./app-info";
+export * from "./app-update";
 export * from "./release-notes";
 export * from "./series";
 export * from "./series-index";

@@ -12,6 +12,7 @@ declare module 'vue-router' {
 }
 
 export const APP_MORE_ROUTE_NAME = 'app-more'
+export const APP_UPDATE_ROUTE_NAME = 'app-update'
 
 export type AppTabId = 'home' | 'library' | 'search' | 'downloads' | 'more'
 
@@ -63,7 +64,7 @@ const TAB_ROUTE_NAMES: Record<Exclude<AppTabId, 'search'>, ReadonlySet<string>> 
   home: new Set(['dashboard']),
   library: new Set(libraryListRoutes),
   downloads: new Set(['offline-downloads', 'offline-library']),
-  more: new Set([APP_MORE_ROUTE_NAME, 'whats-new', ...otherListRoutes]),
+  more: new Set([APP_MORE_ROUTE_NAME, APP_UPDATE_ROUTE_NAME, 'whats-new', ...otherListRoutes]),
 }
 
 function routeName(route: Pick<RouteLocationNormalizedLoaded, 'name'>): string {

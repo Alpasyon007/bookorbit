@@ -34,6 +34,11 @@
         <item quantity="other">%1$d of %2$d files</item>
     </plurals>
 
+    <!-- app updates -->
+    <string name="update_channel">App updates</string>
+    <string name="update_installed">BookOrbit++ was updated</string>
+    <string name="update_installed_detail">Version %1$s is installed. Tap to open.</string>
+
     <!-- widget -->
     <string name="widget_label">Continue reading</string>
     <string name="widget_description">The book in progress, with its cover and progress. Open it, or start listening.</string>

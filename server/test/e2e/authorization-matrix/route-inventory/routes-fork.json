@@ -388,5 +388,31 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "interactive"
+  },
+  {
+    "file": "server/src/modules/bookorbitpp/app-update-routes.controller.ts",
+    "className": "BookOrbitPpAppUpdateController",
+    "methodName": "getUpdate",
+    "httpMethod": "GET",
+    "path": "/bookorbitpp/app-update",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "interactive"
+  },
+  {
+    "file": "server/src/modules/bookorbitpp/app-update-routes.controller.ts",
+    "className": "BookOrbitPpAppUpdateController",
+    "methodName": "downloadPackage",
+    "httpMethod": "GET",
+    "path": "/bookorbitpp/app-update/package",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "interactive"
   }
 ]

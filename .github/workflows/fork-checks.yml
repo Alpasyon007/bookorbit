@@ -7,6 +7,12 @@ on:
     branches: ["custom/**"]
   workflow_dispatch:
   workflow_call:
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        description: The keystore that signs the Android app, base64 encoded. Without it a release carries no app.
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
     outputs:
       image-artifact:
         description: Archive containing the tested image from this run.
@@ -151,9 +157,55 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  android:
+    name: Build and test Android app
+    needs: context
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up release toolchain
+        uses: ./.github/actions/fork-setup
+      - name: Bundle the web client into the app
+        run: |
+          pnpm --filter client run build:app
+          pnpm --dir mobile install --frozen-lockfile
+          pnpm --dir mobile exec cap sync android
+      - name: Install the Android platform the app compiles against
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+      - name: Test and build the app
+        working-directory: mobile/android
+        env:
+          VERSION: ${{ needs.context.outputs.version }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          mapfile -t VERSION_FLAGS < <(node ../../scripts/fork/android-version.mjs "$VERSION")
+          test "${#VERSION_FLAGS[@]}" -eq 2
+          sh ./gradlew --no-daemon "${VERSION_FLAGS[@]}" testDebugUnitTest assembleRelease
+      # GitHub drops a job output that contains a secret, and a debug keystore's password is "android".
+      - name: Name this run's app
+        id: name
+        run: echo "artifact=fork-app-${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      # Signed later, on a runner where no dependency has run.
+      - name: Upload the app without the release signature
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
   image:
     name: Build and smoke-test image
-    needs: context
+    needs: [context, android]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -176,6 +228,32 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Download this run's app
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ${{ needs.android.outputs.artifact }}
+          path: ${{ runner.temp }}/android
+      - name: Sign the app and place it in the image context
+        env:
+          VERSION: ${{ needs.context.outputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          ANDROID_KEYSTORE_BASE64: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          PACKAGE=(node scripts/fork/package-android.mjs --apk "$RUNNER_TEMP/android/app-release.apk" --out mobile/release --version "$VERSION")
+          if [[ "$REF_TYPE" != tag ]]; then
+            # Never published: the build's throwaway debug key is enough to test the way to the server.
+            "${PACKAGE[@]}"
+          elif [[ -n "$ANDROID_KEYSTORE_BASE64" ]]; then
+            KEYSTORE="$RUNNER_TEMP/release.keystore"
+            trap 'rm -f "$KEYSTORE"' EXIT
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            "${PACKAGE[@]}" --keystore "$KEYSTORE"
+          else
+            echo "::warning title=This release carries no Android app::Set the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets, see docs/FORK_WORKFLOW.md."
+          fi
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
       - name: Build without publishing
@@ -200,6 +278,7 @@ jobs:
           IMAGE: bookorbit-checked:${{ github.sha }}
           FORK_SMOKE_VERSION: ${{ needs.context.outputs.version }}
           FORK_SMOKE_BASE_URL: http://127.0.0.1:3000
+          FORK_SMOKE_APP_RELEASE: mobile/release/release.json
           SETUP_BOOTSTRAP_TOKEN: fork-smoke-disposable-setup-token
         run: |
           docker run --detach --name bookorbit-fork-smoke --network host \
@@ -255,7 +334,7 @@ jobs:
   gate:
     name: Fork checks passed
     if: always() && github.repository != 'bookorbit/bookorbit'
-    needs: [context, verify, e2e, image]
+    needs: [context, verify, e2e, android, image]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

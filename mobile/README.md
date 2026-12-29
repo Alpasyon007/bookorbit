@@ -26,6 +26,19 @@ A personal Android app for the fork, built with Capacitor around the fork's own 
 - **Save file to device**: the book page's secondary action saves the original file to the Downloads folder; images from Year in Review open the share sheet.
 - **Share or "Open with"** ebooks, comics and audiobooks from other apps to upload them to the Library Dock.
 - **OIDC** sign-in runs inside the app; Google sign-in opens a Custom Tab and returns with "Continue in BookOrbit++".
+- **App updates** come from the server you are signed in to, see below.
+
+## Updates from the server
+
+A released server image carries the app built from the same tag. The app asks its server for that version when it opens, and again when it comes back after six hours. A newer one shows once as a notice, then as a badge on More and a card on top of that page. More > App update downloads it with progress and opens Android's own confirmation. Nothing downloads or installs until you press Update, and Android always asks before it installs. The first time it also asks you to allow installs from BookOrbit++. Play Protect may offer to scan a build it has not seen.
+
+- **What is checked**: the file's size and SHA-256 against the server's description, then its app id, signing key, version and minimum Android version as Android reads them. The digest is taken again from the bytes handed to the installer, and Android verifies the signature itself. An older version, another app or another key is never installed, whatever the server claims.
+- **When something fails**: the installed app is not touched. A dropped download continues where it stopped, a file that does not match is deleted, and the page says why.
+- **App and server on different versions**: an app newer than its server is told there is nothing to install. A server without the update route, such as an official BookOrbit server, simply offers none.
+- **Sign-in**: `GET /api/v1/bookorbitpp/app-update` and `/app-update/package` need a signed-in session and refuse API keys. A stranger learns neither the server's version nor gets the file. If an old app can no longer sign in, sign in on the server's website in the phone's browser and open `/api/v1/bookorbitpp/app-update/package` there.
+- **Getting it the first time**: an app from before this feature needs one last manual install. The same browser address works for that.
+
+There is no iOS app. iOS does not let an app install another version of itself: a future one would update through TestFlight, the App Store or a sideloading tool, and at most fetch its web part from the server.
 
 ## Requirements
 
@@ -44,6 +57,12 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 cd android; .\gradlew.bat assembleDebug
 ```
 
-Use `.\gradlew.bat assembleRelease` for a release build (`android/app/build/outputs/apk/release/app-release.apk`): it is shrunk with R8. To sign it with your own key, create one with `keytool -genkeypair -v -keystore bookorbitpp-release.jks -alias bookorbitpp -keyalg RSA -keysize 4096 -validity 10000` in `mobile/android/` and describe it in `mobile/android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); both are kept out of git. Without that file the release build is signed with the debug key, so it installs over a debug build. Switching to your own key later needs one uninstall, because Android only updates an app signed with the same key.
+Use `.\gradlew.bat assembleRelease` for a release build (`android/app/build/outputs/apk/release/app-release.apk`): it is shrunk with R8. To sign it with your own key, create one with `keytool -genkeypair -v -keystore bookorbitpp-release.jks -alias bookorbitpp -keyalg RSA -keysize 4096 -validity 10000` in `mobile/android/` and describe it in `mobile/android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); both are kept out of git. Without that file the release build is signed with the debug key, so it installs over a debug build. Switching to your own key later needs one uninstall, because Android only updates an app signed with the same key. Releases must be signed with the key your phone's app has, see [Android app in the image](../docs/FORK_WORKFLOW.md#android-app-in-the-image).
+
+A build made by hand is version `3140000`, just below the first custom release of that base. To install one over a later release, give it that release's version (from `mobile/android/`):
+
+```powershell
+.\gradlew.bat assembleRelease (node ..\..\scripts\fork\android-version.mjs v3.14.0-custom.2)
+```
 
 The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it with `adb install -r` or copy it to the phone. Rebuild the client and run `npx cap sync android` again after changing anything in `client/`.

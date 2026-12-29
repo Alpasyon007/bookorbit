@@ -1,11 +1,13 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSidebarDataSync } from '@/composables/useSidebarDataSync'
 import { useSidebarNav, type ResolvedSidebarNavEntry, type SidebarZoneId } from '@/composables/useSidebarNav'
 import { SIDEBAR_SECTIONS } from '@/composables/useSidebarSections'
 import { followJobsSummary } from '@/features/jobs/composables/useJobsSummary'
-import { TAB_NAV_ENTRY_IDS } from '../lib/app-tabs'
+import { startAppUpdateChecks } from '@/features/native/update/app-update-checks'
+import { useAppUpdate } from '@/features/native/update/useAppUpdate'
+import { APP_UPDATE_ROUTE_NAME, TAB_NAV_ENTRY_IDS } from '../lib/app-tabs'
 import { setAppTabBadge } from './useAppTabBadges'
 
 export interface MoreNavGroup {
@@ -26,6 +28,7 @@ export function useAppShellNav() {
   const { t } = useI18n()
   const route = useRoute()
   const { zones, jobsAllowed } = useSidebarNav(() => outstandingRequests.value())
+  const { available: updateAvailable } = useAppUpdate()
 
   const listIndexEntries = computed<ResolvedSidebarNavEntry[]>(() =>
     SIDEBAR_SECTIONS.filter((section) => section.kind !== 'library' && section.indexRouteName).map((section) => ({
@@ -49,9 +52,11 @@ export function useAppShellNav() {
       .filter((group) => group.entries.length > 0),
   )
 
-  /** Work waiting on the user (dock files, requests, jobs): what the More tab's badge counts. */
+  /** Work waiting on the user (dock files, requests, jobs, a newer app): what the More tab's badge counts. */
   const attention = computed(() =>
-    groups.value.flatMap((group) => group.entries).reduce((sum, entry) => sum + (entry.badge?.tone === 'accent' ? entry.badge.value : 0), 0),
+    groups.value
+      .flatMap((group) => group.entries)
+      .reduce((sum, entry) => sum + (entry.badge?.tone === 'accent' ? entry.badge.value : 0), updateAvailable.value ? 1 : 0),
   )
 
   return { groups, attention, jobsAllowed }
@@ -59,10 +64,13 @@ export function useAppShellNav() {
 
 /**
  * Keeps what the sidebar would have kept current while the app shell replaces it: the lists and
- * badges it syncs, the jobs summary, and the More tab's badge. Call once, from the layout.
+ * badges it syncs, the jobs summary, and the More tab's badge. It also looks for a newer app. Call
+ * once, from the layout.
  */
 export function startAppShellSync(): void {
   const { t } = useI18n()
+  const router = useRouter()
+  startAppUpdateChecks(() => void router.push({ name: APP_UPDATE_ROUTE_NAME }))
   const { outstandingRequestTotal } = useSidebarDataSync()
   outstandingRequests.value = () => outstandingRequestTotal.value
   const { attention, jobsAllowed } = useAppShellNav()

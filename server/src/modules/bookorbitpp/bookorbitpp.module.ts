@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AchievementModule } from '../achievement/achievement.module';
+import { AppUpdateModule } from '../app-update/app-update.module';
 import { NotebookModule } from '../notebook/notebook.module';
 import { PageLocatorModule } from '../page-locator/page-locator.module';
 import { ReadingHelpModule } from '../reading-help/reading-help.module';
@@ -10,6 +11,7 @@ import { UserPreferencesModule } from '../user-preferences/user-preferences.modu
 import { VisionScanModule } from '../vision-scan/vision-scan.module';
 import { VisualMatchModule } from '../visual-match/visual-match.module';
 import { YearReviewModule } from '../year-review/year-review.module';
+import { BookOrbitPpAppUpdateController } from './app-update-routes.controller';
 import { BookOrbitPpPersonalController } from './personal-routes.controller';
 import { BookOrbitPpReadingHelpController } from './reading-help-routes.controller';
 import { BookOrbitPpScanController } from './scan-routes.controller';
@@ -24,6 +26,7 @@ import { BookOrbitPpStoryGuideController } from './story-guide-routes.controller
 @Module({
   imports: [
     AchievementModule,
+    AppUpdateModule,
     NotebookModule,
     PageLocatorModule,
     ReadingHelpModule,
@@ -34,6 +37,12 @@ import { BookOrbitPpStoryGuideController } from './story-guide-routes.controller
     VisualMatchModule,
     YearReviewModule,
   ],
-  controllers: [BookOrbitPpPersonalController, BookOrbitPpReadingHelpController, BookOrbitPpScanController, BookOrbitPpStoryGuideController],
+  controllers: [
+    BookOrbitPpAppUpdateController,
+    BookOrbitPpPersonalController,
+    BookOrbitPpReadingHelpController,
+    BookOrbitPpScanController,
+    BookOrbitPpStoryGuideController,
+  ],
 })
 export class BookOrbitPpModule {}

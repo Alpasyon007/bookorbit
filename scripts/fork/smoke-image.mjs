@@ -5,6 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 import { parseCustomVersion } from "./release-version.mjs";
+import { checkAppPackage } from "./smoke-app-package.mjs";
 
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
@@ -206,12 +207,17 @@ export async function smokeImage({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const baseUrl = process.env.FORK_SMOKE_BASE_URL ?? "http://127.0.0.1:3000";
+  let appPackage;
   smokeImage({
-    baseUrl: process.env.FORK_SMOKE_BASE_URL ?? "http://127.0.0.1:3000",
+    baseUrl,
     expectedVersion: process.env.FORK_SMOKE_VERSION,
     setupToken: process.env.SETUP_BOOTSTRAP_TOKEN,
+    onAuthenticated: async ({ token }) => {
+      appPackage = await checkAppPackage({ baseUrl, token, releasePath: process.env.FORK_SMOKE_APP_RELEASE });
+    },
   }).then(
-    ({ checks }) => console.log(`Container smoke checks passed: ${checks.join(", ")}`),
+    ({ checks }) => console.log(`Container smoke checks passed: ${[...checks, appPackage].join(", ")}`),
     (error) => {
       console.error(`Container smoke checks failed: ${error.message}`);
       process.exitCode = 1;

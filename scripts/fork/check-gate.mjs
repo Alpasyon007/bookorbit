@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 
 export function assertChecksPassed(results) {
-  for (const job of ["context", "verify", "e2e", "image"]) {
+  for (const job of ["context", "verify", "e2e", "android", "image"]) {
     assert.equal(results?.[job]?.result, "success", `Required check ${job} did not succeed`);
   }
 }

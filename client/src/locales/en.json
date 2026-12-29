@@ -23164,6 +23164,52 @@
         }
       }
     },
+    "appUpdate": {
+      "title": "App update",
+      "notice": "BookOrbit++ {version} is ready on your server",
+      "view": "View",
+      "availableTitle": "App update available",
+      "version": "Version {version}",
+      "installed": "Installed",
+      "offered": "On your server",
+      "check": "Check again",
+      "checking": "Checking your server...",
+      "checkFailed": "Could not check for an update. See that the server is running and try again.",
+      "update": "Update ({size})",
+      "downloading": "Downloading the update...",
+      "progress": "{done} of {total} ({percent})",
+      "install": "Install",
+      "installing": "Opening the installer...",
+      "kept": "Android asks you to confirm, then closes the app to replace it. Your sign-in and downloaded books stay.",
+      "permission": "The first time, Android also asks you to allow installs from BookOrbit++.",
+      "status": {
+        "available": "A newer app is ready to download.",
+        "ready": "The update is downloaded and checked. Install it when you are ready.",
+        "current": "Your app is up to date.",
+        "appNewer": "Your app is newer than this server. There is nothing to install.",
+        "notOffered": "This server does not offer app updates.",
+        "otherApp": "The package on this server belongs to another app, so it cannot update this one.",
+        "otherKey": "The package on this server is signed with a different key, and Android does not allow that as an update. To switch, uninstall this app and install the new one by hand. Books downloaded in the app are removed with it.",
+        "androidTooOld": "The new version needs a newer Android than this device has."
+      },
+      "failures": {
+        "INVALID": "The server described the update in a way this app does not understand.",
+        "BUSY": "Another update is already downloading.",
+        "CANCELLED": "Cancelled. Nothing was changed, and what was downloaded is kept.",
+        "UNREACHABLE": "The connection to your server was lost. Try again to continue where it stopped.",
+        "SIGNED_OUT": "Your session has ended. Sign in again, then update.",
+        "GONE": "Your server has a different version now. Try again to get it.",
+        "SERVER_ERROR": "Your server could not send the update. Try again later or check its logs.",
+        "STORAGE": "There is not enough free space for the update. Free some up and try again.",
+        "CORRUPT": "The downloaded file did not match what the server described, so it was deleted. Try again.",
+        "OTHER_APP": "The downloaded file belongs to another app, so it was deleted.",
+        "OTHER_KEY": "The downloaded file is signed with a different key, so Android will not use it to update this app.",
+        "NOT_NEWER": "The downloaded file is not newer than your app, so it was deleted.",
+        "ANDROID_TOO_OLD": "This device cannot run the new version.",
+        "BLOCKED": "This device blocked the install. Check that installs from BookOrbit++ are allowed in Android settings.",
+        "FAILED": "The update could not be installed. Your current app is unchanged."
+      }
+    },
     "readerChrome": {
       "header": {
         "more": "More reader actions",

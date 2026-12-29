@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ChevronRight, Info, LayoutGrid, LogOut, Sparkles } from '@lucide/vue'
+import { ChevronDown, ChevronRight, Info, LayoutGrid, LogOut, Smartphone, Sparkles } from '@lucide/vue'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import SidebarBadge from '@/components/sidebar/SidebarBadge.vue'
@@ -11,9 +11,11 @@ import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import { nativeServerOrigin } from '@/features/native/net/server-origin'
+import { useAppUpdate } from '@/features/native/update/useAppUpdate'
 import { visibleSettingsNav, type SettingsNavItem } from '@/features/settings/lib/settings-nav'
 import { useWhatsNew } from '@/features/whats-new/composables/useWhatsNew'
 import { useAppShellNav } from '../composables/useAppShellNav'
+import { APP_UPDATE_ROUTE_NAME } from '../lib/app-tabs'
 
 type SettingsRow = { kind: 'heading'; id: string; labelKey: string } | { kind: 'link'; id: string; item: SettingsNavItem }
 
@@ -24,6 +26,7 @@ const { showBookRequests } = useBookRequestVisibility()
 const { hasUnseen: hasUnseenWhatsNew } = useWhatsNew()
 const { openLegalNotices } = useLegalNotices()
 const { groups } = useAppShellNav()
+const { supported: canUpdateApp, available: updateAvailable, release: appRelease } = useAppUpdate()
 
 const serverAddress = nativeServerOrigin()
 
@@ -101,6 +104,17 @@ const accountClass = `${SURFACE} flex items-center gap-3.5 px-3.5 py-3 text-fore
       <ChevronRight :size="18" class="shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
     </RouterLink>
 
+    <RouterLink v-if="updateAvailable && appRelease" :to="{ name: APP_UPDATE_ROUTE_NAME }" :class="accountClass" data-testid="more-update-available">
+      <Smartphone :size="22" class="shrink-0 text-primary" aria-hidden="true" />
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[15px] font-semibold">{{ t('bookorbitpp.appUpdate.availableTitle') }}</span>
+        <span class="block truncate text-[13px] text-muted-foreground">{{
+          t('bookorbitpp.appUpdate.version', { version: appRelease.versionName })
+        }}</span>
+      </span>
+      <ChevronRight :size="18" class="shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+    </RouterLink>
+
     <section v-for="group in groups" :key="group.id" data-testid="more-group">
       <h2 v-if="group.labelKey" class="sidebar-section-label px-3.5 pb-2">{{ t(group.labelKey) }}</h2>
       <ul :class="cardClass">
@@ -162,6 +176,12 @@ const accountClass = `${SURFACE} flex items-center gap-3.5 px-3.5 py-3 text-fore
             role="img"
             :aria-label="t('components.appHeader.newReleaseNotes')"
           />
+        </RouterLink>
+      </li>
+      <li v-if="canUpdateApp">
+        <RouterLink :to="{ name: APP_UPDATE_ROUTE_NAME }" :class="rowClass" data-testid="more-app-update">
+          <Smartphone :size="19" class="shrink-0 text-primary" aria-hidden="true" />
+          <span class="min-w-0 flex-1 truncate">{{ t('bookorbitpp.appUpdate.title') }}</span>
         </RouterLink>
       </li>
       <li>

@@ -26,6 +26,7 @@ import app.bookorbitpp.android.selection.QuietSelectionPlugin;
 import app.bookorbitpp.android.share.SharePlugin;
 import app.bookorbitpp.android.signin.SignInFlow;
 import app.bookorbitpp.android.text.TextRecognitionPlugin;
+import app.bookorbitpp.android.update.AppUpdatePlugin;
 import app.bookorbitpp.android.widget.WidgetIntents;
 import app.bookorbitpp.android.widget.WidgetPlugin;
 import com.getcapacitor.BridgeActivity;
@@ -64,6 +65,7 @@ public class MainActivity extends BridgeActivity implements StorageAccess.Host, 
         registerPlugin(app.bookorbitpp.android.systembars.ImmersiveModePlugin.class);
         registerPlugin(QuietSelectionPlugin.class);
         registerPlugin(BackPlugin.class);
+        registerPlugin(AppUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // No WebView on this device: Capacitor shows its own notice and there is nothing to wire up.

@@ -64,11 +64,36 @@ The required checks are:
 2. Fork formatting, workflow validation and failure-path tests; application lint, type checks, unit tests, and client/server production builds.
 3. `book-api-contract`, `authorization-matrix`, `book-requests`, `metadata-http-providers`, `bulk-runs`, `story-guides`, `read-aloud-jobs`, `app-attest-enforcement`, `story-guide-copies`, `story-guide-fixes`, `magazines`, `cawpile-ratings` and `series-units` E2E suites, each using its own disposable PostgreSQL 18/pgvector service. Empty test selections fail.
 4. Build the production image without publishing, then run its real entrypoint against a fresh disposable database. Upgrade separate databases from the pinned published `v3.9.0-custom.2` image and pinned published `v3.12.0-custom.3` and official `v3.13.0` images. Preserve synthetic users, libraries, books, fractional series memberships, providers, preferences and bulk run data. Assert upstream editions, series units, read-only libraries and half-star schema, exact migration counts, and Story Guide kind support. Restart each upgraded image and verify no migrations repeat. Verify setup, login/session, empty library browsing/search, app version and built client assets.
-5. A final gate requires every job to report `success`. Failed, cancelled, skipped or missing checks block publication.
+5. Build the BookOrbit++ Android app from the same commit and run its unit tests. The image check packs it into the image, then verifies that both app update routes need a session and that the served package matches its description byte for byte.
+6. A final gate requires every job to report `success`. Failed, cancelled, skipped or missing checks block publication.
 
 On a release tag, the smoke-tested image is saved as a one-day artifact. Only after the gate passes can the separate publishing job download that run's archive, verify the loaded Docker image ID and revision/version labels, log in to GHCR and push it. It then pulls the published image and verifies the same image ID. `scripts/fork/publish-image.mjs` checks the existing `latest` through authenticated GHCR requests and promotes it only when appropriate, verifying the alias digest and image ID before recording success. Registry/authentication failures block promotion; only an explicit missing-manifest response permits the first alias. The job summary records the versioned image and alias digests. There is no second build. Verification jobs have only `contents: read`; only publishing receives `packages: write`. Branch and PR runs cannot publish. No manual publish bypass is provided.
 
 The gate verifies a clean database install. Continue testing restored production backups before deploying schema changes. Add feature-specific E2E suites to the fork matrix when a patch needs them, including paths outside the current API and provider checks.
+
+### Android app in the image
+
+Each release image carries the Android app built from the same tag, and the server offers it to installed apps as an update ([how the app uses it](../mobile/README.md#updates-from-the-server)). There is nothing to copy: pushing the release tag builds, signs, packs and tests it.
+
+The `android` job runs Gradle and the npm dependencies without any key. The `image` job then signs the finished package on a runner where no dependency has run, and only on a release tag. `scripts/fork/package-android.mjs` checks the app id, version and single signer, and writes `bookorbitpp.apk` and `release.json` to `mobile/release/`, which the Dockerfile copies to `/app/app-release`. A branch build uses Gradle's throwaway debug key, and that image is never published.
+
+Signing needs two repository secrets:
+
+| Secret                      | Value                                                    |
+| --------------------------- | -------------------------------------------------------- |
+| `ANDROID_KEYSTORE_BASE64`   | The keystore file, base64 encoded, holding one key       |
+| `ANDROID_KEYSTORE_PASSWORD` | Its password, which must also be the password of the key |
+
+**Android updates an app only with a package signed by the same key.** Apps built by hand without `keystore.properties` carry the debug key of the computer that built them (`%USERPROFILE%\.android\debug.keystore`, password `android`). Use that keystore to update them in place. Any other key needs one uninstall on each phone, which removes the books downloaded in the app. Keep a backup of the keystore: without it no installed app can be updated again.
+
+```powershell
+gh secret set ANDROID_KEYSTORE_BASE64 --repo Alpasyon007/bookorbit --body ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore")))
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo Alpasyon007/bookorbit --body android
+```
+
+Without the secrets a release still publishes. The run shows a warning, the image has no app, and the server says it offers no update. The published image is public, so once they are set anyone can take the app out of it; [Licence obligations](#licence-obligations) covers the name it may carry.
+
+`scripts/fork/android-version.mjs` turns the tag into Android's version: `v3.14.0-custom.2` is version code `3140002`. Minor, patch and custom revision have two digits each, and the script stops a release that would need a third.
 
 ### UK metadata companion image
 
@@ -78,14 +103,14 @@ The workflow installs the provider's locked dependencies, checks formatting, run
 
 ### Portable patch boundaries
 
-| Fork-owned boundary                           | Purpose                                             | Upstream dependency to check on upgrade                   |
-| --------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------- |
-| `.github/workflows/fork-checks.yml`           | Check orchestration and image verification          | Package scripts, E2E suite IDs and Dockerfile             |
-| `.github/workflows/custom-image.yml`          | Tag-only publication of the tested artifact         | Reusable workflow outputs and Docker image labels         |
-| `.github/workflows/uk-metadata-image.yml`     | Independent provider checks and tag-only publishing | Companion package manifest and HTTP provider contract     |
-| `.github/actions/fork-setup/action.yml`       | Thin toolchain adapter                              | Manifest pin and Docker base declaration                  |
-| `scripts/fork/`                               | Gate logic and disposable-container smoke contract  | Public authentication, library and app-info API contracts |
-| `docs/FORK_WORKFLOW.md`, `docs/PATCH_PLAN.md` | Porting procedure and patch inventory               | Current stable base and retained patch decisions          |
+| Fork-owned boundary                           | Purpose                                                               | Upstream dependency to check on upgrade                   |
+| --------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------- |
+| `.github/workflows/fork-checks.yml`           | Check orchestration and image verification                            | Package scripts, E2E suite IDs and Dockerfile             |
+| `.github/workflows/custom-image.yml`          | Tag-only publication of the tested artifact                           | Reusable workflow outputs and Docker image labels         |
+| `.github/workflows/uk-metadata-image.yml`     | Independent provider checks and tag-only publishing                   | Companion package manifest and HTTP provider contract     |
+| `.github/actions/fork-setup/action.yml`       | Thin toolchain adapter                                                | Manifest pin and Docker base declaration                  |
+| `scripts/fork/`                               | Gate logic, disposable-container smoke contract and Android packaging | Public authentication, library and app-info API contracts |
+| `docs/FORK_WORKFLOW.md`, `docs/PATCH_PLAN.md` | Porting procedure and patch inventory                                 | Current stable base and retained patch decisions          |
 
 No upstream workflow, package script, Dockerfile or application source file is changed by this foundation. Reapply the fork-owned files together, then run the checks on the new base. A changed toolchain declaration or API contract should fail visibly so the small adapter or smoke contract can be reviewed.
 
