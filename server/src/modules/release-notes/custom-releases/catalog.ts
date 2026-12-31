@@ -2,6 +2,26 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.14.0-custom.3',
+    name: 'Custom revision 3: Android app download',
+    date: '2026-12-31',
+    highlights: [
+      {
+        icon: 'Smartphone',
+        title: 'Download the Android app from the website',
+        body: 'Open Settings > Custom Patches > Preferences and press Download to get the BookOrbit++ Android app from your server.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.14.0-custom.3',
+    changelogBody: [
+      '### Custom changes',
+      '- Add a download button for the BookOrbit++ Android app to the custom patch preferences. It shows the version and size, and says so when the server does not include the app.',
+      '',
+      'This revision adds no database migrations. This is a modified fork, not an official release.',
+    ].join('\n'),
+  },
+  {
     version: 'v3.14.0-custom.2',
     name: 'BookOrbit 3.14 with username changes and app updates',
     date: '2026-12-31',
