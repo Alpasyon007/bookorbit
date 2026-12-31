@@ -544,6 +544,15 @@ describe('DashboardWidgetService', () => {
   });
 
   describe('getYearProjection', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-09-27T12:00:00Z'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('returns projection data', async () => {
       const { service, widgetRepo, libraryService } = makeService();
       libraryService.findAccessibleLibraryIds.mockResolvedValue([1]);
@@ -556,7 +565,23 @@ describe('DashboardWidgetService', () => {
 
       const result = await service.getYearProjection(makeUser());
       expect(result.projectedBooks).toBeGreaterThanOrEqual(10);
-      expect(result.daysRemaining).toBeGreaterThan(0);
+      expect(result.daysRemaining).toBe(95);
+    });
+
+    it('projects only the finished books on the last day of the year', async () => {
+      vi.setSystemTime(new Date('2026-12-31T12:00:00Z'));
+      const { service, widgetRepo, libraryService } = makeService();
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([1]);
+      widgetRepo.getYearProjectionData.mockResolvedValue({
+        booksCompletedYtd: 10,
+        pagesReadLast30Days: 900,
+        hoursReadLast30Days: 30,
+        booksCompletedLast30Days: 3,
+      });
+
+      const result = await service.getYearProjection(makeUser());
+      expect(result.projectedBooks).toBe(10);
+      expect(result.daysRemaining).toBe(0);
     });
   });
 
