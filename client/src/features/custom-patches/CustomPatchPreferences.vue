@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
+import { isNativeApp } from '@/features/native/platform'
+import AndroidAppDownload from './components/AndroidAppDownload.vue'
 import PatchChoice from './components/PatchChoice.vue'
 import PatchToggle from './components/PatchToggle.vue'
 import PatchDraftActions from './components/PatchDraftActions.vue'
@@ -24,6 +26,8 @@ const { draft, saving, saveFailed, savedStatus, isDirty, restoreDefaults, discar
   normalize: (settings) => ({ ...settings, seriesGrid: { ...settings.seriesGrid, standaloneLabel: settings.seriesGrid.standaloneLabel.trim() } }),
 })
 
+/** The app updates itself from its own page, and a browser download would not start there. */
+const showAppDownload = !isNativeApp()
 const canUseRequests = computed(() => showBookRequests.value && hasPermission(Permission.BookRequestAccess))
 const canEditCovers = computed(() => hasPermission(Permission.LibraryEditMetadata))
 const canManageProviders = computed(() => hasPermission(Permission.ManageMetadataConfig))
@@ -71,6 +75,7 @@ function handleRetry() {
   </div>
   <p v-else-if="!loaded" class="settings-loading-state" role="status">{{ t('common.loading') }}</p>
   <div v-else class="flex flex-col gap-6">
+    <AndroidAppDownload v-if="showAppDownload" />
     <section aria-labelledby="custom-patches-grid-title">
       <h3 id="custom-patches-grid-title" class="settings-group-label">{{ t('settings.customPatches.grid.title') }}</h3>
       <p v-if="!policy.seriesGridEnabled" class="settings-hint mb-2">{{ t('settings.customPatches.policyDisabled') }}</p>

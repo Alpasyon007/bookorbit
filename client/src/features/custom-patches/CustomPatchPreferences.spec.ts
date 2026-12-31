@@ -11,6 +11,7 @@ const loadFailed = ref(false)
 const load = vi.fn<() => Promise<boolean>>()
 const savePreferences = vi.fn<(settings: CustomPatchPreferences) => Promise<boolean>>()
 const permissions = new Set<string>()
+const isNativeApp = vi.hoisted(() => vi.fn<() => boolean>(() => false))
 
 vi.mock('./composables/useCustomPatchSettings', () => ({
   useCustomPatchSettings: () => ({ preferences, policy, loaded, loadFailed, load, savePreferences }),
@@ -20,8 +21,10 @@ vi.mock('@/features/book-requests/composables/useBookRequestVisibility', () => (
   useBookRequestVisibility: () => ({ showBookRequests: ref(true) }),
 }))
 
+vi.mock('@/features/native/platform', () => ({ isNativeApp }))
+
 function mountPage() {
-  return mount(CustomPatchPreferencesPage, { global: { stubs: { RouterLink: RouterLinkStub } } })
+  return mount(CustomPatchPreferencesPage, { global: { stubs: { RouterLink: RouterLinkStub, AndroidAppDownload: true } } })
 }
 
 function button(wrapper: ReturnType<typeof mountPage>, label: string) {
@@ -37,12 +40,19 @@ describe('Custom Patch Preferences', () => {
     loaded.value = true
     loadFailed.value = false
     permissions.clear()
+    isNativeApp.mockReturnValue(false)
     load.mockReset()
     savePreferences.mockReset()
     savePreferences.mockImplementation(async (value) => {
       preferences.value = value
       return true
     })
+  })
+
+  it('offers the Android app on the website and not inside the app', () => {
+    expect(mountPage().find('android-app-download-stub').exists()).toBe(true)
+    isNativeApp.mockReturnValue(true)
+    expect(mountPage().find('android-app-download-stub').exists()).toBe(false)
   })
 
   it('loads existing values; only saved trimmed changes become active and restore is a draft', async () => {

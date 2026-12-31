@@ -36,7 +36,7 @@ A released server image carries the app built from the same tag. The app asks it
 - **When something fails**: the installed app is not touched. A dropped download continues where it stopped, a file that does not match is deleted, and the page says why.
 - **App and server on different versions**: an app newer than its server is told there is nothing to install. A server without the update route, such as an official BookOrbit server, simply offers none.
 - **Sign-in**: `GET /api/v1/bookorbitpp/app-update` and `/app-update/package` need a signed-in session and refuse API keys. A stranger learns neither the server's version nor gets the file. If an old app can no longer sign in, sign in on the server's website in the phone's browser and open `/api/v1/bookorbitpp/app-update/package` there.
-- **Getting it the first time**: an app from before this feature needs one last manual install. The same browser address works for that.
+- **Getting it the first time**: an app from before this feature needs one last manual install. Download it on the website under Settings > Custom Patches > Preferences, or use the same browser address.
 
 There is no iOS app. iOS does not let an app install another version of itself: a future one would update through TestFlight, the App Store or a sideloading tool, and at most fetch its web part from the server.
 

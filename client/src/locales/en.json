@@ -5520,6 +5520,15 @@
       "restore": "Restore defaults",
       "discard": "Discard changes",
       "policyDisabled": "This feature is unavailable on this server. Your preferences are kept.",
+      "androidApp": {
+        "title": "Android app",
+        "name": "BookOrbit++ for Android",
+        "details": "Version {version}, {size}",
+        "installHint": "Open the downloaded file on your phone to install it. Android may ask you to allow installs from your browser.",
+        "download": "Download",
+        "notOffered": "This server does not include the Android app.",
+        "failed": "Could not get the app from your server. Try again."
+      },
       "preferences": {
         "nav": "Preferences",
         "title": "Custom Patch Preferences",

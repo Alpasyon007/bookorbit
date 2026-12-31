@@ -620,7 +620,7 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         descriptionKey: 'settings.customPatches.preferences.scope',
         icon: SlidersHorizontal,
         keywords:
-          'patch feature series grid membership priority hierarchy child series sort reverse standalone sidebar promotions request cover sources',
+          'patch feature series grid membership priority hierarchy child series sort reverse standalone sidebar promotions request cover sources android app apk download',
       },
       {
         id: 'custom-patch-policy',
