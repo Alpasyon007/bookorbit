@@ -2,6 +2,43 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.14.0-custom.1',
+    name: 'BookOrbit 3.14 with username changes and app updates',
+    date: '2026-12-31',
+    highlights: [
+      {
+        icon: 'UserPen',
+        title: 'Administrators can change usernames',
+        body: 'Edit a username in the user form. The person stays signed in, and the audit log keeps their earlier events with them.',
+        media: [],
+      },
+      {
+        icon: 'Smartphone',
+        title: 'Android app updates from your server',
+        body: 'When a release carries the BookOrbit++ Android app, the app can download it from your server and hand it to Android to install.',
+        media: [],
+      },
+      {
+        icon: 'BookOpen',
+        title: 'Built on BookOrbit 3.14',
+        body: 'Narrator requests, audiobook Up Next, Discover and reading session edits join the custom features.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.14.0-custom.1',
+    changelogBody: [
+      '### Custom changes',
+      '- Move the custom patches to BookOrbit 3.14.0.',
+      '- Let administrators change usernames. Only a superuser can rename a superuser. KOReader and OPDS usernames are separate and do not change.',
+      '- Record the previous and new username in the audit log, and filter the log by account.',
+      '- Serve the BookOrbit++ Android app to signed-in users when the release includes it. The app checks the package and asks before it downloads or installs.',
+      '- Use the built-in Google Books cover source once an administrator turns it on, and keep the metadata source otherwise.',
+      '- Stop the Android back button closing the app, and keep full-height panels out from under the status bar.',
+      '',
+      'This release adds upstream migrations 0185 through 0193. Back up the database before upgrading. Updating from the server needs an Android app version that supports it, installed by hand once. This is a modified fork, not an official release.',
+    ].join('\n'),
+  },
+  {
     version: 'v3.13.0-custom.2',
     name: 'Custom revision 2: activity, constellations and app routes',
     date: '2026-12-21',
