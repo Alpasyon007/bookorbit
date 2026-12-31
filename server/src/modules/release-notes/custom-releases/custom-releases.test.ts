@@ -69,7 +69,7 @@ describe('custom release notes', () => {
   });
 
   it('shows the 3.14 integration after the last 3.13 revision', () => {
-    expect(getCustomReleaseNotes('v3.14.0-custom.1', 'v3.13.0-custom.2').map((release) => release.version)).toEqual(['v3.14.0-custom.1']);
+    expect(getCustomReleaseNotes('v3.14.0-custom.2', 'v3.13.0-custom.2').map((release) => release.version)).toEqual(['v3.14.0-custom.2']);
   });
 
   it('bundles unique, useful notes with source links and no empty highlights', () => {

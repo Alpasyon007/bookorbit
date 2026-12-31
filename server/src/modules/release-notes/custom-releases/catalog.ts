@@ -2,7 +2,7 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
-    version: 'v3.14.0-custom.1',
+    version: 'v3.14.0-custom.2',
     name: 'BookOrbit 3.14 with username changes and app updates',
     date: '2026-12-31',
     highlights: [
@@ -25,7 +25,7 @@ export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
         media: [],
       },
     ],
-    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.14.0-custom.1',
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.14.0-custom.2',
     changelogBody: [
       '### Custom changes',
       '- Move the custom patches to BookOrbit 3.14.0.',
