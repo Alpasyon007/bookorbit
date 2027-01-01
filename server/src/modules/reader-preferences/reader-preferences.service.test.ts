@@ -533,14 +533,24 @@ describe('ReaderPreferencesService', () => {
       await service.upsertDefault(1, 'epub', {
         ...validEpubDefaults,
         footerLeft: 'chapterPagesLeft',
+        footerCenter: 'chapterTitle',
         footerRight: 'clock',
+        footerProgress: 'book',
         footerHidden: true,
+        chapterTitleHidden: true,
       });
 
       expect(mockRepo.upsertDefault).toHaveBeenCalledWith(
         1,
         'epub',
-        expect.objectContaining({ footerLeft: 'chapterPagesLeft', footerRight: 'clock', footerHidden: true }),
+        expect.objectContaining({
+          footerLeft: 'chapterPagesLeft',
+          footerCenter: 'chapterTitle',
+          footerRight: 'clock',
+          footerProgress: 'book',
+          footerHidden: true,
+          chapterTitleHidden: true,
+        }),
       );
     });
 
@@ -558,8 +568,11 @@ describe('ReaderPreferencesService', () => {
 
     it.each([
       ['footerLeft', 'pagesLeft'],
+      ['footerCenter', 'middle'],
       ['footerRight', 3],
+      ['footerProgress', 'page'],
       ['footerHidden', 'yes'],
+      ['chapterTitleHidden', 1],
     ])('rejects the page footer setting %s=%s', async (field, value) => {
       const user = makeUser();
       mockBookService.verifyFileAccess.mockResolvedValueOnce({ format: 'epub' });

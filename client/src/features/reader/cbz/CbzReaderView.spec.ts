@@ -1,6 +1,6 @@
 import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { flushPromises, shallowMount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import CbzReaderView from './CbzReaderView.vue'
 import CbzSettingsPanel from './components/CbzSettingsPanel.vue'
@@ -195,6 +195,8 @@ vi.mock('../shared/composables/useFullscreen', () => ({
   useFullscreen: () => ({ isFullscreen: ref(false), toggleFullscreen: vi.fn<() => void>() }),
 }))
 
+const appShell = vi.hoisted(() => ({ active: false }))
+vi.mock('@/features/app-shell/composables/useAppShell', () => ({ isAppShellActive: () => appShell.active }))
 vi.mock('@/features/reading-companion/composables/useReadingCompanion', () => ({
   useReadingCompanion: () => ({
     available: ref(false),
@@ -739,9 +741,7 @@ describe('CbzReaderView', () => {
       const wrapper = mountWithControls()
       await flushPromises()
       expect(wrapper.find('[data-testid="comic-notes-aside"]').exists()).toBe(false)
-      const actions = wrapper.findComponent(ReaderOverflowMenu).props('actions')
-      actions.find((action) => action.id === 'notes')!.run()
-      await nextTick()
+      await wrapper.get('[data-testid="comic-notes-toggle"]').trigger('click')
       expect(wrapper.findComponent(ReaderBottomSheet).props('open')).toBe(true)
 
       wrapper.findComponent(ComicNotesPanel).vm.$emit('open', note)
@@ -749,6 +749,40 @@ describe('CbzReaderView', () => {
 
       expect(wrapper.get('[data-testid="cbz-paginated-pages"] img').attributes('data-page')).toBe('7')
       expect(wrapper.findComponent(ReaderBottomSheet).props('open')).toBe(false)
+      wrapper.unmount()
+    })
+  })
+
+  describe('on a phone', () => {
+    const FULLSCREEN = 'button[aria-label="Enter fullscreen"]'
+
+    afterEach(() => {
+      appShell.active = false
+    })
+
+    it('keeps the original buttons on the bar in a browser', async () => {
+      stubViewport(390)
+      const wrapper = mountWithControls()
+      await flushPromises()
+
+      expect(wrapper.find(FULLSCREEN).exists()).toBe(true)
+      expect(wrapper.find('[data-testid="comic-notes-toggle"]').exists()).toBe(true)
+      expect(wrapper.findComponent(ReaderOverflowMenu).exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('gathers them in one menu in the app, without a fullscreen button', async () => {
+      appShell.active = true
+      stubViewport(390)
+      const wrapper = mountWithControls()
+      await flushPromises()
+
+      expect(wrapper.find(FULLSCREEN).exists()).toBe(false)
+      const actions = wrapper.findComponent(ReaderOverflowMenu).props('actions')
+      expect(actions.map((action) => action.id)).toEqual(['notes', 'pin'])
+      actions[0]!.run()
+      await nextTick()
+      expect(wrapper.findComponent(ReaderBottomSheet).props('open')).toBe(true)
       wrapper.unmount()
     })
   })

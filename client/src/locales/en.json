@@ -23221,18 +23221,61 @@
     },
     "readerChrome": {
       "header": {
-        "more": "More reader actions",
-        "bookmark": "Bookmark this page",
-        "tapZones": "Show tap zones"
+        "more": "More reader actions"
+      },
+      "controls": {
+        "contents": "Contents",
+        "companion": "Ask",
+        "storyGuide": "Guide",
+        "display": "Display",
+        "scrubber": "Position in the book",
+        "position": "{percent} · page {page} of {total}"
+      },
+      "settings": {
+        "tab": {
+          "theme": "Theme",
+          "text": "Text",
+          "layout": "Layout",
+          "footer": "Footer"
+        },
+        "reset": "Reset this book",
+        "decrease": "Less: {name}",
+        "increase": "More: {name}",
+        "margins": "Side margins",
+        "lineLength": "Line length",
+        "keepControls": "Keep the controls on screen",
+        "keepControlsHint": "The text moves between them, here and in every book you open."
       },
       "footer": {
         "title": "Page footer",
-        "show": "Show page footer",
-        "showHint": "Reading details under the text when reading in pages.",
-        "left": "Left side",
-        "right": "Right side",
+        "sampleChapter": "The Long Night",
+        "preview": "Footer preview",
+        "show": "Show the page footer",
+        "chapterTitle": "Show the chapter title at the top",
         "appliesToAll": "Applies to every book.",
-        "scrolledHint": "The page footer appears when reading in pages.",
+        "styles": "Ready-made",
+        "style": {
+          "pages": "Pages",
+          "chapter": "Chapter",
+          "time": "Time",
+          "minimal": "Minimal"
+        },
+        "slot": {
+          "left": "Left",
+          "center": "Center",
+          "right": "Right"
+        },
+        "choose": {
+          "left": "Show on the left",
+          "center": "Show in the center",
+          "right": "Show on the right"
+        },
+        "progress": "Progress line",
+        "progressOption": {
+          "none": "Off",
+          "chapter": "Chapter",
+          "book": "Book"
+        },
         "stat": {
           "none": "Nothing",
           "chapterPage": "Page in chapter",

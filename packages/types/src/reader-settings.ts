@@ -77,10 +77,7 @@ export function isOptInReaderFormat(format: string | null | undefined): boolean 
 /** Formats a given reader can open, so a caller can ask for "another file this same reader handles". */
 export function getOpenableFormatsForGroup(group: ReaderFormatGroup): string[] {
   return Object.entries(FORMAT_TO_GROUP)
-    .filter(
-      ([format, formatGroup]) =>
-        formatGroup === group && READER_OPENABLE_FORMATS.has(format),
-    )
+    .filter(([format, formatGroup]) => formatGroup === group && READER_OPENABLE_FORMATS.has(format))
     .map(([format]) => format);
 }
 
@@ -112,15 +109,17 @@ export interface EpubReaderSettings {
   footerDisplayMode: 0 | 1 | 2;
   // Fixed-layout EPUB spread handling. auto = respect book metadata; none = force one spine item per page.
   fixedLayoutSpread: "auto" | "none";
-  // What each side of the in-page footer shows. Absent sides follow the `footerDisplayMode` preset,
-  // so rows saved before these keys existed, and clients that only know the preset, keep working.
+  // BookOrbit++ app only: the page footer and chapter title the app draws around the text. The web
+  // reader keeps `footerDisplayMode`. All optional, so rows saved before a key existed stay valid.
   footerLeft?: PageFooterStat;
+  footerCenter?: PageFooterStat;
   footerRight?: PageFooterStat;
-  // Hides the in-page footer entirely. Absent means shown.
+  footerProgress?: PageFooterProgress;
   footerHidden?: boolean;
+  chapterTitleHidden?: boolean;
 }
 
-/** What one side of the EPUB reader's in-page footer can show. */
+/** What one place in the app's page footer can show. */
 export const PAGE_FOOTER_STATS = [
   "none",
   "chapterPage",
@@ -141,15 +140,14 @@ export function isPageFooterStat(value: unknown): value is PageFooterStat {
   return (PAGE_FOOTER_STATS as readonly unknown[]).includes(value);
 }
 
-/** The two sides each `footerDisplayMode` preset shows. */
-export const PAGE_FOOTER_PRESETS: Record<
-  EpubReaderSettings["footerDisplayMode"],
-  { left: PageFooterStat; right: PageFooterStat }
-> = {
-  0: { left: "bookPage", right: "bookPercent" },
-  1: { left: "sessionTime", right: "bookTimeLeft" },
-  2: { left: "chapterNumber", right: "chapterTimeLeft" },
-};
+/** What the thin line along the app's page footer measures. */
+export const PAGE_FOOTER_PROGRESS = ["none", "chapter", "book"] as const;
+
+export type PageFooterProgress = (typeof PAGE_FOOTER_PROGRESS)[number];
+
+export function isPageFooterProgress(value: unknown): value is PageFooterProgress {
+  return (PAGE_FOOTER_PROGRESS as readonly unknown[]).includes(value);
+}
 
 export interface PdfReaderSettings {
   scrollMode: "vertical" | "horizontal" | "page";
@@ -187,11 +185,7 @@ export type ReaderSettingsMap = {
   audio: AudioReaderSettings;
 };
 
-export type ReaderSettings =
-  | EpubReaderSettings
-  | PdfReaderSettings
-  | CbxReaderSettings
-  | AudioReaderSettings;
+export type ReaderSettings = EpubReaderSettings | PdfReaderSettings | CbxReaderSettings | AudioReaderSettings;
 
 export const EPUB_READER_DEFAULTS: EpubReaderSettings = {
   themeName: "default",
@@ -253,9 +247,7 @@ export const AUDIO_READER_DEFAULTS: AudioReaderSettings = {
  * having to send, and therefore without having to know, the rest. The iOS app is the only caller:
  * it keeps the layout fields on the device and sends only the look fields.
  */
-export interface ReaderDefaultsPatchBody<
-  G extends ReaderFormatGroup = ReaderFormatGroup,
-> {
+export interface ReaderDefaultsPatchBody<G extends ReaderFormatGroup = ReaderFormatGroup> {
   set: Partial<ReaderSettingsMap[G]>;
 }
 
@@ -266,9 +258,7 @@ export interface ReaderDefaultsPatchBody<
  * default. At least one of the two must be non-empty, and a key may not appear in both. A row left
  * with no keys is deleted, which is the same state as never having been customized.
  */
-export interface ReaderPreferencePatchBody<
-  G extends ReaderFormatGroup = ReaderFormatGroup,
-> {
+export interface ReaderPreferencePatchBody<G extends ReaderFormatGroup = ReaderFormatGroup> {
   set?: Partial<ReaderSettingsMap[G]>;
   unset?: string[];
 }

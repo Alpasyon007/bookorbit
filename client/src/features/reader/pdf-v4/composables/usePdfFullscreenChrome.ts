@@ -4,7 +4,16 @@ const AUTO_HIDE_DELAY_MS = 2500
 // The toolbar is 44px tall; the margin below it keeps it up while the pointer drifts off its edge.
 const TOP_ZONE_PX = 80
 
-export function usePdfFullscreenChrome(isFullscreen: Readonly<Ref<boolean>>, hasOpenUi: Readonly<Ref<boolean>>) {
+export interface PdfFullscreenChromeOptions {
+  /** False keeps the toolbar up until `hide` is called, as the app does. */
+  autoHide?: boolean
+}
+
+export function usePdfFullscreenChrome(
+  isFullscreen: Readonly<Ref<boolean>>,
+  hasOpenUi: Readonly<Ref<boolean>>,
+  { autoHide = true }: PdfFullscreenChromeOptions = {},
+) {
   const pinned = ref(false)
   const visible = ref(true)
   const pointerInTopZone = ref(false)
@@ -20,7 +29,7 @@ export function usePdfFullscreenChrome(isFullscreen: Readonly<Ref<boolean>>, has
 
   function scheduleHide() {
     clearHideTimer()
-    if (!canAutoHide.value) return
+    if (!autoHide || !canAutoHide.value) return
     hideTimer = setTimeout(() => {
       visible.value = false
       hideTimer = null
@@ -30,6 +39,12 @@ export function usePdfFullscreenChrome(isFullscreen: Readonly<Ref<boolean>>, has
   function reveal() {
     visible.value = true
     scheduleHide()
+  }
+
+  function hide() {
+    if (!canAutoHide.value) return
+    clearHideTimer()
+    visible.value = false
   }
 
   function revealFromTop(clientY: number) {
@@ -58,5 +73,5 @@ export function usePdfFullscreenChrome(isFullscreen: Readonly<Ref<boolean>>, has
 
   onUnmounted(clearHideTimer)
 
-  return { pinned, visible, reveal, revealFromTop, trackPointer, togglePinned }
+  return { pinned, visible, reveal, hide, revealFromTop, trackPointer, togglePinned }
 }

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
 import { compileIcuCatalog } from '@/i18n/icu'
-import ReaderHeader from '@/features/reader/epub/components/ReaderHeader.vue'
+import AppReaderBottomBar from '@/features/reader/app/components/AppReaderBottomBar.vue'
 import SelectionPopup from '@/features/reader/epub/components/SelectionPopup.vue'
 import { bookorbitpp } from '@/locales/en.json'
 const fragment = { bookorbitpp }
@@ -24,9 +24,24 @@ beforeAll(() => {
   i18n.global.mergeLocaleMessage('en', compileIcuCatalog(fragment, 'en'))
 })
 
-function mountHeader(props: Record<string, unknown>) {
-  return mount(ReaderHeader, {
-    props: { chapterTitle: 'Chapter 4', isBookmarked: false, settingsOpen: false, footerMode: 0, ...props },
+function mountBar(companionAvailable: boolean) {
+  return mount(AppReaderBottomBar, {
+    props: {
+      chapterTitle: 'Chapter 4',
+      fraction: 0.4,
+      sectionIndex: 3,
+      totalSections: 10,
+      sectionFractions: [],
+      locationTotal: 100,
+      navigationLocked: false,
+      isPinned: false,
+      listenAvailable: false,
+      listening: false,
+      companionAvailable,
+      companionOpen: false,
+      storyGuideAvailable: false,
+      storyGuideOpen: false,
+    },
     global: { stubs },
   })
 }
@@ -46,14 +61,13 @@ function mountPopup(props: Record<string, unknown>) {
 }
 
 describe('reader hooks for the reading companion', () => {
-  it('shows the header button only when the companion is offered', async () => {
-    expect(mountHeader({}).find('button[aria-label="Reading companion"]').exists()).toBe(false)
+  it('shows the button in the app reader only when the companion is offered', async () => {
+    const companionButton = (bar: ReturnType<typeof mountBar>) => bar.findAll('button').find((button) => button.text() === 'Ask')
+    expect(companionButton(mountBar(false))).toBeUndefined()
 
-    const header = mountHeader({ companionAvailable: true, companionOpen: true })
-    const button = header.find('button[aria-label="Reading companion"]')
-    expect(button.attributes('aria-pressed')).toBe('true')
-    await button.trigger('click')
-    expect(header.emitted('toggleCompanion')).toHaveLength(1)
+    const bar = mountBar(true)
+    await companionButton(bar)!.trigger('click')
+    expect(bar.emitted('toggleCompanion')).toHaveLength(1)
   })
 
   it('offers "Who is this?" for a selection only when reading help can answer', async () => {

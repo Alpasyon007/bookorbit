@@ -33,6 +33,9 @@ import { usePdfInteractionMode } from '../composables/usePdfInteractionMode'
 import { usePdfSidebarLayout, type PdfSidebarTab } from '../composables/usePdfSidebarLayout'
 import { usePdfReadingCompanion } from '../composables/usePdfReadingCompanion'
 import { useBackHandler } from '@/features/native/back/backHandlers'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
+import { useReaderSystemBars } from '@/features/native/system-bars/useReaderSystemBars'
+import { usePageTap } from '../../app/composables/usePageTap'
 import ReadingCompanionPanel from '@/features/reading-companion/components/ReadingCompanionPanel.vue'
 import BookmarkEditDialog from '../../epub/components/BookmarkEditDialog.vue'
 import NoteDialog from '../../shared/components/NoteDialog.vue'
@@ -79,6 +82,9 @@ function handlePresented() {
 
 const { isPanning, togglePan, activateTextSelection } = usePdfInteractionMode()
 const { isFullscreen, isFullscreenSupported, toggleFullscreen } = useFullscreen()
+// The app is always full screen: the toolbar floats over the page and comes and goes with a tap.
+const isApp = isAppShellActive()
+const fillsScreen = computed(() => isApp || isFullscreen.value)
 
 const sidebar = usePdfSidebarLayout()
 const settingsOpen = ref(false)
@@ -91,6 +97,8 @@ let initialPageRestored = false
 let restoringPage: number | null = null
 let previewingZoom = false
 let pointerFocusedElement: EventTarget | null = null
+/** Whether the page turned under a finger rather than from the toolbar, which then has to stay. */
+let touchedPageLast = false
 
 const pageRange = computed(() => toPageRange(currentPageIndexes.value, currentPageIndex.value + 1, pageCount.value))
 const pageLabel = computed(() => {
@@ -123,11 +131,13 @@ const {
   pinned: headerPinned,
   visible: headerVisible,
   reveal: revealHeader,
+  hide: hideHeader,
   revealFromTop: revealHeaderFromTop,
   trackPointer: trackHeaderPointer,
   togglePinned: toggleHeaderPinned,
-} = usePdfFullscreenChrome(isFullscreen, hasOpenUi)
-const floatingHeader = computed(() => isFullscreen.value && !headerPinned.value)
+} = usePdfFullscreenChrome(fillsScreen, hasOpenUi, { autoHide: !isApp })
+const floatingHeader = computed(() => fillsScreen.value && !headerPinned.value)
+useReaderSystemBars(headerVisible)
 const highlights = usePdfHighlights({ bookId: props.bookId, fileId: props.fileId })
 const hasModalOpen = computed(() => pendingExternalUrl.value !== null || editingBookmark.value !== null || highlights.showNoteDialog.value)
 const bookmarks = usePdfBookmarks({
@@ -417,6 +427,7 @@ function restoreInitialPage() {
 function handlePageChanged() {
   refreshPageRange()
   if (!initialPageRestored) return
+  if (isApp && touchedPageLast) hideHeader()
   const range = pageRange.value
   const restored = restoringPage !== null && range.start <= restoringPage && restoringPage <= range.end
   restoringPage = null
@@ -452,7 +463,24 @@ function handlePointerMove(event: PointerEvent) {
 }
 
 function handlePointerDown(event: PointerEvent) {
-  revealHeaderFromTop(event.clientY)
+  if (!isApp) revealHeaderFromTop(event.clientY)
+}
+
+function handlePageTap() {
+  if (!isApp) return
+  if (headerVisible.value) hideHeader()
+  else revealHeader()
+}
+
+const pageTap = usePageTap(handlePageTap, () => !highlights.popupVisible.value)
+
+function handlePagePointerDown(event: PointerEvent) {
+  touchedPageLast = true
+  pageTap.onPointerDown(event)
+}
+
+function handleToolbarPointerDown() {
+  touchedPageLast = false
 }
 
 function handleToolbarKeydown() {
@@ -586,14 +614,15 @@ onUnmounted(() => {
       :show-sidebar-toggle="sidebar.layout.value === 'sheet'"
       :settings-open="settingsOpen"
       :pan-active="isPanning"
-      :fullscreen="isFullscreen"
-      :fullscreen-supported="isFullscreenSupported"
+      :fullscreen="fillsScreen"
+      :fullscreen-supported="isFullscreenSupported && !isApp"
       :header-pinned="headerPinned"
       :bookmarked="bookmarks.currentBookmarked.value"
       :peek-mode="props.peekMode"
       :companion-available="companion.available.value"
       :companion-open="companion.open.value"
       @keydown="handleToolbarKeydown"
+      @pointerdown="handleToolbarPointerDown"
       @back="handleBack"
       @previous-page="handlePreviousPage"
       @next-page="handleNextPage"
@@ -660,7 +689,12 @@ onUnmounted(() => {
         @retry-bookmarks="handleRetryBookmarks"
       />
 
-      <div class="relative min-w-0 flex-1 overflow-hidden">
+      <div
+        class="relative min-w-0 flex-1 overflow-hidden"
+        @pointerdown.capture="handlePagePointerDown"
+        @pointerup.capture="pageTap.onPointerUp"
+        @pointercancel.capture="pageTap.onPointerCancel"
+      >
         <DocumentGate>
           <template #locked="{ document }">
             <PdfPasswordPrompt :document="document" @back="handleBack" />

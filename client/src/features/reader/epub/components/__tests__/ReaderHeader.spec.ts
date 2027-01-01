@@ -1,14 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/i18n'
-import { compileIcuCatalog } from '@/i18n/icu'
-import { bookorbitpp } from '@/locales/en.json'
-const storyGuideFragment = { bookorbitpp }
 import ReaderHeader from '../ReaderHeader.vue'
-
-i18n.global.locale.value = 'en'
-i18n.global.mergeLocaleMessage('en', compileIcuCatalog(storyGuideFragment, 'en'))
 
 const viewport = vi.hoisted(() => ({ isCompact: false }))
 
@@ -31,33 +25,6 @@ const SheetStub = defineComponent({
   template: '<div><slot /></div>',
 })
 
-const MenuStub = defineComponent({
-  name: 'OverflowDropdown',
-  emits: ['update:open'],
-  template: '<div><slot /></div>',
-})
-
-const MenuItemStub = defineComponent({
-  emits: ['select'],
-  methods: {
-    choose(event: Event) {
-      this.$emit('select', event)
-    },
-  },
-  template: '<div role="menuitem" @click="choose"><slot /></div>',
-})
-
-const MenuCheckboxItemStub = defineComponent({
-  props: { modelValue: { type: Boolean, default: false } },
-  emits: ['select'],
-  methods: {
-    choose(event: Event) {
-      this.$emit('select', event)
-    },
-  },
-  template: '<div role="menuitemcheckbox" :aria-checked="String(modelValue)" @click="choose"><slot /></div>',
-})
-
 const global = {
   stubs: {
     Tooltip: { template: '<div><slot /></div>' },
@@ -67,21 +34,7 @@ const global = {
     PopoverTrigger: { template: '<div><slot /></div>' },
     PopoverContent: { template: '<div><slot /></div>' },
     ReaderSettingsSheet: SheetStub,
-    DropdownMenu: MenuStub,
-    DropdownMenuTrigger: { template: '<div><slot /></div>' },
-    DropdownMenuContent: { template: '<div role="menu"><slot /></div>' },
-    DropdownMenuItem: MenuItemStub,
-    DropdownMenuCheckboxItem: MenuCheckboxItemStub,
-    DropdownMenuItemIndicator: { template: '<span><slot /></span>' },
   },
-}
-
-function menuItem(wrapper: ReturnType<typeof mountHeader>, action: string) {
-  return wrapper.find(`[role="menu"] [data-action="${action}"]`)
-}
-
-function inlineButton(wrapper: ReturnType<typeof mountHeader>, action: string) {
-  return wrapper.find(`button[data-action="${action}"]`)
 }
 
 function mountHeader(props: Record<string, unknown> = {}) {
@@ -107,10 +60,10 @@ describe('ReaderHeader', () => {
     await wrapper.get('button[aria-label="Table of contents"]').trigger('click')
     await wrapper.get('button[aria-label="Toggle bookmark"]').trigger('click')
     await wrapper.get('button[aria-label="Search"]').trigger('click')
-    await menuItem(wrapper, 'footerMode').trigger('click')
-    await menuItem(wrapper, 'help').trigger('click')
+    await wrapper.get('button[aria-label="Cycle footer info mode"]').trigger('click')
+    await wrapper.get('button[aria-label="Keyboard Shortcuts"]').trigger('click')
     await wrapper.get('button[aria-label="Enter fullscreen"]').trigger('click')
-    await menuItem(wrapper, 'tapZones').trigger('click')
+    await wrapper.get('button[aria-label="Toggle tap zones"]').trigger('click')
     await wrapper.get('button[aria-label="Pin toolbar"]').trigger('click')
 
     expect(wrapper.emitted('back')?.length).toBe(1)
@@ -120,6 +73,7 @@ describe('ReaderHeader', () => {
     expect(wrapper.emitted('cycleFooterMode')?.length).toBe(1)
     expect(wrapper.emitted('toggleHelp')?.length).toBe(1)
     expect(wrapper.emitted('toggleFullscreen')?.length).toBe(1)
+    expect(wrapper.get('button[aria-label="Enter fullscreen"]').classes()).not.toContain('hidden')
     expect(wrapper.emitted('toggleTapZones')?.length).toBe(1)
     expect(wrapper.emitted('togglePin')?.length).toBe(1)
   })
@@ -196,18 +150,6 @@ describe('ReaderHeader', () => {
     })
   })
 
-  it('shows the story guide button only when a guide can be served, and toggles it', async () => {
-    i18n.global.locale.value = 'en'
-    i18n.global.mergeLocaleMessage('en', compileIcuCatalog(storyGuideFragment, 'en'))
-    expect(mountHeader().find('button[aria-label="Story guide"]').exists()).toBe(false)
-
-    const wrapper = mountHeader({ storyGuideAvailable: true, storyGuideOpen: true })
-    const button = wrapper.get('button[aria-label="Story guide"]')
-    expect(button.attributes('aria-pressed')).toBe('true')
-    await button.trigger('click')
-    expect(wrapper.emitted('toggleStoryGuide')).toHaveLength(1)
-  })
-
   it('hides TTS control when unavailable for current format', () => {
     const wrapper = mount(ReaderHeader, {
       props: {
@@ -221,102 +163,5 @@ describe('ReaderHeader', () => {
     })
 
     expect(wrapper.find('button[aria-label="Listen with TTS"]').exists()).toBe(false)
-  })
-
-  describe('phone layout', () => {
-    function mountPhone(props: Record<string, unknown> = {}) {
-      viewport.isCompact = true
-      return mountHeader({ isTtsAvailable: true, companionAvailable: true, storyGuideAvailable: true, ...props })
-    }
-
-    afterEach(() => {
-      viewport.isCompact = false
-    })
-
-    it('keeps only back, contents, the title, Aa and the overflow menu on the bar', () => {
-      const wrapper = mountPhone({ chapterTitle: 'Chapter 4' })
-
-      const inline = wrapper
-        .findAll('header button')
-        .filter((button) => !button.element.closest('[role="menu"]'))
-        .map((button) => button.attributes('aria-label'))
-      expect(inline).toEqual(['Go back', 'Table of contents', 'Reader settings', 'More reader actions'])
-      expect(wrapper.get('[data-testid="reader-header-title"]').text()).toBe('Chapter 4')
-    })
-
-    it('lists every other action in the menu with its label', () => {
-      const wrapper = mountPhone()
-
-      const items = wrapper.findAll('[role="menu"] [data-action]').map((item) => [item.attributes('data-action'), item.text()])
-      expect(items).toEqual([
-        ['bookmark', 'Bookmark this page'],
-        ['tts', 'Listen'],
-        ['companion', 'Reading companion'],
-        ['storyGuide', 'Story guide'],
-        ['search', 'Search'],
-        ['fullscreen', 'Enter fullscreen'],
-      ])
-    })
-
-    it('runs the same actions from the menu', async () => {
-      const wrapper = mountPhone()
-
-      for (const action of ['bookmark', 'tts', 'companion', 'storyGuide', 'search', 'fullscreen']) {
-        await menuItem(wrapper, action).trigger('click')
-      }
-
-      expect(wrapper.emitted('toggleBookmark')).toHaveLength(1)
-      expect(wrapper.emitted('startTts')).toHaveLength(1)
-      expect(wrapper.emitted('toggleCompanion')).toHaveLength(1)
-      expect(wrapper.emitted('toggleStoryGuide')).toHaveLength(1)
-      expect(wrapper.emitted('toggleSearch')).toHaveLength(1)
-      expect(wrapper.emitted('toggleFullscreen')).toHaveLength(1)
-    })
-
-    it('reads toggles out as checked menu items', () => {
-      const wrapper = mountPhone({ isBookmarked: true, companionOpen: true, storyGuideOpen: false })
-
-      expect(menuItem(wrapper, 'bookmark').attributes()).toMatchObject({ role: 'menuitemcheckbox', 'aria-checked': 'true' })
-      expect(menuItem(wrapper, 'companion').attributes('aria-checked')).toBe('true')
-      expect(menuItem(wrapper, 'storyGuide').attributes('aria-checked')).toBe('false')
-      expect(menuItem(wrapper, 'search').attributes('role')).toBe('menuitem')
-    })
-
-    it('keeps the menu to what the reader offers', () => {
-      const wrapper = mountPhone({ isTtsAvailable: false, companionAvailable: false, storyGuideAvailable: false })
-
-      expect(wrapper.findAll('[role="menu"] [data-action]').map((item) => item.attributes('data-action'))).toEqual([
-        'bookmark',
-        'search',
-        'fullscreen',
-      ])
-    })
-
-    it('shows the book title until the chapter is known', () => {
-      const wrapper = mountPhone({ chapterTitle: '', bookTitle: 'Middlemarch' })
-
-      expect(wrapper.get('[data-testid="reader-header-title"]').text()).toBe('Middlemarch')
-    })
-
-    it('tells the reader while the menu is open, so the bar does not hide under it', () => {
-      const wrapper = mountPhone()
-
-      wrapper.findComponent(MenuStub).vm.$emit('update:open', true)
-      wrapper.findComponent(MenuStub).vm.$emit('update:open', false)
-
-      expect(wrapper.emitted('update:menuOpen')).toEqual([[true], [false]])
-    })
-  })
-
-  describe('wide layout', () => {
-    it('keeps reading actions inline and moves the rarely used ones into the menu', () => {
-      const wrapper = mountHeader({ isTtsAvailable: true, companionAvailable: true })
-
-      for (const action of ['bookmark', 'tts', 'companion', 'search', 'fullscreen', 'pin']) {
-        expect(inlineButton(wrapper, action).exists()).toBe(true)
-      }
-      expect(wrapper.findAll('[role="menu"] [data-action]').map((item) => item.attributes('data-action'))).toEqual(['footerMode', 'tapZones', 'help'])
-      expect(menuItem(wrapper, 'tapZones').text()).toBe('Show tap zones')
-    })
   })
 })

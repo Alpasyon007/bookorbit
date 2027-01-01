@@ -7,13 +7,6 @@ import { toast } from 'vue-sonner'
 import { useFoliate, type RelocateDetail } from './epub/composables/useFoliate'
 import { getSelectionAnchor, type SelectionDetail } from './epub/composables/useFoliateSelection'
 import { useReaderProgress, type NewerPosition } from './shared/composables/useReaderProgress'
-import {
-  pageFooterPresetSettings,
-  pageFooterUsesClock,
-  resolvePageFooter,
-  type FooterDisplayMode,
-  type PageFooterSettings,
-} from './shared/lib/page-footer'
 import { useReadingSession } from './shared/composables/useReadingSession'
 import { useReaderPageTitle } from './shared/composables/useReaderPageTitle'
 import { useReaderState } from './epub/composables/useReaderState'
@@ -82,6 +75,18 @@ import type { StoryGuideReaderLocation } from '@/features/story-guide/reader/lib
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 import { useReaderWidgetReport } from '@/features/native/widget/useReaderWidgetReport'
+// BookOrbit++ app reader: its own controls, settings and page footer. The web reader keeps the original ones.
+import { useSystemBarsTheme } from '@/features/native/system-bars/systemBars'
+import { useReaderSystemBars } from '@/features/native/system-bars/useReaderSystemBars'
+import AppReaderBottomBar from './app/components/AppReaderBottomBar.vue'
+import AppReaderPage from './app/components/AppReaderPage.vue'
+import AppReaderSettings from './app/components/AppReaderSettings.vue'
+import AppReaderSheet from './app/components/AppReaderSheet.vue'
+import AppReaderTopBar from './app/components/AppReaderTopBar.vue'
+import { useReadingInsets } from './app/composables/useReadingInsets'
+import { readerChromeTokens } from './app/lib/chrome-theme'
+import { chapterPagesOf, resolvePageFooter, type PageFooterContext, type PageFooterSettings } from './app/lib/page-footer'
+import { themes } from './epub/constants/themes'
 
 const PdfV4ReaderView = defineAsyncComponent({
   loader: () => import('./pdf-v4/PdfV4ReaderView.vue'),
@@ -90,6 +95,7 @@ const PdfV4ReaderView = defineAsyncComponent({
 })
 
 const { t } = useI18n()
+const isApp = isAppShellActive()
 const route = useRoute()
 const router = useRouter()
 const { coverUrl } = useCoverVersions()
@@ -123,7 +129,6 @@ const sidebarLocationMetaByCfi = ref<Record<string, { chapterTitle: string | nul
 let sidebarLocationResolveSeq = 0
 
 const bookSettings = useReaderSettings(fileId, fileFormat)
-const pageFooterLayout = computed(() => resolvePageFooter(bookSettings.effective.value as EpubReaderSettings))
 // False when overrideBookFormatting is off and the book has no per-book delta.
 // Prevents injecting any CSS so the book renders with its own embedded styles.
 const shouldApplyStyles = ref(true)
@@ -172,8 +177,6 @@ const progress = useReaderProgress(bookId, fileId, elapsedMinutes, 0, {
   trackingEnabled,
   narrationSeconds: narrationSecondsAt,
   onNarrationMovedBack: handleNarrationMovedBack,
-  pageFooter: pageFooterLayout,
-  onFooterModeCycled: handleFooterModeCycled,
 })
 const { cfi, chapterTitle, sectionIndex, totalSections, fraction, locationTotal, footerMode, cycleFooterMode, updateHeadsFeet } = progress
 useReaderWidgetReport({ bookId, fileId, fileFormat, detail: bookMeta, percentage: progress.percentage, enabled: trackingEnabled })
@@ -184,35 +187,15 @@ const toolbarPinnedByDefault = useLocalStorage(
   false,
   { writeDefaults: false },
 )
-const visibility = useVisibility(!isSpecializedReader && toolbarPinnedByDefault.value)
+const visibility = useVisibility(!isSpecializedReader && toolbarPinnedByDefault.value, { autoHide: !isApp })
 const { headerVisible, footerVisible, isPinned, handleMiddleTap, togglePinned, hideOverlays, setVisibilityLock } = visibility
 const showReaderHeader = computed(() => headerVisible.value && !showTapZones.value)
 
 function setToolbarPinnedByDefault(pinned: boolean) {
   toolbarPinnedByDefault.value = pinned
 }
-
-// The page footer is a reading preference rather than a look for one book, so it is saved on the
-// account's ebook defaults and follows the reader into every book.
-function updatePageFooter(patch: Partial<PageFooterSettings>) {
-  bookSettings.updateDefaultSettings(patch)
-}
-
-function handleFooterModeCycled(mode: FooterDisplayMode) {
-  updatePageFooter(pageFooterPresetSettings(mode))
-  // Older readers pinned the mode on the book itself, which would otherwise outrank the new default.
-  if ((bookSettings.bookDelta.value as Partial<EpubReaderSettings> | null)?.footerDisplayMode !== undefined) {
-    bookSettings.updateBookSettings({ footerDisplayMode: mode })
-  }
-}
-
-function refreshPageFooter() {
-  const renderer = getRenderer()
-  if (renderer) updateHeadsFeet(renderer, activeMode.value)
-}
-
-const footerClock = useIntervalFn(refreshPageFooter, 20_000, { immediate: false })
-const { toggleFullscreen } = useFullscreen(undefined, { controlsVisible: () => isSpecializedReader || showReaderHeader.value })
+const { toggleFullscreen } = useFullscreen()
+useReaderSystemBars(() => isSpecializedReader || showReaderHeader.value)
 useQuietTextSelection()
 
 useWakeLock()
@@ -855,7 +838,9 @@ function onRelocateHandler(detail: RelocateDetail) {
   toc.setActiveHref(detail?.tocItem?.href ?? '')
   storyGuideLocation.value = detail
   const renderer = getRenderer()
-  if (renderer) {
+  if (isApp) {
+    followAppPage(renderer, detail?.reason)
+  } else if (renderer) {
     updateHeadsFeet(renderer, activeMode.value)
   }
 }
@@ -949,7 +934,9 @@ onMounted(() => {
 })
 
 function onMiddleTapHandler() {
-  handleMiddleTap()
+  // The app's settings sheet leaves the page live, so a tap on the page is how the reader goes back to it.
+  if (isApp && showSettings.value) showSettings.value = false
+  else handleMiddleTap()
 }
 
 function canRunManualNavigation(): boolean {
@@ -1244,33 +1231,117 @@ async function resetSettings() {
   }
 }
 
-watch(() => {
-  const { hidden, left, right } = pageFooterLayout.value
-  return `${hidden}:${left}:${right}`
-}, refreshPageFooter)
-
 watch(
-  () => pageFooterUsesClock(pageFooterLayout.value),
-  (showsClock) => {
-    if (showsClock) footerClock.resume()
-    else footerClock.pause()
+  () => footerMode.value,
+  (mode) => {
+    if (isApp) return
+    bookSettings.updateBookSettings({ footerDisplayMode: mode })
+    const renderer = getRenderer()
+    if (renderer) {
+      updateHeadsFeet(renderer, activeMode.value)
+    }
   },
-  { immediate: true },
 )
 
 function setSettingsOpen(open: boolean) {
   showSettings.value = open
 }
 
-const headerMenuOpen = ref(false)
+watch(showSettings, (open) => {
+  if (!isApp) setVisibilityLock(open)
+})
 
-function setHeaderMenuOpen(open: boolean) {
-  headerMenuOpen.value = open
+// BookOrbit++ app reader
+
+const PAGE_LINE_HEIGHT_PX = 32
+const PAGE_TURN_REASONS = new Set(['page', 'snap', 'scroll'])
+
+const pageMode = computed(() => (shouldApplyStyles.value ? activeMode.value : themes[0]!.light))
+const pageIsDark = computed(() => shouldApplyStyles.value && isDark.value)
+const appChromeTokens = computed(() => (isApp ? readerChromeTokens(pageMode.value) : undefined))
+if (isApp && !isSpecializedReader) useSystemBarsTheme(() => (pageIsDark.value ? 'dark' : 'light'))
+
+const readingInsets = useReadingInsets()
+const pageFooterLayout = computed(() => resolvePageFooter(bookSettings.effective.value as EpubReaderSettings))
+const pagePlace = ref({ chapterPage: 0, chapterPages: 0, columns: 1 })
+const clockTime = ref(new Date())
+useIntervalFn(() => (clockTime.value = new Date()), 20_000, { immediate: isApp && !isSpecializedReader })
+
+const pageFooterContext = computed<PageFooterContext>(() => {
+  const { chapterPage, chapterPages } = pagePlace.value
+  const chapterSpan = chapterEndFraction.value - chapterStartFraction.value
+  return {
+    fraction: fraction.value,
+    chapterFraction:
+      chapterPages > 0 ? chapterPage / chapterPages : chapterSpan > 0 ? (fraction.value - chapterStartFraction.value) / chapterSpan : 0,
+    chapterTitle: chapterTitle.value,
+    chapterPage,
+    chapterPages,
+    locationCurrent: progress.locationCurrent.value,
+    locationTotal: locationTotal.value,
+    sectionCurrent: progress.sectionCurrent.value,
+    sectionTotal: progress.sectionTotal.value,
+    timeSection: progress.timeSection.value,
+    timeTotal: progress.timeTotal.value,
+    elapsedMinutes: elapsedMinutes.value,
+    now: clockTime.value,
+  }
+})
+
+/** The part of the screen the page may use. Pinned bars clear the screen's top and bottom edges themselves. */
+const readingFrame = computed(() => {
+  const { top, right, bottom, left } = readingInsets.value
+  return isPinned.value ? { top: 0, right, bottom: 0, left } : { top, right, bottom, left }
+})
+/** Paged text leaves its own margin for the lines above and below it; scrolled text has to be moved clear of them. */
+const textFrame = computed(() => {
+  const frame = readingFrame.value
+  if (state.value.flow !== 'scrolled') return frame
+  const { hidden, titleHidden } = pageFooterLayout.value
+  return {
+    ...frame,
+    top: frame.top + (titleHidden ? 0 : PAGE_LINE_HEIGHT_PX),
+    bottom: frame.bottom + (hidden ? 0 : PAGE_LINE_HEIGHT_PX),
+  }
+})
+
+function frameStyle(frame: { top: number; right: number; bottom: number; left: number }) {
+  return { top: `${frame.top}px`, right: `${frame.right}px`, bottom: `${frame.bottom}px`, left: `${frame.left}px` }
 }
 
-watch([showSettings, headerMenuOpen], ([settingsOpen, menuOpen]) => {
-  setVisibilityLock(settingsOpen || menuOpen)
+function followAppPage(renderer: FoliateRenderer | null | undefined, reason: string | undefined) {
+  pagePlace.value = { ...chapterPagesOf(renderer), columns: renderer?.heads?.length || 1 }
+  if (reason && PAGE_TURN_REASONS.has(reason)) tuckAppControls()
+}
+
+function tuckAppControls() {
+  if (!isPinned.value) hideOverlays(true)
+}
+
+// Whatever opens over the page wants the page, not the bars, behind it.
+watch([showSettings, showSidebar, showSearch, companion.open, storyGuideOpen], (open) => {
+  if (isApp && open.some(Boolean)) tuckAppControls()
 })
+
+// The page footer is a reading preference rather than a look for one book, so it is saved on the
+// account's ebook defaults and follows the reader into every book.
+function updatePageFooter(patch: Partial<PageFooterSettings>) {
+  bookSettings.updateDefaultSettings(patch)
+}
+
+function setControlsPinned(pinned: boolean) {
+  setToolbarPinnedByDefault(pinned)
+  if (isPinned.value !== pinned) togglePinned()
+  if (!pinned) hideOverlays(true)
+}
+
+function openAppSettings() {
+  showSettings.value = true
+}
+
+function closeAppSettings() {
+  showSettings.value = false
+}
 
 watch(
   () => isNavigationLocked.value,
@@ -1286,6 +1357,7 @@ watch(
   () => isOverlayFooterVisible.value,
   (visible) => {
     setReaderFooterVisible(visible)
+    if (isApp) document.documentElement.toggleAttribute('data-app-reader-bar', visible)
   },
   { immediate: true },
 )
@@ -1483,6 +1555,7 @@ onUnmounted(() => {
   window.removeEventListener('focus', handleReaderReturn)
   mediaOverlayStartId++
   setReaderFooterVisible(false)
+  document.documentElement.removeAttribute('data-app-reader-bar')
   mediaOverlay.stop()
 })
 </script>
@@ -1501,14 +1574,29 @@ onUnmounted(() => {
   <div
     v-else
     class="fixed inset-0 flex overflow-hidden"
-    :style="
-      shouldApplyStyles ? { background: activeMode.bg, colorScheme: isDark ? 'dark' : 'light' } : { background: '#ffffff', colorScheme: 'light' }
-    "
+    :style="[
+      shouldApplyStyles ? { background: activeMode.bg, colorScheme: isDark ? 'dark' : 'light' } : { background: '#ffffff', colorScheme: 'light' },
+      appChromeTokens,
+    ]"
   >
     <div class="relative isolate flex min-w-0 flex-1 flex-col">
-      <ReaderHeader
-        :chapterTitle="chapterTitle"
+      <AppReaderTopBar
+        v-if="isApp"
         :book-title="bookMeta?.title ?? ''"
+        :chapter-title="chapterTitle"
+        :is-bookmarked="bookmarks.isCurrentCfiBookmarked.value"
+        :is-pinned="isPinned"
+        :peek-mode="isPeekMode"
+        class="transition-transform duration-200 motion-reduce:transition-none"
+        :class="showReaderHeader ? '' : '-translate-y-full'"
+        :inert="!showReaderHeader"
+        @back="goBack"
+        @toggle-bookmark="handleToggleBookmark"
+        @start-reading="startTrackedReading"
+      />
+      <ReaderHeader
+        v-else
+        :chapterTitle="chapterTitle"
         :isBookmarked="bookmarks.isCurrentCfiBookmarked.value"
         :settings-open="showSettings"
         :footerMode="footerMode"
@@ -1526,7 +1614,6 @@ onUnmounted(() => {
         @toggleSearch="toggleSearch"
         @toggleBookmark="handleToggleBookmark"
         @update:settings-open="setSettingsOpen"
-        @update:menu-open="setHeaderMenuOpen"
         @toggleFullscreen="toggleFullscreen"
         @toggleHelp="toggleHelpModal"
         @cycleFooterMode="cycleFooterMode"
@@ -1534,12 +1621,6 @@ onUnmounted(() => {
         @startTts="handleStartListen"
         @togglePin="togglePinned"
         @toggleTapZones="toggleTapZones"
-        :companion-available="companion.available.value"
-        :companion-open="companion.open.value"
-        @toggleCompanion="toggleCompanion"
-        :story-guide-available="storyGuideAvailable"
-        :story-guide-open="storyGuideOpen"
-        @toggleStoryGuide="toggleStoryGuide"
       >
         <template #settingsPanel>
           <ReaderSettingsPanel
@@ -1549,9 +1630,7 @@ onUnmounted(() => {
             :can-reset="bookSettings.isCustomized.value"
             :toolbar-pinned-by-default="toolbarPinnedByDefault"
             :toolbar-pinned="isPinned"
-            :page-footer="pageFooterLayout"
             @update="applyUpdate"
-            @update-page-footer="updatePageFooter"
             @reset="resetSettings"
             @update:toolbar-pinned-by-default="setToolbarPinnedByDefault"
             @toggle-toolbar-pin="togglePinned"
@@ -1577,8 +1656,17 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="relative min-h-0 flex-1" :class="{ 'mt-3': isPinned }">
-        <div ref="containerRef" class="absolute inset-0" />
+      <div class="relative min-h-0 flex-1" :class="{ 'mt-3': isPinned && !isApp }">
+        <div ref="containerRef" class="absolute inset-0" :style="isApp ? frameStyle(textFrame) : undefined" />
+        <div v-if="isApp && !isFixedLayout && !loading && !error" class="pointer-events-none absolute" :style="frameStyle(readingFrame)">
+          <AppReaderPage
+            :layout="pageFooterLayout"
+            :context="pageFooterContext"
+            :side-margin="state.gap * 100"
+            :max-width="state.maxInlineSize * pagePlace.columns"
+            @tap="onMiddleTapHandler"
+          />
+        </div>
         <Transition name="bookmark-fade">
           <div v-if="bookmarks.isCurrentCfiBookmarked.value" class="pointer-events-none absolute start-8 top-0 z-30" aria-hidden="true">
             <div class="h-14 w-7 bg-primary" style="clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)" />
@@ -1834,7 +1922,37 @@ onUnmounted(() => {
         </div>
       </Transition>
 
+      <AppReaderBottomBar
+        v-if="isApp"
+        :chapter-title="chapterTitle"
+        :fraction="fraction"
+        :section-index="sectionIndex"
+        :total-sections="totalSections"
+        :section-fractions="sectionFractions"
+        :location-total="locationTotal"
+        :navigation-locked="isNavigationLocked"
+        :is-pinned="isPinned"
+        :listen-available="isTtsAvailable"
+        :listening="isTtsActive || (mediaOverlay.isActive.value && mediaOverlay.isPlaying.value)"
+        :companion-available="companion.available.value"
+        :companion-open="companion.open.value"
+        :story-guide-available="storyGuideAvailable"
+        :story-guide-open="storyGuideOpen"
+        class="transition-transform duration-200 motion-reduce:transition-none"
+        :class="isOverlayFooterVisible ? '' : 'translate-y-full'"
+        :inert="!isOverlayFooterVisible"
+        @prev-section="navigatePreviousSection"
+        @next-section="navigateNextSection"
+        @seek="navigateToFraction"
+        @open-contents="toggleSidebar"
+        @open-search="toggleSearch"
+        @listen="handleStartListen"
+        @toggle-companion="toggleCompanion"
+        @toggle-story-guide="toggleStoryGuide"
+        @open-display="openAppSettings"
+      />
       <ReaderFooter
+        v-else
         :fraction="fraction"
         :sectionIndex="sectionIndex"
         :totalSections="totalSections"
@@ -1886,6 +2004,27 @@ onUnmounted(() => {
       @navigate="navigateSearch($event)"
       @close="closeSearch"
     />
+
+    <AppReaderSheet
+      v-if="isApp"
+      :open="showSettings"
+      :label="t('reader.settings.ariaLabel')"
+      :can-reset="bookSettings.isCustomized.value"
+      @close="closeAppSettings"
+      @reset="resetSettings"
+    >
+      <AppReaderSettings
+        :state="state"
+        :custom-fonts="customFonts"
+        :is-fixed-layout="isFixedLayout"
+        :controls-pinned="isPinned"
+        :page-footer="pageFooterLayout"
+        :footer-context="pageFooterContext"
+        @update="applyUpdate"
+        @update-page-footer="updatePageFooter"
+        @update:controls-pinned="setControlsPinned"
+      />
+    </AppReaderSheet>
 
     <!-- BookOrbit++ reading companion and story guide. -->
     <ReadingCompanionPanel v-if="companion.available.value" :companion="companion" />

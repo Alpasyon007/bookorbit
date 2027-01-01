@@ -14,6 +14,7 @@ import {
   EPUB_TEXT_INDENT_MIN,
   EPUB_WORD_SPACING_MAX,
   EPUB_WORD_SPACING_MIN,
+  PAGE_FOOTER_PROGRESS,
   PAGE_FOOTER_STATS,
   READER_GROUP_DEFAULTS,
   getFormatGroup,
@@ -51,11 +52,14 @@ const EPUB_SETTINGS_SCHEMA = z
     overrideBookFormatting: z.boolean(),
     footerDisplayMode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     fixedLayoutSpread: z.enum(['auto', 'none']),
-    // Optional, not defaulted, for the same reason as cbx `autoAdvance`: an absent side follows the
-    // `footerDisplayMode` preset, and a default would pin it on every per-book delta.
+    // Optional, not defaulted, for the same reason as cbx `autoAdvance`: a default would pin the app's
+    // page footer on every per-book delta.
     footerLeft: z.enum(PAGE_FOOTER_STATS).optional(),
+    footerCenter: z.enum(PAGE_FOOTER_STATS).optional(),
     footerRight: z.enum(PAGE_FOOTER_STATS).optional(),
+    footerProgress: z.enum(PAGE_FOOTER_PROGRESS).optional(),
     footerHidden: z.boolean().optional(),
+    chapterTitleHidden: z.boolean().optional(),
   })
   .strict();
 

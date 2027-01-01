@@ -153,7 +153,15 @@ describe('useReaderSettings - load() with valid localStorage epub delta', () => 
   })
 
   it('keeps valid page footer choices and drops unknown ones', async () => {
-    const raw = { fontSize: 20, footerLeft: 'chapterPagesLeft', footerRight: 'pagesLeft', footerHidden: 'no' }
+    const raw = {
+      fontSize: 20,
+      footerLeft: 'chapterPagesLeft',
+      footerCenter: 'middle',
+      footerRight: 'pagesLeft',
+      footerProgress: 'page',
+      footerHidden: 'no',
+      chapterTitleHidden: 1,
+    }
     localStorage.setItem(`reader:book:${BOOK_FILE_ID}`, JSON.stringify(raw))
 
     const s = useReaderSettings(BOOK_FILE_ID, 'epub')
@@ -163,12 +171,21 @@ describe('useReaderSettings - load() with valid localStorage epub delta', () => 
   })
 
   it('keeps the page footer from the saved ebook defaults', async () => {
-    localStorage.setItem('reader:default:epub', JSON.stringify({ footerRight: 'clock', footerHidden: true }))
+    localStorage.setItem(
+      'reader:default:epub',
+      JSON.stringify({ footerCenter: 'chapterTitle', footerRight: 'clock', footerProgress: 'chapter', footerHidden: true, chapterTitleHidden: true }),
+    )
 
     const s = useReaderSettings(BOOK_FILE_ID, 'epub')
     await s.load()
 
-    expect(s.effective.value).toMatchObject({ footerRight: 'clock', footerHidden: true })
+    expect(s.effective.value).toMatchObject({
+      footerCenter: 'chapterTitle',
+      footerRight: 'clock',
+      footerProgress: 'chapter',
+      footerHidden: true,
+      chapterTitleHidden: true,
+    })
   })
 })
 

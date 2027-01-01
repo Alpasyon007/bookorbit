@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref, type Ref } from 'vue'
-import { usePdfFullscreenChrome } from '../composables/usePdfFullscreenChrome'
+import { usePdfFullscreenChrome, type PdfFullscreenChromeOptions } from '../composables/usePdfFullscreenChrome'
 
-function mountChrome(fullscreen: Ref<boolean>, openUi: Ref<boolean>) {
+function mountChrome(fullscreen: Ref<boolean>, openUi: Ref<boolean>, options?: PdfFullscreenChromeOptions) {
   let chrome!: ReturnType<typeof usePdfFullscreenChrome>
   const wrapper = mount(
     defineComponent({
       setup() {
-        chrome = usePdfFullscreenChrome(fullscreen, openUi)
+        chrome = usePdfFullscreenChrome(fullscreen, openUi, options)
         return () => h('div')
       },
     }),
@@ -60,6 +60,28 @@ describe('usePdfFullscreenChrome', () => {
     chrome.togglePinned()
     await vi.advanceTimersByTimeAsync(2500)
     expect(chrome.visible.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('without auto-hide leaves only when told to, and not while pinned or in use', async () => {
+    vi.useFakeTimers()
+    const openUi = ref(false)
+    const { chrome, wrapper } = mountChrome(ref(true), openUi, { autoHide: false })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(chrome.visible.value).toBe(true)
+
+    chrome.hide()
+    expect(chrome.visible.value).toBe(false)
+
+    openUi.value = true
+    await vi.runAllTicks()
+    chrome.hide()
+    expect(chrome.visible.value).toBe(true)
+
+    openUi.value = false
+    chrome.togglePinned()
+    chrome.hide()
+    expect(chrome.visible.value).toBe(true)
     wrapper.unmount()
   })
 

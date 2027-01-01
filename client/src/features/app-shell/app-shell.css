@@ -67,6 +67,12 @@ html[data-app-shell] .tts-mini-player {
   margin-bottom: var(--app-tabbar-height);
 }
 
+/* The app reader's bottom bar is taller than the web footer the players already step over. */
+html[data-app-shell][data-app-reader-bar] .app-tabbar-clear,
+html[data-app-shell][data-app-reader-bar] .tts-mini-player {
+  margin-bottom: calc(5.875rem + var(--app-safe-bottom));
+}
+
 /* Tab switches swap pages at once and fade the new one in, with no blank frame between them. */
 .app-page-enter-active {
   transition: opacity 140ms ease-out;

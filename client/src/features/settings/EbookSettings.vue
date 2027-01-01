@@ -11,7 +11,6 @@ import {
   EPUB_WORD_SPACING_MAX,
   EPUB_WORD_SPACING_MIN,
   isCustomFontCssFamily,
-  isPageFooterStat,
   type EpubReaderSettings,
   type FontNamedInstance,
 } from '@bookorbit/types'
@@ -19,8 +18,10 @@ import { useReaderDefaultSettings } from '@/features/reader/shared/composables/u
 import { useCustomFonts } from '@/features/reader/epub/composables/useCustomFonts'
 import { themes } from '@/features/reader/epub/constants/themes'
 import { BUILTIN_READER_FONT_OPTIONS } from '@/features/reader/shared/constants/font-options'
-import { PAGE_FOOTER_STAT_OPTIONS, pageFooterStatLabelKey, resolvePageFooter } from '@/features/reader/shared/lib/page-footer'
 import { formatFontFamilyLabel } from '@/features/reader/shared/lib/font-display'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
+import PageFooterEditor from '@/features/reader/app/components/PageFooterEditor.vue'
+import { resolvePageFooter, samplePageFooterContext } from '@/features/reader/app/lib/page-footer'
 import { formatNumber } from '@/i18n/formatters'
 import {
   FONT_WEIGHT_LABEL_KEYS,
@@ -53,31 +54,15 @@ const wordSpacingSourceId = `ebook-word-spacing-source-${useId()}`
 const wordSpacingInputId = `ebook-word-spacing-${useId()}`
 const textIndentSourceId = `ebook-text-indent-source-${useId()}`
 const textIndentInputId = `ebook-text-indent-${useId()}`
-const footerShowLabelId = useId()
-const footerShowHintId = useId()
-const footerLeftId = useId()
-const footerRightId = useId()
 
 const { effective, load, update, reset } = useReaderDefaultSettings<EpubReaderSettings>('epub')
 
 const customFonts = useCustomFonts()
 
+// BookOrbit++: only the app draws this footer, so the browser does not offer it.
+const isApp = isAppShellActive()
 const pageFooter = computed(() => resolvePageFooter(effective.value))
-const footerStatOptions = computed(() => PAGE_FOOTER_STAT_OPTIONS.map((stat) => ({ value: stat, label: t(pageFooterStatLabelKey(stat)) })))
-
-function setFooterShown(shown: boolean) {
-  update({ footerHidden: !shown })
-}
-
-function setFooterLeft(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  if (isPageFooterStat(value)) update({ footerLeft: value })
-}
-
-function setFooterRight(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  if (isPageFooterStat(value)) update({ footerRight: value })
-}
+const pageFooterSample = computed(() => samplePageFooterContext(t('bookorbitpp.readerChrome.footer.sampleChapter')))
 
 const customFontOptions = computed(() =>
   customFonts.families.value.map((f) => ({
@@ -419,47 +404,10 @@ function setFixedLayoutSpreadNone() {
       </div>
     </div>
 
-    <!-- Page footer -->
-    <div class="mb-6" data-testid="ebook-page-footer-settings">
+    <div v-if="isApp" class="mb-6" data-testid="ebook-page-footer-settings">
       <p class="settings-group-label">{{ t('bookorbitpp.readerChrome.footer.title') }}</p>
-      <div class="settings-card">
-        <div class="settings-row">
-          <div>
-            <p :id="footerShowLabelId" class="settings-label">{{ t('bookorbitpp.readerChrome.footer.show') }}</p>
-            <p :id="footerShowHintId" class="settings-hint">{{ t('bookorbitpp.readerChrome.footer.showHint') }}</p>
-          </div>
-          <ToggleSwitch
-            class="self-start"
-            :model-value="!pageFooter.hidden"
-            :aria-labelledby="footerShowLabelId"
-            :aria-describedby="footerShowHintId"
-            @update:model-value="setFooterShown"
-          />
-        </div>
-        <div class="settings-row">
-          <label :for="footerLeftId" class="settings-label">{{ t('bookorbitpp.readerChrome.footer.left') }}</label>
-          <select
-            :id="footerLeftId"
-            class="text-xs border border-border rounded-md px-2 py-2 md:py-1.5 bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary self-start min-w-40 disabled:opacity-50"
-            :value="pageFooter.left"
-            :disabled="pageFooter.hidden"
-            @change="setFooterLeft"
-          >
-            <option v-for="option in footerStatOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
-        </div>
-        <div class="settings-row">
-          <label :for="footerRightId" class="settings-label">{{ t('bookorbitpp.readerChrome.footer.right') }}</label>
-          <select
-            :id="footerRightId"
-            class="text-xs border border-border rounded-md px-2 py-2 md:py-1.5 bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary self-start min-w-40 disabled:opacity-50"
-            :value="pageFooter.right"
-            :disabled="pageFooter.hidden"
-            @change="setFooterRight"
-          >
-            <option v-for="option in footerStatOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
-        </div>
+      <div class="rounded-lg border border-border bg-card p-4">
+        <PageFooterEditor :layout="pageFooter" :context="pageFooterSample" @update="update" />
       </div>
     </div>
 

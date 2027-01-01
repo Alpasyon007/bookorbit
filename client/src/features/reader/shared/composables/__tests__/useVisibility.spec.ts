@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { useVisibility } from '../useVisibility'
+import { useVisibility, type VisibilityOptions } from '../useVisibility'
 
-function mountVisibility(initiallyPinned = false) {
+function mountVisibility(initiallyPinned = false, options?: VisibilityOptions) {
   let visibility!: ReturnType<typeof useVisibility>
   const wrapper = mount(
     defineComponent({
       setup() {
-        visibility = useVisibility(initiallyPinned)
+        visibility = useVisibility(initiallyPinned, options)
         return () => h('div')
       },
     }),
@@ -51,6 +51,19 @@ describe('useVisibility', () => {
 
     expect(visibility.headerVisible.value).toBe(false)
     expect(visibility.footerVisible.value).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps the controls up until the next tap when they do not hide themselves', async () => {
+    vi.useFakeTimers()
+    const { visibility, wrapper } = mountVisibility(false, { autoHide: false })
+
+    visibility.handleMiddleTap()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(visibility.headerVisible.value).toBe(true)
+
+    visibility.handleMiddleTap()
+    expect(visibility.headerVisible.value).toBe(false)
     wrapper.unmount()
   })
 

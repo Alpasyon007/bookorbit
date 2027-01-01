@@ -22,6 +22,7 @@ import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 
 const props = defineProps<{
   currentPageStart: number
@@ -44,6 +45,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const isApp = isAppShellActive()
 const pageLabelId = useId()
 
 const emit = defineEmits<{
@@ -135,8 +137,8 @@ function handleToggleCompanion() {
 
 <template>
   <header
-    :class="props.fullscreen && !props.headerPinned ? 'absolute inset-x-0 top-0' : 'relative'"
-    class="z-50 box-content pt-(--app-safe-top) flex h-11 shrink-0 items-center gap-1 border-b border-border bg-background/95 px-2 backdrop-blur-md sm:px-3"
+    :class="[props.fullscreen && !props.headerPinned ? 'absolute inset-x-0 top-0' : 'relative', isApp ? 'box-content pt-(--app-safe-top)' : '']"
+    class="z-50 flex h-11 shrink-0 items-center gap-1 border-b border-border bg-background/95 px-2 backdrop-blur-md sm:px-3"
   >
     <div class="flex shrink-0 items-center gap-1">
       <Tooltip>

@@ -51,6 +51,7 @@ import ReadingCompanionPanel from '@/features/reading-companion/components/Readi
 import { useReadingCompanion } from '@/features/reading-companion/composables/useReadingCompanion'
 import { createPagedTextSource } from '@/features/reading-companion/lib/text-source'
 import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
+import { useReaderSystemBars } from '@/features/native/system-bars/useReaderSystemBars'
 
 const TWO_PAGE_BREAKPOINT = 900
 // A page turn that only just landed on the last page must not carry through into the next book:
@@ -69,8 +70,12 @@ const route = useRoute()
 const router = useRouter()
 const trackingEnabled = computed(() => !props.peekMode)
 
-const { headerVisible, footerVisible, isPinned, handleMiddleTap, togglePinned, showHeader, showFooter, setVisibilityLock } = useVisibility()
-const { isFullscreen, toggleFullscreen } = useFullscreen(undefined, { controlsVisible: headerVisible })
+const isApp = isAppShellActive()
+const { headerVisible, footerVisible, isPinned, handleMiddleTap, togglePinned, showHeader, showFooter, setVisibilityLock } = useVisibility(false, {
+  autoHide: !isApp,
+})
+const { isFullscreen, toggleFullscreen } = useFullscreen()
+useReaderSystemBars(headerVisible)
 
 const { onActivity, elapsedMinutes } = useReadingSession(
   props.fileId,
@@ -241,7 +246,7 @@ function onNotesSheetSnapChange(snap: ReaderSheetSnap) {
 // BookOrbit++ reading companion: DjVu pages carry a text layer; comic archives have no text to send.
 const companion = useReadingCompanion({
   fileId: props.fileId,
-  enabled: isAppShellActive() && props.source === 'djvu',
+  enabled: isApp && props.source === 'djvu',
   source: createPagedTextSource({
     pageCount: () => pageCount.value,
     currentPage: () => (pageCount.value > 0 ? Math.min(currentPage.value, pageCount.value - 1) : null),
@@ -558,21 +563,19 @@ const notesButtonLabel = computed(() => {
   return t(visiblePages.value.length > 1 ? 'reader.cbz.notes.buttonOnPages' : 'reader.cbz.notes.buttonOnPage', { count })
 })
 
-/** Phones keep back, the title and settings on the bar; every other control waits in one menu. */
+/** In the app on a phone the bar keeps back, the title and settings; every other control waits in one menu. */
+const usesOverflowMenu = computed(() => isApp && isCompact.value)
 const compactMenuActions = computed<ReaderMenuAction[]>(() => {
   const actions: ReaderMenuAction[] = []
   if (notesAvailable.value) {
     actions.push({ id: 'notes', label: notesButtonLabel.value, icon: StickyNote, pressed: notesPanelOpen.value, opensPanel: true, run: toggleNotes })
   }
-  actions.push(
-    { id: 'fullscreen', label: fullscreenLabel.value, icon: isFullscreen.value ? Minimize : Maximize, run: toggleFullscreen },
-    {
-      id: 'pin',
-      label: t(isPinned.value ? 'reader.pageImages.unpin' : 'reader.pageImages.pin'),
-      icon: isPinned.value ? PinOff : Pin,
-      run: togglePinned,
-    },
-  )
+  actions.push({
+    id: 'pin',
+    label: t(isPinned.value ? 'reader.pageImages.unpin' : 'reader.pageImages.pin'),
+    icon: isPinned.value ? PinOff : Pin,
+    run: togglePinned,
+  })
   if (props.source === 'djvu') {
     actions.push({ id: 'pageText', label: t('reader.djvu.pageText'), icon: FileText, opensPanel: true, run: openPageText })
   }
@@ -1167,7 +1170,10 @@ onUnmounted(() => {
       :class="headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'"
       :style="dockInsetStyle"
     >
-      <div class="box-content h-12 flex items-center gap-1 px-3 pt-(--app-safe-top) bg-background/90 backdrop-blur-md border-b border-border">
+      <div
+        class="h-12 flex items-center gap-1 px-3 bg-background/90 backdrop-blur-md border-b border-border"
+        :class="isApp ? 'box-content pt-(--app-safe-top)' : ''"
+      >
         <button
           class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
           :aria-label="t('common.back')"
@@ -1217,7 +1223,7 @@ onUnmounted(() => {
             <TooltipContent>{{ t('reader.cbz.zoomIn') }}</TooltipContent>
           </Tooltip>
         </div>
-        <template v-if="!isCompact">
+        <template v-if="!usesOverflowMenu">
           <Tooltip>
             <TooltipTrigger as-child>
               <button
@@ -1242,7 +1248,7 @@ onUnmounted(() => {
             </TooltipTrigger>
             <TooltipContent>{{ notesButtonLabel }}</TooltipContent>
           </Tooltip>
-          <Tooltip>
+          <Tooltip v-if="!isApp">
             <TooltipTrigger as-child>
               <button
                 class="viewer-btn focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
@@ -1315,7 +1321,13 @@ onUnmounted(() => {
               @reset="resetBookViewSettings"
             />
           </ReaderSettingsSheet>
-          <ReaderOverflowMenu :actions="compactMenuActions" :indicator-color="notesHereColor" :icon-size="16" @update:open="setHeaderMenuOpen" />
+          <ReaderOverflowMenu
+            v-if="usesOverflowMenu"
+            :actions="compactMenuActions"
+            :indicator-color="notesHereColor"
+            :icon-size="16"
+            @update:open="setHeaderMenuOpen"
+          />
         </template>
 
         <Popover v-else :open="showSettings" @update:open="onSettingsOpenChange">
@@ -1467,7 +1479,8 @@ onUnmounted(() => {
       :style="dockInsetStyle"
     >
       <div
-        class="box-content h-12 sm:h-14 flex items-center gap-1.5 px-2 pb-(--app-safe-bottom) sm:gap-3 sm:px-4 bg-background/90 backdrop-blur-md border-t border-border"
+        class="h-12 sm:h-14 flex items-center gap-1.5 px-2 sm:gap-3 sm:px-4 bg-background/90 backdrop-blur-md border-t border-border"
+        :class="isApp ? 'box-content pb-(--app-safe-bottom)' : ''"
       >
         <div class="hidden sm:block">
           <Tooltip>

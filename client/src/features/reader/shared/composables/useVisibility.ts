@@ -2,7 +2,12 @@ import { onUnmounted, ref } from 'vue'
 
 const AUTO_HIDE_DELAY_MS = 3000
 
-export function useVisibility(initiallyPinned = false) {
+export interface VisibilityOptions {
+  /** False keeps the controls up until the reader dismisses them, as the app does. */
+  autoHide?: boolean
+}
+
+export function useVisibility(initiallyPinned = false, { autoHide = true }: VisibilityOptions = {}) {
   const headerVisible = ref(initiallyPinned)
   const footerVisible = ref(initiallyPinned)
   const isPinned = ref(initiallyPinned)
@@ -18,6 +23,7 @@ export function useVisibility(initiallyPinned = false) {
 
   function scheduleHide() {
     clearHideTimer()
+    if (!autoHide) return
     hideTimer = setTimeout(() => {
       if (!isPinned.value && !isVisibilityLocked) {
         headerVisible.value = false

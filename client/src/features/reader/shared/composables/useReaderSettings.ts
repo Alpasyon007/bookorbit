@@ -28,6 +28,7 @@ import {
   READER_GROUP_DEFAULTS,
   getFormatGroup,
   isCssFontWeight,
+  isPageFooterProgress,
   isPageFooterStat,
 } from '@bookorbit/types'
 
@@ -144,11 +145,20 @@ function sanitizeEpubPartialSettings(settings: unknown): Partial<EpubReaderSetti
   if (isPageFooterStat(settings.footerLeft)) {
     out.footerLeft = settings.footerLeft
   }
+  if (isPageFooterStat(settings.footerCenter)) {
+    out.footerCenter = settings.footerCenter
+  }
   if (isPageFooterStat(settings.footerRight)) {
     out.footerRight = settings.footerRight
   }
+  if (isPageFooterProgress(settings.footerProgress)) {
+    out.footerProgress = settings.footerProgress
+  }
   if (typeof settings.footerHidden === 'boolean') {
     out.footerHidden = settings.footerHidden
+  }
+  if (typeof settings.chapterTitleHidden === 'boolean') {
+    out.chapterTitleHidden = settings.chapterTitleHidden
   }
 
   return out
