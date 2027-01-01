@@ -2,6 +2,42 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.14.0-custom.4',
+    name: 'Custom revision 4: a new reader in the Android app',
+    date: '2027-01-01',
+    highlights: [
+      {
+        icon: 'BookOpen',
+        title: 'A new reader in the Android app',
+        body: 'Tap the page to show or hide the controls. The bottom bar has a progress line you can drag, go-to-page and labelled buttons, and both bars match the colour of the page.',
+        media: [],
+      },
+      {
+        icon: 'PanelBottom',
+        title: 'Make the page footer your own',
+        body: 'Start from a ready-made style, or choose what goes left, centre and right. Add a progress line for the chapter or the book, and check it all in a live preview.',
+        media: [],
+      },
+      {
+        icon: 'Palette',
+        title: 'Simpler reading settings',
+        body: 'Theme, text, layout and footer share one sheet in the app. The book stays visible behind it, so you see each change as you make it.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.14.0-custom.4',
+    changelogBody: [
+      '### Custom changes',
+      '- Give the Android app its own book reader controls, settings sheet and page footer.',
+      '- Remove the Fullscreen button from the book, comic and PDF readers in the app, which already fills the screen.',
+      '- Hide the Android system bars together with the reader controls, and keep text clear of the camera cutout.',
+      '- Show or hide the PDF toolbar in the app with a tap on the page.',
+      '- Return the book reader in the browser to the original BookOrbit controls, settings and footer. The reading companion button is no longer in its top bar; select text and choose "Who is this?" to open it.',
+      '',
+      'The new reader needs the Android app from this release. This revision adds no database migrations. This is a modified fork, not an official release.',
+    ].join('\n'),
+  },
+  {
     version: 'v3.14.0-custom.3',
     name: 'Custom revision 3: Android app download',
     date: '2026-12-31',
