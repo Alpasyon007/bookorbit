@@ -2,6 +2,35 @@ import type { ReleaseNote } from '@bookorbit/types';
 
 export const CUSTOM_RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: 'v3.14.0-custom.5',
+    name: 'Custom revision 5: tap to turn pages in the Android app',
+    date: '2027-01-02',
+    highlights: [
+      {
+        icon: 'Pointer',
+        title: 'Tap to turn pages',
+        body: 'In the Android app, tap the right side of the page for the next one, the left side to go back and the middle for the controls. Under Display > Layout you can give most of the page to the next one, or turn taps off.',
+        media: [],
+      },
+      {
+        icon: 'GalleryHorizontal',
+        title: 'Choose how pages turn',
+        body: 'Slide the page along with your finger, fade to the next one, or change it at once with no animation.',
+        media: [],
+      },
+    ],
+    changelogUrl: 'https://github.com/Alpasyon007/bookorbit/tree/v3.14.0-custom.5',
+    changelogBody: [
+      '### Custom changes',
+      '- Turn pages in the Android app with a tap. Choose between both sides, mostly the next page, or off.',
+      '- Add a page turn animation setting to the book reader in the app: slide, fade or none. Slide is the default unless the device asks for less motion.',
+      '- Use the same tap areas for PDFs shown one page at a time in the app.',
+      '- Keep the reader on the current page when the next chapter cannot be loaded.',
+      '',
+      'Both settings are kept on each device and need the Android app from this release. The book reader in the browser is unchanged. This revision adds no database migrations. This is a modified fork, not an official release.',
+    ].join('\n'),
+  },
+  {
     version: 'v3.14.0-custom.4',
     name: 'Custom revision 4: a new reader in the Android app',
     date: '2027-01-01',

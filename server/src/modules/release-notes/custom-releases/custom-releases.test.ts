@@ -68,6 +68,10 @@ describe('custom release notes', () => {
     expect(getCustomReleaseNotes('v3.13.0-custom.2', 'v3.13.0-custom.1').map((release) => release.version)).toEqual(['v3.13.0-custom.2']);
   });
 
+  it('shows only the page turning changes when updating from the fourth 3.14 revision', () => {
+    expect(getCustomReleaseNotes('v3.14.0-custom.5', 'v3.14.0-custom.4').map((release) => release.version)).toEqual(['v3.14.0-custom.5']);
+  });
+
   it('shows only the app reader when updating from the third 3.14 revision', () => {
     expect(getCustomReleaseNotes('v3.14.0-custom.4', 'v3.14.0-custom.3').map((release) => release.version)).toEqual(['v3.14.0-custom.4']);
   });
