@@ -23246,6 +23246,25 @@
         "keepControls": "Keep the controls on screen",
         "keepControlsHint": "The text moves between them, here and in every book you open."
       },
+      "turning": {
+        "style": {
+          "title": "Page turn animation",
+          "slide": "Slide",
+          "fade": "Fade",
+          "none": "None"
+        },
+        "zones": {
+          "title": "Tap to turn pages",
+          "sides": "Both sides",
+          "forward": "Mostly next",
+          "off": "Off"
+        },
+        "zonesHint": {
+          "sides": "Tap the left side to go back, the right side for the next page and the middle for the controls.",
+          "forward": "Tap the left side to go back, the top for the controls and anywhere else for the next page.",
+          "off": "Swipe to turn pages. A tap anywhere shows the controls."
+        }
+      },
       "footer": {
         "title": "Page footer",
         "sampleChapter": "The Long Night",

@@ -60,7 +60,7 @@ function onTap() {
     class="pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex h-8 items-center text-[11px] text-muted-foreground select-none"
     :style="frameStyle"
     data-testid="app-page-footer"
-    @click="onTap"
+    @click.stop="onTap"
   >
     <div class="mx-auto w-full" :style="lineStyle">
       <div class="flex items-center justify-between gap-3 leading-4 tabular-nums">

@@ -817,4 +817,96 @@ describe('useFoliateInput', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     expect(next).not.toHaveBeenCalled()
   })
+
+  describe('when the app handles page taps', () => {
+    function setUp(renderer?: { localName?: string; getAttribute: (name: string) => string | null }) {
+      vi.useFakeTimers()
+      const view = {
+        prev: vi.fn<() => void>(),
+        next: vi.fn<() => void>(),
+        getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect,
+        renderer,
+      }
+      const onMiddleTap = vi.fn<() => void>()
+      const onPageTap = vi.fn<(point: { x: number; y: number }) => void>()
+      const noop = vi.fn<() => void>()
+      const input = useFoliateInput(() => view, onMiddleTap, noop, noop, undefined, undefined, undefined, onPageTap)
+      return { view, input, onMiddleTap, onPageTap }
+    }
+
+    function tap(doc: DocTarget, x: number, y: number, target?: EventTarget) {
+      const touch = [{ clientX: x, clientY: y }]
+      doc.dispatchEvent(makeTouchEvent('touchstart', touch))
+      doc.dispatchEvent(makeTouchEvent('touchend', [], touch))
+      doc.dispatchEvent(new MouseEvent('mousedown'))
+      const click = new MouseEvent('click', { clientX: x, clientY: y })
+      doc.dispatchEvent(target ? withTarget(click, target) : click)
+    }
+
+    it('reports each tap once, without waiting for a second one', () => {
+      const { input, onPageTap, onMiddleTap, view } = setUp()
+      const doc = makeDocTarget()
+      input.attachIframeClicks(doc)
+      tap(doc, 90, 40)
+      tap(doc, 90, 40)
+      vi.advanceTimersByTime(1)
+
+      expect(onPageTap.mock.calls).toEqual([[{ x: 90, y: 40 }], [{ x: 90, y: 40 }]])
+      vi.advanceTimersByTime(1000)
+      expect(onPageTap).toHaveBeenCalledTimes(2)
+      expect(onMiddleTap).not.toHaveBeenCalled()
+      expect(view.next).not.toHaveBeenCalled()
+      input.cleanup()
+    })
+
+    it('measures taps on scaled pages in screen pixels', () => {
+      const { input, onPageTap } = setUp()
+      const doc = makeDocTarget()
+      Object.assign(doc.defaultView!.frameElement!, {
+        offsetWidth: 1000,
+        getBoundingClientRect: () => ({ left: 20, top: 100, width: 400, height: 600 }),
+      })
+      input.attachIframeClicks(doc)
+      tap(doc, 900, 500)
+      vi.advanceTimersByTime(1)
+
+      expect(onPageTap).toHaveBeenCalledWith({ x: 380, y: 300 })
+      input.cleanup()
+    })
+
+    it('leaves links, annotations and a tap that lets go of selected text alone', () => {
+      const { input, onPageTap } = setUp()
+      const doc = makeDocTarget()
+      input.attachIframeClicks(doc)
+      tap(doc, 90, 40, elementInside(linkTo('#note')))
+      vi.advanceTimersByTime(1)
+
+      doc.addEventListener('click', () => input.suppressNextTapNavigation(), { once: true })
+      tap(doc, 90, 40)
+      vi.advanceTimersByTime(1000)
+
+      const selected = makeDocTarget({ isCollapsed: false, rangeCount: 1 } as Selection)
+      input.attachIframeClicks(selected)
+      tap(selected, 90, 40)
+      vi.advanceTimersByTime(1)
+
+      expect(onPageTap).not.toHaveBeenCalled()
+      input.cleanup()
+    })
+
+    it('leaves a swipe to the paginator, and still turns image-based pages with one', () => {
+      const swipe = (localName: string) => {
+        const { input, view } = setUp({ localName, getAttribute: (name) => (name === 'page-turn' ? 'slide' : null) })
+        const doc = makeDocTarget()
+        input.attachIframeClicks(doc)
+        doc.dispatchEvent(makeTouchEvent('touchstart', [{ clientX: 90, clientY: 40 }]))
+        doc.dispatchEvent(makeTouchEvent('touchend', [], [{ clientX: 10, clientY: 40 }]))
+        input.cleanup()
+        return view.next.mock.calls.length
+      }
+
+      expect(swipe('foliate-paginator')).toBe(0)
+      expect(swipe('foliate-fxl')).toBe(1)
+    })
+  })
 })

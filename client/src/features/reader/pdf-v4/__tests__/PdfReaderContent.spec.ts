@@ -1014,4 +1014,43 @@ describe('PdfReaderContent', () => {
       expect(isHidden(toolbar)).toBe(true)
     })
   })
+
+  describe('in the app', () => {
+    function tap(wrapper: VueWrapper, x: number) {
+      const target = wrapper.getComponent({ name: 'DocumentGate' }).element
+      for (const type of ['pointerdown', 'pointerup']) {
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, clientX: x * window.innerWidth, clientY: 300 }))
+      }
+    }
+
+    beforeEach(() => {
+      localStorage.setItem('bookorbitpp:app-shell', '1')
+    })
+
+    afterEach(() => {
+      localStorage.clear()
+    })
+
+    it('turns single pages from the sides once the toolbar is put away', () => {
+      const wrapper = mountContent(1)
+      tap(wrapper, 0.9)
+      expect(mocks.nextPage).not.toHaveBeenCalled()
+
+      tap(wrapper, 0.9)
+      expect(mocks.nextPage).toHaveBeenCalledOnce()
+      tap(wrapper, 0.1)
+      expect(mocks.previousPage).toHaveBeenCalledOnce()
+    })
+
+    it('keeps every tap for the toolbar while the document scrolls', () => {
+      const wrapper = mountContent(1)
+      wrapper.getComponent({ name: 'PdfReaderSettingsPanel' }).vm.$emit('setScrollMode', 'vertical')
+      tap(wrapper, 0.5)
+      tap(wrapper, 0.9)
+      tap(wrapper, 0.1)
+
+      expect(mocks.nextPage).not.toHaveBeenCalled()
+      expect(mocks.previousPage).not.toHaveBeenCalled()
+    })
+  })
 })

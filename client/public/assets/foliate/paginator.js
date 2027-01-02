@@ -1,4 +1,10 @@
 import { loadIframeDocument } from './iframe-loader.js'
+import { FADE_IN, FADE_OUT, PageTurner, slideIn } from './page-turn.js'
+
+const SWIPE_MIN_PX = 50
+const FLICK_MIN_PX = 10
+const FLICK_MIN_SPEED = 0.3
+const HELD_STILL_MS = 100
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -475,6 +481,7 @@ export class Paginator extends HTMLElement {
   #touchState
   #touchScrolled
   #lastVisibleRange
+  #turner = new PageTurner()
   constructor() {
     super()
     this.#root.innerHTML = `<style>
@@ -597,10 +604,12 @@ export class Paginator extends HTMLElement {
     this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
     this.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
     this.addEventListener('touchend', this.#onTouchEnd.bind(this))
+    this.addEventListener('touchcancel', this.#onTouchCancel.bind(this))
     this.addEventListener('load', ({ detail: { doc } }) => {
       doc.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
       doc.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
       doc.addEventListener('touchend', this.#onTouchEnd.bind(this))
+      doc.addEventListener('touchcancel', this.#onTouchCancel.bind(this))
     })
 
     this.addEventListener('relocate', ({ detail }) => {
@@ -781,6 +790,10 @@ export class Paginator extends HTMLElement {
   get scrolled() {
     return this.getAttribute('flow') === 'scrolled'
   }
+  /** How the app turns pages: `slide`, `fade` or `none`. Null on the web and in scrolled flow, where Foliate's own turns apply. */
+  get #turnStyle() {
+    return this.scrolled ? null : this.getAttribute('page-turn')
+  }
   get scrollProp() {
     const { scrolled } = this
     return this.#vertical ? (scrolled ? 'scrollLeft' : 'scrollTop') : scrolled ? 'scrollTop' : 'scrollLeft'
@@ -844,6 +857,9 @@ export class Paginator extends HTMLElement {
       vx: 0,
       xy: 0,
     }
+    if (!this.#turnStyle) return
+    Object.assign(this.#touchState, { startX: touch?.screenX, startY: touch?.screenY, pinched: e.touches.length > 1 })
+    this.#turner.skip()
   }
   #onTouchMove(e) {
     const state = this.#touchState
@@ -869,6 +885,8 @@ export class Paginator extends HTMLElement {
     state.vx = dx / dt
     state.vy = dy / dt
     this.#touchScrolled = true
+    const style = this.#turnStyle
+    if (style && (style !== 'slide' || this.#turner.busy)) return
     this.scrollBy(dx, dy)
   }
   #onTouchEnd(e) {
@@ -876,12 +894,79 @@ export class Paginator extends HTMLElement {
     if (this.scrolled) return
     const doc = e.currentTarget?.getSelection ? e.currentTarget : this.#view?.document
     if (hasActiveTextSelection(doc)) return
+    if (this.#turnStyle) {
+      const direction = this.#swipeDirection(e.timeStamp)
+      if (direction) this.#turn(direction)
+      else this.#settle()
+      return
+    }
 
     // XXX: Firefox seems to report scale as 1... sometimes...?
     // at this point I'm basically throwing `requestAnimationFrame` at
     // anything that doesn't work
     requestAnimationFrame(() => {
       if (globalThis.visualViewport.scale === 1) this.snap(this.#touchState.vx, this.#touchState.vy)
+    })
+  }
+  #onTouchCancel() {
+    this.#touchScrolled = false
+    if (this.#turnStyle) this.#settle()
+  }
+  /** Which way the finished touch turns the page: 1 on, -1 back, 0 for a tap or a drag that was taken back. */
+  #swipeDirection(now) {
+    const { startX, startY, x, y, t, vx, vy, pinched } = this.#touchState
+    if (pinched) return 0
+    const dx = startX - x
+    const dy = startY - y
+    const sideways = Math.abs(dx) > Math.abs(dy)
+    if (!sideways && !this.#vertical) return 0
+    const distance = sideways ? dx : dy
+    const speed = now - t > HELD_STILL_MS ? 0 : sideways ? vx : vy
+    const flicked = Math.abs(distance) >= FLICK_MIN_PX && Math.abs(speed) >= FLICK_MIN_SPEED
+    if (Math.abs(distance) < SWIPE_MIN_PX && !flicked) return 0
+    if (flicked && Math.sign(speed) !== Math.sign(distance)) return 0
+    return distance > 0 !== (sideways && this.#rtl) ? 1 : -1
+  }
+  #glideTo(offset) {
+    const element = this.#container
+    const { scrollProp, size } = this
+    const from = element[scrollProp]
+    return this.#turner.glide(from, offset, Math.abs(offset - from) / size, (x) => (element[scrollProp] = x))
+  }
+  /** Lets go of a page that was dragged but not turned. */
+  #settle() {
+    const offset = this.#scrollBounds?.[0]
+    if (offset === undefined || Math.abs(this.#container[this.scrollProp] - offset) < 1) return
+    this.#turner.run(() => this.#glideTo(offset))
+  }
+  #turn(dir) {
+    return this.#turner.run(async () => {
+      if (!this.#view || !this.#scrollBounds || this.#locked) return
+      // Counted from the page at rest, since a drag may already have carried the next one past halfway.
+      const rest = this.#scrollBounds[0]
+      const page = Math.round(Math.abs(rest) / this.size) + dir
+      const leavesSection = page < 1 || page > this.pages - 2
+      const index = leavesSection ? this.#adjacentIndex(dir) : this.#index
+      if (index == null || !this.dispatchEvent(new Event('turn', { cancelable: true }))) return this.#glideTo(rest)
+
+      this.#locked = true
+      try {
+        const show = () => (leavesSection ? this.#goTo({ index, anchor: dir < 0 ? () => 1 : () => 0 }) : this.#scrollToPage(page, 'page'))
+        const style = this.#turnStyle
+        if (style === 'fade') return await this.#turner.replace(this.#container, FADE_OUT, FADE_IN, show)
+        if (style === 'slide') {
+          await this.#glideTo(getPageScrollOffset(page, this.size, this.#vertical, this.#rtl))
+          const side = usesNegativePageScroll(this.#vertical, this.#rtl) ? -dir : dir
+          if (leavesSection) return await this.#turner.replace(this.#container, null, slideIn(side, this.#vertical), show)
+        }
+        await show()
+      } catch (error) {
+        // The next section did not load, so the reader stays on the page they have.
+        await this.#glideTo(rest)
+        throw error
+      } finally {
+        this.#locked = false
+      }
     })
   }
   // allows one to process rects as if they were LTR and horizontal
@@ -1076,6 +1161,7 @@ export class Paginator extends HTMLElement {
     for (let index = this.#index + dir; this.#canGoToIndex(index); index += dir) if (this.sections[index]?.linear !== 'no') return index
   }
   async #turnPage(dir, distance) {
+    if (this.#turnStyle) return this.#turn(dir)
     if (this.#locked) return
     this.#locked = true
     const prev = dir === -1

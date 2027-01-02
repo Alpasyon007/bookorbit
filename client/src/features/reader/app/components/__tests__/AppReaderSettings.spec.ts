@@ -38,6 +38,8 @@ function mountSettings(state: Partial<ReaderState> = {}, isFixedLayout = false) 
       controlsPinned: false,
       pageFooter: resolvePageFooter({}),
       footerContext: samplePageFooterContext('The Long Night'),
+      turnStyle: 'slide',
+      tapZones: 'sides',
     },
   })
 }
@@ -156,6 +158,26 @@ describe('AppReaderSettings', () => {
       .find((button) => button.text() === 'Single page')!
       .trigger('click')
     expect(wrapper.emitted('update')).toEqual([[{ fixedLayoutSpread: 'none' }]])
+  })
+
+  it('chooses how pages turn, and only where there are pages', async () => {
+    const wrapper = mountSettings()
+    await openTab(wrapper, 'Layout')
+    expect(wrapper.get('[data-tap-zones="sides"]').attributes('aria-pressed')).toBe('true')
+    await wrapper.get('[data-tap-zones="forward"]').trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Fade')!
+      .trigger('click')
+
+    expect(wrapper.emitted('update:tapZones')).toEqual([['forward']])
+    expect(wrapper.emitted('update:turnStyle')).toEqual([['fade']])
+
+    await wrapper.setProps({ state: makeState({ flow: 'scrolled' }) })
+    expect(wrapper.find('[data-testid="page-turn-settings"]').exists()).toBe(false)
+
+    await wrapper.setProps({ isFixedLayout: true })
+    expect(wrapper.find('[data-testid="page-turn-settings"]').exists()).toBe(true)
   })
 
   it('pins the controls and passes footer choices on', async () => {

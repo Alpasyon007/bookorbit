@@ -10,6 +10,7 @@ const mockRoute = {
   query: {} as Record<string, string>,
 }
 
+vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: { value: { id: 7 } } }) }))
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
   useRouter: () => ({ back: mockRouterBack, replace: mockRouterReplace }),

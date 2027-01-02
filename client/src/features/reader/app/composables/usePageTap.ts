@@ -3,7 +3,7 @@ const TAP_MAX_MS = 400
 const CONTROLS = 'a, button, input, textarea, select, [role="button"], [role="menu"], [role="dialog"]'
 
 /** Tells a still, short touch on the page from a scroll, a long press or a press on something with its own use. */
-export function usePageTap(onTap: () => void, canTap: () => boolean = () => true) {
+export function usePageTap(onTap: (event: PointerEvent) => void, canTap: () => boolean = () => true) {
   let start: { id: number; x: number; y: number; at: number } | null = null
 
   function onPointerDown(event: PointerEvent) {
@@ -16,7 +16,7 @@ export function usePageTap(onTap: () => void, canTap: () => boolean = () => true
     const from = start
     start = null
     if (!from || event.pointerId !== from.id || event.timeStamp - from.at > TAP_MAX_MS) return
-    if (Math.hypot(event.clientX - from.x, event.clientY - from.y) <= TAP_MAX_MOVE_PX) onTap()
+    if (Math.hypot(event.clientX - from.x, event.clientY - from.y) <= TAP_MAX_MOVE_PX) onTap(event)
   }
 
   function onPointerCancel() {

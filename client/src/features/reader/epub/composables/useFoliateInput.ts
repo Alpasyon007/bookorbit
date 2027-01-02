@@ -4,6 +4,8 @@ const DOUBLE_CLICK_MS = 300
 const ANNOTATION_CLICK_SUPPRESSION_MS = DOUBLE_CLICK_MS + 100
 const SWIPE_THRESHOLD = 50
 const TAP_MOVEMENT_THRESHOLD = 10
+// What a page can hold that has its own use for a tap.
+const PAGE_CONTROLS = 'a[href], button, input, select, textarea, label, summary, audio, video'
 
 interface FoliateInputView {
   prev?: () => void
@@ -12,8 +14,15 @@ interface FoliateInputView {
   goRight?: () => void
   getBoundingClientRect?: () => DOMRect
   renderer?: {
+    localName?: string
     getAttribute?: (name: string) => string | null
   }
+}
+
+/** A spot on the screen, in the page's own pixels. */
+export interface PagePoint {
+  x: number
+  y: number
 }
 
 export function useFoliateInput(
@@ -24,6 +33,8 @@ export function useFoliateInput(
   canNavigate: (() => boolean) | undefined = undefined,
   handleSelectionInteractionStart: ((doc: Document) => void) | undefined = undefined,
   handleSelectionInteractionEnd: ((doc: Document) => void) | undefined = undefined,
+  /** The app reader's taps: reported at once wherever they land, and the app decides what each one does. */
+  onPageTap: ((point: PagePoint) => void) | undefined = undefined,
 ) {
   const clickedDocs = new WeakSet<Document>()
 
@@ -38,6 +49,7 @@ export function useFoliateInput(
   let touchStartTime = 0
   let lastTouchTime = 0
   let isTextSelectionInProgress = false
+  let tapEndsSelection = false
   let longHoldTimeout: ReturnType<typeof setTimeout> | null = null
 
   function getViewEl() {
@@ -46,6 +58,17 @@ export function useFoliateInput(
 
   function isScrolledFlow() {
     return getViewEl()?.renderer?.getAttribute?.('flow') === 'scrolled'
+  }
+
+  // With a page turn style set, the paginator follows the finger and finishes the turn itself.
+  function turnsSwipesItself() {
+    const renderer = getViewEl()?.renderer
+    return renderer?.localName === 'foliate-paginator' && !!renderer.getAttribute?.('page-turn')
+  }
+
+  function hasSelection(doc: Document) {
+    const selection = doc.defaultView?.getSelection()
+    return !!selection && !selection.isCollapsed && selection.rangeCount > 0
   }
 
   function navigateLeft() {
@@ -99,6 +122,7 @@ export function useFoliateInput(
     touchStartScreenY = touch.screenY
     touchStartTime = Date.now()
     isTextSelectionInProgress = false
+    tapEndsSelection = hasSelection(doc)
     if (longHoldTimeout) clearTimeout(longHoldTimeout)
     longHoldTimeout = setTimeout(() => {
       longHoldTimeout = null
@@ -142,7 +166,7 @@ export function useFoliateInput(
         // Scrolled flow scrolls the iframe along with its container, so the content stays
         // under the finger and deltaY collapses to roughly zero. Any sideways drift while
         // scrolling would then read as a swipe and turn the page.
-        if (isScrolledFlow()) return
+        if (isScrolledFlow() || turnsSwipesItself()) return
         if (isNavigating) return
         if (!canProceedNavigation()) return
         isNavigating = true
@@ -151,6 +175,8 @@ export function useFoliateInput(
         setTimeout(() => (isNavigating = false), 300)
         return
       }
+
+      if (onPageTap) return
 
       // Client coordinates move with the scrolling container, so only screen coordinates
       // separate a stationary tap from a flick that scrolled the page under the finger.
@@ -179,6 +205,21 @@ export function useFoliateInput(
     isTextSelectionInProgress = false
   }
 
+  function reportPageTap(e: MouseEvent, doc: Document) {
+    const target = e.target as Element | null
+    if (tapEndsSelection || (typeof target?.closest === 'function' && target.closest(PAGE_CONTROLS))) return
+    const iframe = doc.defaultView?.frameElement as HTMLIFrameElement | null
+    if (!iframe) return
+    const rect = iframe.getBoundingClientRect()
+    // Image-based pages are scaled to fit, so their own pixels are not the screen's.
+    const scale = iframe.offsetWidth > 0 ? rect.width / iframe.offsetWidth : 1
+    const point = { x: rect.left + e.clientX * scale, y: rect.top + e.clientY * scale }
+    // Foliate opens a tapped annotation from this same click, and says so before the next task.
+    setTimeout(() => {
+      if (!isTapNavigationSuppressed()) onPageTap?.(point)
+    }, 0)
+  }
+
   function attachIframeClicks(doc: Document) {
     if (clickedDocs.has(doc)) return
     clickedDocs.add(doc)
@@ -189,6 +230,8 @@ export function useFoliateInput(
     doc.addEventListener(
       'mousedown',
       () => {
+        // A touch has already been asked, before its tap let go of the selection.
+        if (Date.now() - lastTouchTime >= 500) tapEndsSelection = hasSelection(doc)
         handleSelectionInteractionStart?.(doc)
         if (longHoldTimeout) clearTimeout(longHoldTimeout)
         longHoldTimeout = setTimeout(() => {
@@ -206,6 +249,10 @@ export function useFoliateInput(
     doc.addEventListener(
       'click',
       (e: MouseEvent) => {
+        if (onPageTap) {
+          if (longHoldTimeout) reportPageTap(e, doc)
+          return
+        }
         if (Date.now() - lastTouchTime < 500) return
         if (!longHoldTimeout) return
         if (isOnFollowedLink(e.target)) return
@@ -329,6 +376,7 @@ export function useFoliateInput(
   }
 
   function handleParentClick(e: MouseEvent) {
+    if (onPageTap) return
     if (Date.now() - lastTouchTime < 500) return
     const view = getViewEl() as unknown as HTMLElement | null
     if (!view) return

@@ -18,10 +18,12 @@ import type { ReaderState } from '@/features/reader/epub/composables/useReaderSt
 import type { useCustomFonts } from '@/features/reader/epub/composables/useCustomFonts'
 import { formatNumber } from '@/i18n/formatters'
 import PageFooterEditor from './PageFooterEditor.vue'
+import PageTurnSettings from './PageTurnSettings.vue'
 import ReaderStepper from './ReaderStepper.vue'
 import ReaderSwitchRow from './ReaderSwitchRow.vue'
 import { useFontChoices, type FontChoice, type FontStyleChoice } from '../composables/useFontChoices'
 import type { PageFooterContext, PageFooterLayout, PageFooterSettings } from '../lib/page-footer'
+import type { PageTurnStyle, TapZoneLayout } from '../lib/page-turning'
 
 type SettingsTab = 'theme' | 'text' | 'layout' | 'footer'
 
@@ -32,12 +34,16 @@ const props = defineProps<{
   controlsPinned: boolean
   pageFooter: PageFooterLayout
   footerContext: PageFooterContext
+  turnStyle: PageTurnStyle
+  tapZones: TapZoneLayout
 }>()
 
 const emit = defineEmits<{
   update: [partial: Partial<ReaderState>]
   updatePageFooter: [patch: Partial<PageFooterSettings>]
   'update:controlsPinned': [pinned: boolean]
+  'update:turnStyle': [style: PageTurnStyle]
+  'update:tapZones': [layout: TapZoneLayout]
 }>()
 
 const { t } = useI18n()
@@ -234,6 +240,14 @@ function setControlsPinned(pinned: boolean) {
   emit('update:controlsPinned', pinned)
 }
 
+function setTurnStyle(style: PageTurnStyle) {
+  emit('update:turnStyle', style)
+}
+
+function setTapZones(layout: TapZoneLayout) {
+  emit('update:tapZones', layout)
+}
+
 function updatePageFooter(patch: Partial<PageFooterSettings>) {
   emit('updatePageFooter', patch)
 }
@@ -388,6 +402,13 @@ const choiceClass = 'transition-colors focus-visible:outline-2 focus-visible:out
           @increase="increase(setting)"
         />
       </template>
+      <PageTurnSettings
+        v-if="isFixedLayout || state.flow === 'paginated'"
+        :turn-style="turnStyle"
+        :tap-zones="tapZones"
+        @update:turn-style="setTurnStyle"
+        @update:tap-zones="setTapZones"
+      />
       <ReaderSwitchRow
         :label="t('bookorbitpp.readerChrome.settings.keepControls')"
         :hint="t('bookorbitpp.readerChrome.settings.keepControlsHint')"

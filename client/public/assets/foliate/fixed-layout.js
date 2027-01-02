@@ -1,3 +1,5 @@
+import { FADE_IN, FADE_OUT, PageTurner, slideIn, slideOut } from './page-turn.js'
+
 const parseViewport = (str) =>
   str
     ?.split(/[,;\s]/) // NOTE: technically, only the comma is valid
@@ -42,6 +44,7 @@ export class FixedLayout extends HTMLElement {
   #center
   #side
   #zoom
+  #turner = new PageTurner()
   constructor() {
     super()
 
@@ -303,13 +306,37 @@ export class FixedLayout extends HTMLElement {
     const { index, side } = this.getSpreadOf(section)
     await this.goToSpread(index, side)
   }
-  async next() {
+  next() {
+    return this.#turn(1, () => this.#showNext())
+  }
+  prev() {
+    return this.#turn(-1, () => this.#showPrev())
+  }
+  async #showNext() {
     const s = this.rtl ? this.#goLeft() : this.#goRight()
     if (!s) return this.goToSpread(this.#index + 1, this.rtl ? 'right' : 'left', 'page')
   }
-  async prev() {
+  async #showPrev() {
     const s = this.rtl ? this.#goRight() : this.#goLeft()
     if (!s) return this.goToSpread(this.#index - 1, this.rtl ? 'left' : 'right', 'page')
+  }
+  /** In the app a turn is animated, and skipped where there is no page to turn to. On the web it only changes the page. */
+  async #turn(dir, change) {
+    const style = this.getAttribute('page-turn')
+    if (!style) return change()
+    return this.#turner.run(async () => {
+      if (!this.#canTurn(dir) || !this.dispatchEvent(new Event('turn', { cancelable: true }))) return
+      if (style === 'none') return change()
+      const side = this.rtl ? -dir : dir
+      if (style === 'slide') return this.#turner.replace(this, slideOut(side), slideIn(side), change)
+      return this.#turner.replace(this, FADE_OUT, FADE_IN, change)
+    })
+  }
+  #canTurn(dir) {
+    const otherHalf = dir > 0 === !this.rtl ? this.#right : this.#left
+    if (this.#portrait && !this.#center && !otherHalf?.blank && otherHalf?.element?.style.display === 'none') return true
+    const index = this.#index + dir
+    return index >= 0 && index < this.#spreads.length
   }
   getContents() {
     const frames = this.#center ? [this.#center] : [this.#left, this.#right]

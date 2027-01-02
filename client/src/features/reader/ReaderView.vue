@@ -5,6 +5,7 @@ import { useIntervalFn, useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { useFoliate, type RelocateDetail } from './epub/composables/useFoliate'
+import type { PagePoint } from './epub/composables/useFoliateInput'
 import { getSelectionAnchor, type SelectionDetail } from './epub/composables/useFoliateSelection'
 import { useReaderProgress, type NewerPosition } from './shared/composables/useReaderProgress'
 import { useReadingSession } from './shared/composables/useReadingSession'
@@ -83,6 +84,7 @@ import AppReaderPage from './app/components/AppReaderPage.vue'
 import AppReaderSettings from './app/components/AppReaderSettings.vue'
 import AppReaderSheet from './app/components/AppReaderSheet.vue'
 import AppReaderTopBar from './app/components/AppReaderTopBar.vue'
+import { usePageTurning } from './app/composables/usePageTurning'
 import { useReadingInsets } from './app/composables/useReadingInsets'
 import { readerChromeTokens } from './app/lib/chrome-theme'
 import { chapterPagesOf, resolvePageFooter, type PageFooterContext, type PageFooterSettings } from './app/lib/page-footer'
@@ -849,6 +851,7 @@ function onApplyStylesHandler(renderer: FoliateRenderer) {
   if (shouldApplyStyles.value) {
     applyToRenderer(renderer, isFixedLayout.value ? { flow: 'paginated' } : undefined)
   }
+  if (isApp) pageTurning.attach(renderer)
 }
 
 // A reader left open while another device reads on would save its old page over the newer one at
@@ -984,7 +987,15 @@ const {
   hasMediaOverlay,
   getMediaOverlay,
   getMediaActiveClass,
-} = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
+} = useFoliate(
+  () => containerRef.value,
+  onRelocateHandler,
+  onApplyStylesHandler,
+  onMiddleTapHandler,
+  onChapterLoadHandler,
+  canRunManualNavigation,
+  isApp ? handleAppPageTap : undefined,
+)
 
 // BookOrbit++ reading companion: reads only text up to the page on screen, through Foliate.
 const companion = useReadingCompanion({
@@ -1254,7 +1265,6 @@ watch(showSettings, (open) => {
 // BookOrbit++ app reader
 
 const PAGE_LINE_HEIGHT_PX = 32
-const PAGE_TURN_REASONS = new Set(['page', 'snap', 'scroll'])
 
 const pageMode = computed(() => (shouldApplyStyles.value ? activeMode.value : themes[0]!.light))
 const pageIsDark = computed(() => shouldApplyStyles.value && isDark.value)
@@ -1311,11 +1321,32 @@ function frameStyle(frame: { top: number; right: number; bottom: number; left: n
 
 function followAppPage(renderer: FoliateRenderer | null | undefined, reason: string | undefined) {
   pagePlace.value = { ...chapterPagesOf(renderer), columns: renderer?.heads?.length || 1 }
-  if (reason && PAGE_TURN_REASONS.has(reason)) tuckAppControls()
+  if (reason === 'scroll') tuckAppControls()
 }
 
 function tuckAppControls() {
   if (!isPinned.value) hideOverlays(true)
+}
+
+const pageTurning = usePageTurning({
+  view: () => foliateView.value,
+  isPaged: () => isFixedLayout.value || state.value.flow === 'paginated',
+  isCovered: () => showSettings.value || (isOverlayFooterVisible.value && !isPinned.value),
+  canTurn: canRunManualNavigation,
+  onTurn: tuckAppControls,
+  onControlsTap: onMiddleTapHandler,
+})
+const { turnStyle, tapZones, setTurnStyle, setTapZones } = pageTurning
+
+function handleAppPageTap(point: PagePoint) {
+  // A tap beside selected text is for letting go of it.
+  if (selection.visible.value) selection.dismiss()
+  else pageTurning.handlePageTap(point)
+}
+
+/** The margins around the text lie outside the book's own page, so their taps arrive here. */
+function handlePageMarginTap(event: MouseEvent) {
+  if (isApp && !loading.value && !error.value) handleAppPageTap({ x: event.clientX, y: event.clientY })
 }
 
 // Whatever opens over the page wants the page, not the bars, behind it.
@@ -1656,7 +1687,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="relative min-h-0 flex-1" :class="{ 'mt-3': isPinned && !isApp }">
+      <div class="relative min-h-0 flex-1" :class="{ 'mt-3': isPinned && !isApp }" @click="handlePageMarginTap">
         <div ref="containerRef" class="absolute inset-0" :style="isApp ? frameStyle(textFrame) : undefined" />
         <div v-if="isApp && !isFixedLayout && !loading && !error" class="pointer-events-none absolute" :style="frameStyle(readingFrame)">
           <AppReaderPage
@@ -2020,9 +2051,13 @@ onUnmounted(() => {
         :controls-pinned="isPinned"
         :page-footer="pageFooterLayout"
         :footer-context="pageFooterContext"
+        :turn-style="turnStyle"
+        :tap-zones="tapZones"
         @update="applyUpdate"
         @update-page-footer="updatePageFooter"
         @update:controls-pinned="setControlsPinned"
+        @update:turn-style="setTurnStyle"
+        @update:tap-zones="setTapZones"
       />
     </AppReaderSheet>
 

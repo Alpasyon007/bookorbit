@@ -36,6 +36,8 @@ import { useBackHandler } from '@/features/native/back/backHandlers'
 import { isAppShellActive } from '@/features/app-shell/composables/useAppShell'
 import { useReaderSystemBars } from '@/features/native/system-bars/useReaderSystemBars'
 import { usePageTap } from '../../app/composables/usePageTap'
+import { usePageTurnPreferences } from '../../app/composables/usePageTurning'
+import { tapActionAt } from '../../app/lib/page-turning'
 import ReadingCompanionPanel from '@/features/reading-companion/components/ReadingCompanionPanel.vue'
 import BookmarkEditDialog from '../../epub/components/BookmarkEditDialog.vue'
 import NoteDialog from '../../shared/components/NoteDialog.vue'
@@ -466,12 +468,22 @@ function handlePointerDown(event: PointerEvent) {
   if (!isApp) revealHeaderFromTop(event.clientY)
 }
 
-function handlePageTap() {
+function handlePageTap(event: PointerEvent) {
   if (!isApp) return
-  if (headerVisible.value) hideHeader()
-  else revealHeader()
+  if (headerVisible.value) {
+    hideHeader()
+    return
+  }
+  // A scrolling document has no pages to turn, so there a tap only brings back the toolbar.
+  const action =
+    currentScrollMode.value === 'page'
+      ? tapActionAt(tapZones.value, event.clientX / window.innerWidth, event.clientY / window.innerHeight)
+      : 'controls'
+  if (action === 'controls') revealHeader()
+  else scrollByScreen(action === 'back')
 }
 
+const { tapZones } = usePageTurnPreferences()
 const pageTap = usePageTap(handlePageTap, () => !highlights.popupVisible.value)
 
 function handlePagePointerDown(event: PointerEvent) {

@@ -3,7 +3,7 @@ import { api, getAccessToken } from '@/lib/api'
 import { i18n } from '@/i18n'
 import { useFoliateAnnotations } from './useFoliateAnnotations'
 import { getSelectionAnchor, useFoliateSelection, type SelectionDetail } from './useFoliateSelection'
-import { useFoliateInput } from './useFoliateInput'
+import { useFoliateInput, type PagePoint } from './useFoliateInput'
 import { ensureMediaOverlayActiveClass } from '../../media-overlay/lib/media-overlay-highlight'
 import { scalePublisherFontSizes } from '../lib/publisher-font-sizes'
 import { fixPublisherUnitlessLengths } from '../lib/publisher-unitless-lengths'
@@ -41,6 +41,7 @@ export interface FoliateRenderer {
   setStyles?: (css: string) => void
   setAttribute: (name: string, value: string) => void
   removeAttribute: (name: string) => void
+  addEventListener?: (type: 'turn', listener: (event: Event) => void) => void
   getContents?: () => { index: number }[]
 }
 
@@ -111,6 +112,7 @@ export function useFoliate(
   onMiddleTap?: () => void,
   onChapterLoad?: (doc: Document, viewEl: HTMLElement) => void,
   canNavigate?: () => boolean,
+  onPageTap?: (point: PagePoint) => void,
 ) {
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -137,6 +139,7 @@ export function useFoliate(
     canNavigate,
     selection.handleInteractionStart,
     selection.handleInteractionEnd,
+    onPageTap,
   )
 
   async function loadScript() {
